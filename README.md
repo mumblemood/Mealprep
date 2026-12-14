@@ -18,7 +18,7 @@ Beim ersten Start werden Beispieldaten geladen: 3 Pre-Prep-Basen (Curry-Würfel,
 | Phase | Inhalt | Status |
 |---|---|---|
 | 1 | Fundament: Vite/React/TS/Tailwind, Typen, Dexie, Seed-Daten, CI | ✅ |
-| 2 | Pre-Prep-Tresor & Rezept-Editor inkl. JSON-Import/-Export | 🚧 |
+| 2 | Pre-Prep-Tresor & Rezept-Editor inkl. JSON-Import/-Export | ✅ |
 | 3 | Swimlane-Kochmodus mit Live-Timern | ⏳ |
 | 4 | Wochenplaner & smarte Einkaufsliste | ⏳ |
 | 5 | Supabase-Sync & PWA-Feinschliff | ⏳ |

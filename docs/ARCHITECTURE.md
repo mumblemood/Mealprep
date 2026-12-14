@@ -23,10 +23,13 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (Phase 5)
 | `src/db/seed.ts` | Einmaliges Seeding beim ersten Start (Marker in `meta`) |
 | `src/db/snapshot.ts` | Snapshot-Export, Validierung, Last-Write-Wins-Merge |
 | `src/db/syncAdapter.ts` | Abstrakte Sync-Schicht + Local-Adapter |
+| `src/db/repositories.ts` | Schreib-/Lesefunktionen (Soft-Delete, Bestands-Anpassung, Rezept-Import) |
 | `src/seed/initialData.ts` | Beispiel-Basen & -Rezepte |
 | `src/lib/` | Pure Fachlogik (Datum, Haltbarkeits-Ampel, später Zeitplan & Einkaufsliste) |
 | `src/components/` | Wiederverwendbare UI-Bausteine |
-| `src/features/` | Feature-Module (Tresor, Rezepte, Kochmodus, Planer, Einkauf, Einstellungen) |
+| `src/components/ui/` | Button, Field, Sheet, PageHeader |
+| `src/features/vault/` | Pre-Prep-Tresor: Ampel, Filter, +/- Bestand, Formular |
+| `src/features/recipes/` | Rezeptliste (Suche, Filter, JSON-Import/-Export), Detail mit Swimlane-Vorschau, Editor |
 
 ## Datenmodell
 
@@ -41,6 +44,10 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (Phase 5)
 
 Jede Entität trägt `updatedAt` (und optional `deletedAt` für Soft-Deletes). Zusammengeführt wird per **Last-Write-Wins** (`mergeTables`). Derselbe Mechanismus dient dem JSON-Import und dem späteren Supabase-Pull.
 
+## Rezept-Import/-Export
+
+`parseRecipeImport` (`src/lib/recipeValidation.ts`) akzeptiert ein einzelnes Rezept, ein Array, `{ recipes: [...] }` oder einen kompletten Snapshot. Jedes Rezept wird normalisiert (fehlende Felder bekommen Defaults) und fachlich geprüft (Namen, Dauern, unbekannte Abhängigkeiten, Zyklen, Add-on-Verweise). Ungültige Rezepte werden übersprungen und gemeldet.
+
 ## Routing
 
-Hash-basiert (`#/vault`, `#/recipes`, …) – ohne Server-Rewrites, ideal für statisches Hosting und PWA.
+Hash-basiert (`#/vault`, `#/recipes`, `#/recipes/new`, `#/recipes/:id`, `#/recipes/:id/edit`, …) – ohne Server-Rewrites, ideal für statisches Hosting und PWA.

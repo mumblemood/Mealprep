@@ -1,0 +1,165 @@
+import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ArrowLeft, Clock, Copy, Download, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
+import { LANE_LABELS, type Recipe } from '../../types'
+import { Button, IconButton } from '../../components/ui/Button'
+import { db } from '../../db'
+import { saveRecipe } from '../../db/repositories'
+import { downloadJson, slugify } from '../../lib/download'
+import { newId } from '../../lib/ids'
+import { nominalDuration } from '../../lib/recipeValidation'
+import { navigate } from '../../lib/useHashRoute'
+import { DietBadge } from './DietBadge'
+import { formatAmount } from './listUtils'
+import { StepTimelinePreview } from './StepTimelinePreview'
+
+export function RecipeDetail({ recipeId }: { recipeId: string }) {
+  const recipe = useLiveQuery(() => db.recipes.get(recipeId), [recipeId])
+  const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
+  const [servings, setServings] = useState<number | null>(null)
+
+  if (recipe === undefined) return <p className="text-stone-500">Lade …</p>
+  if (!recipe || recipe.deletedAt)
+    return (
+      <div className="space-y-3">
+        <p>Rezept nicht gefunden.</p>
+        <Button variant="secondary" onClick={() => navigate('recipes')}>Zur Übersicht</Button>
+      </div>
+    )
+
+  const current = servings ?? recipe.servings
+  const factor = current / recipe.servings
+  const prepById = new Map((prepItems ?? []).map((p) => [p.id, p]))
+  const stepTitle = new Map(recipe.steps.map((s) => [s.id, s.title]))
+
+  const duplicate = async () => {
+    const copy: Recipe = { ...structuredClone(recipe), id: newId(), name: `${recipe.name} (Kopie)` }
+    await saveRecipe(copy)
+    navigate('recipes', copy.id, 'edit')
+  }
+
+  return (
+    <article className="space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <IconButton label="Zurück" onClick={() => navigate('recipes')} className="-ml-2">
+          <ArrowLeft className="size-5" />
+        </IconButton>
+        <div className="flex gap-1">
+          <IconButton label="Als JSON exportieren" onClick={() => downloadJson(`rezept-${slugify(recipe.name)}.json`, recipe)}>
+            <Download className="size-5" />
+          </IconButton>
+          <IconButton label="Duplizieren" onClick={() => void duplicate()}>
+            <Copy className="size-5" />
+          </IconButton>
+          <Button variant="secondary" onClick={() => navigate('recipes', recipe.id, 'edit')}>
+            <Pencil className="size-4" /> Bearbeiten
+          </Button>
+        </div>
+      </div>
+
+      <header>
+        <h2 className="text-2xl font-semibold leading-tight tracking-tight">{recipe.name}</h2>
+        <p className="mt-1 text-stone-600">{recipe.description}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-stone-600">
+          <DietBadge diet={recipe.baseDiet} />
+          <span className="inline-flex items-center gap-1"><Clock className="size-4" aria-hidden /> {nominalDuration(recipe)} Min.</span>
+          {recipe.tags.map((t) => (
+            <span key={t} className="rounded-full bg-stone-200 px-2 py-0.5 text-xs">{t}</span>
+          ))}
+        </div>
+      </header>
+
+      {recipe.usablePrepBases.length > 0 && (
+        <section className="rounded-2xl bg-sky-50 p-4 text-sm text-sky-950">
+          <h3 className="mb-1 flex items-center gap-1.5 font-semibold"><Snowflake className="size-4" aria-hidden /> Pre-Prep-Basen</h3>
+          <ul className="space-y-0.5">
+            {recipe.usablePrepBases.map((b) => {
+              const item = prepById.get(b.prepItemId)
+              const need = b.unitsPerServing * current
+              return (
+                <li key={b.prepItemId}>
+                  {item?.name ?? 'Unbekannte Basis'}: {formatAmount(need)} {item?.unit ?? ''} benötigt ·{' '}
+                  {item && !item.deletedAt ? `${item.portionsAvailable} im Tresor` : 'nicht im Tresor'}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-lg font-semibold">Zutaten</h3>
+          <div className="flex items-center gap-1 rounded-xl bg-stone-100 p-1">
+            <IconButton label="Weniger Portionen" onClick={() => setServings(Math.max(1, current - 1))} className="size-9">
+              <Minus className="size-4" />
+            </IconButton>
+            <span className="min-w-24 text-center text-sm font-medium">{current} Portionen</span>
+            <IconButton label="Mehr Portionen" onClick={() => setServings(current + 1)} className="size-9">
+              <Plus className="size-4" />
+            </IconButton>
+          </div>
+        </div>
+        <ul className="divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white">
+          {recipe.ingredients.map((i) => (
+            <li key={i.id} className="flex items-baseline justify-between gap-3 px-4 py-2.5">
+              <span>
+                {i.name}
+                {i.coveredByPrepBaseId && (
+                  <span className="ml-2 text-xs text-sky-700">in {prepById.get(i.coveredByPrepBaseId)?.name ?? 'Basis'}</span>
+                )}
+              </span>
+              <span className="shrink-0 tabular-nums text-stone-600">{formatAmount(i.amount * factor)} {i.unit}</span>
+            </li>
+          ))}
+        </ul>
+        {recipe.optionalAddons.length > 0 && (
+          <div className="mt-3 rounded-2xl border border-dashed border-stone-300 p-3 text-sm">
+            <p className="mb-1 font-medium">Optionale Add-ons (pro Portion)</p>
+            {recipe.optionalAddons.map((a) => (
+              <p key={a.id} className="text-stone-600">
+                <span className="font-medium text-stone-800">{a.name}:</span>{' '}
+                {a.ingredients.map((i) => `${formatAmount(i.amount)} ${i.unit} ${i.name}`).join(', ')}
+              </p>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {recipe.steps.length > 0 && (
+        <section>
+          <h3 className="mb-2 text-lg font-semibold">Ablauf</h3>
+          <StepTimelinePreview steps={recipe.steps} />
+          <ol className="mt-4 space-y-2">
+            {[...recipe.steps]
+              .sort((a, b) => a.startMinute - b.startMinute)
+              .map((s) => (
+                <li key={s.id} className="rounded-xl border border-stone-200 bg-white p-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-medium">{s.title}</p>
+                    <p className="text-xs text-stone-500">
+                      {LANE_LABELS[s.lane]} · Min. {s.startMinute}–{s.startMinute + s.durationMinutes}
+                    </p>
+                  </div>
+                  <p className="mt-1 text-sm text-stone-600">{s.description}</p>
+                  <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                    {s.skippableWithPrepBaseId && (
+                      <span className="text-sky-700">entfällt mit {prepById.get(s.skippableWithPrepBaseId)?.name ?? 'Basis'}</span>
+                    )}
+                    {s.isAddonStep && (
+                      <span className="text-amber-700">
+                        Add-on: {recipe.optionalAddons.find((a) => a.id === s.addonId)?.name ?? '?'}
+                      </span>
+                    )}
+                    {s.dependsOn.length > 0 && (
+                      <span className="text-stone-500">nach: {s.dependsOn.map((d) => stepTitle.get(d) ?? d).join(', ')}</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+          </ol>
+        </section>
+      )}
+    </article>
+  )
+}
