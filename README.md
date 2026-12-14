@@ -23,6 +23,14 @@ Beim ersten Start werden Beispieldaten geladen: 3 Pre-Prep-Basen (Curry-Würfel,
 | 4 | Wochenplaner & smarte Einkaufsliste | ✅ |
 | 5 | Supabase-Sync & PWA-Feinschliff | ✅ |
 
+## Live-Version (GitHub Pages)
+
+**https://mumblemood.github.io/Mealprep/** – auf dem Handy öffnen und „Zum Startbildschirm hinzufügen“ (Android/Chrome bietet auch „App installieren“ an).
+
+Jeder Push auf `main` baut und veröffentlicht die App automatisch (`.github/workflows/deploy.yml`). Der Build läuft mit `VITE_BASE=/<Repo-Name>/`, Service Worker und Manifest sind auf diesen Unterpfad begrenzt. Optional können `VITE_SUPABASE_URL` und `VITE_SUPABASE_ANON_KEY` als Repository-Variablen (Settings → Secrets and variables → Actions → Variables) hinterlegt werden; sie belegen dann die Sync-Einstellungen vor.
+
+Lokal mit Unterpfad testen: `VITE_BASE=/Mealprep/ npm run build && VITE_BASE=/Mealprep/ npm run preview`.
+
 ## Multi-Device-Sync (optional)
 
 Ohne Konfiguration läuft MealMatrix im **Local-Modus**: alles bleibt in IndexedDB, Austausch zwischen Geräten per *Sync → Alles exportieren / Sicherung importieren*.
