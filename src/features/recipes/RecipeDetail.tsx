@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, Clock, Copy, Download, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
+import { ArrowLeft, ChefHat, Clock, Copy, Download, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
 import { LANE_LABELS, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { db } from '../../db'
@@ -67,6 +67,11 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
             <span key={t} className="rounded-full bg-stone-200 px-2 py-0.5 text-xs">{t}</span>
           ))}
         </div>
+        {recipe.steps.length > 0 && (
+          <Button className="mt-3 w-full sm:w-auto" onClick={() => navigate('recipes', recipe.id, 'cook')}>
+            <ChefHat className="size-5" /> Kochmodus starten
+          </Button>
+        )}
       </header>
 
       {recipe.usablePrepBases.length > 0 && (
@@ -128,7 +133,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
 
       {recipe.steps.length > 0 && (
         <section>
-          <h3 className="mb-2 text-lg font-semibold">Ablauf</h3>
+          <h3 className="mb-2 text-lg font-semibold">Ablauf (ohne Abkürzungen)</h3>
           <StepTimelinePreview steps={recipe.steps} />
           <ol className="mt-4 space-y-2">
             {[...recipe.steps]

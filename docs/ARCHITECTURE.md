@@ -27,6 +27,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (Phase 5)
 | `src/seed/initialData.ts` | Beispiel-Basen & -Rezepte |
 | `src/lib/` | Pure Fachlogik (Datum, Haltbarkeits-Ampel, später Zeitplan & Einkaufsliste) |
 | `src/components/` | Wiederverwendbare UI-Bausteine |
+| `src/features/cook/` | Swimlane-Kochmodus: Zeitstrahl, Fokus-Ansicht, parallele Timer (Ton, Vibration, Wake-Lock) |
 | `src/components/ui/` | Button, Field, Sheet, PageHeader |
 | `src/features/vault/` | Pre-Prep-Tresor: Ampel, Filter, +/- Bestand, Formular |
 | `src/features/recipes/` | Rezeptliste (Suche, Filter, JSON-Import/-Export), Detail mit Swimlane-Vorschau, Editor |
@@ -43,6 +44,16 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (Phase 5)
 ## Sync-Strategie
 
 Jede Entität trägt `updatedAt` (und optional `deletedAt` für Soft-Deletes). Zusammengeführt wird per **Last-Write-Wins** (`mergeTables`). Derselbe Mechanismus dient dem JSON-Import und dem späteren Supabase-Pull.
+
+## Zeitplan im Kochmodus (`src/lib/schedule.ts`)
+
+Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezepts. Sobald Schritte entfallen (aktive Pre-Prep-Basis) oder Add-on-Schritte ein-/ausgeblendet werden, wird neu gerechnet:
+
+1. **Graph:** Kanten aus `dependsOn` plus Reihenfolge in der Spur *Vorbereitung* (nur zwei Hände). Herd, Ofen und Finish dürfen parallel laufen. Entfallene Schritte werden herausgenommen, ihre Vorgänger direkt mit ihren Nachfolgern verbunden.
+2. **Gesamtdauer** = kritischer Pfad (frühester Start ohne Puffer).
+3. **Layout:** Jeder Schritt startet so spät, wie es die vom Autor gesetzten Abstände zu seinen Nachfolgern verlangen (`Gesamtdauer − Rest bis Ende`), aber nie vor seinen Vorgängern. So landen z. B. die Spätzle weiterhin kurz vor dem Anrichten.
+
+`savedMinutes` = Dauer ohne Basen − Dauer mit Basen; das nutzt später auch der Wochenplaner („spart X Min.“). Route: `#/recipes/:id/cook[/p1-a0]` (Voreinstellungen Pre-Prep/Add-ons).
 
 ## Rezept-Import/-Export
 
