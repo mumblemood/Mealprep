@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { AlertTriangle, Check, Cloud, CloudOff, Copy, Download, HardDrive, Loader2, RefreshCw, Smartphone, Upload, Wand2, Wifi, WifiOff } from 'lucide-react'
+import { AlertTriangle, Check, ClipboardPaste, Cloud, CloudOff, Copy, Download, HardDrive, Loader2, RefreshCw, Share2, Smartphone, Upload, Wand2, Wifi, WifiOff } from 'lucide-react'
 import type { SyncConfig } from '../../types'
 import { Button } from '../../components/ui/Button'
 import { Field, TextInput } from '../../components/ui/Field'
@@ -11,6 +11,7 @@ import { SupabaseSyncAdapter } from '../../db/syncAdapter'
 import { generateSpaceId, loadSyncConfig, saveSyncConfig } from '../../db/syncEngine'
 import { downloadJson } from '../../lib/download'
 import { toISODate } from '../../lib/dates'
+import { decodeShareCode, encodeShareCode, ShareCodeError, wouldOverwrite } from '../../lib/shareCode'
 import { usePwa } from './usePwa'
 import { useSyncStatus } from './useSyncStatus'
 
@@ -36,6 +37,8 @@ export function SettingsPage() {
   const [notice, setNotice] = useState<Notice>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [codeCopied, setCodeCopied] = useState(false)
+  const [importText, setImportText] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -72,6 +75,41 @@ export function SettingsPage() {
     await navigator.clipboard?.writeText(config.spaceId)
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
+  }
+
+  const shareCode = complete ? encodeShareCode(config) : ''
+
+  const copyShareCode = async () => {
+    try {
+      await navigator.clipboard.writeText(shareCode)
+      setCodeCopied(true)
+      setTimeout(() => setCodeCopied(false), 1500)
+    } catch {
+      setNotice({ kind: 'error', text: 'Kopieren nicht möglich – bitte den Code im Feld markieren und manuell kopieren.' })
+    }
+  }
+
+  const importShareCode = (text: string) => {
+    try {
+      const incoming = decodeShareCode(text)
+      if (wouldOverwrite(config, incoming) && !window.confirm('Vorhandene Zugangsdaten mit denen aus dem Code überschreiben?')) return
+      setConfig({ ...config, ...incoming, enabled: true })
+      setImportText('')
+      setNotice({ kind: 'ok', text: 'Zugangsdaten übernommen. Zum Aktivieren auf „Speichern“ tippen.' })
+      window.scrollTo?.({ top: 0, behavior: 'smooth' })
+    } catch (err) {
+      setNotice({ kind: 'error', text: err instanceof ShareCodeError ? err.message : 'Der Code konnte nicht gelesen werden.' })
+    }
+  }
+
+  const pasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      if (text.trim()) importShareCode(text)
+      else setNotice({ kind: 'error', text: 'Die Zwischenablage ist leer.' })
+    } catch {
+      setNotice({ kind: 'error', text: 'Kein Zugriff auf die Zwischenablage – bitte den Code ins Feld einfügen.' })
+    }
   }
 
   const exportAll = async () => downloadJson(`mealmatrix-backup-${toISODate(new Date())}.json`, await createSnapshot(db))
@@ -161,6 +199,49 @@ export function SettingsPage() {
           <Button onClick={() => void save()} disabled={busy || (config.enabled && !complete)}>
             Speichern
           </Button>
+        </div>
+      </Card>
+
+      <Card title="Zugang teilen" icon={<Share2 className="size-5" />}>
+        <p className="text-sm text-stone-600">
+          Ein Code mit URL, Anon-Key und Sync-Raum-ID. Auf dem anderen Gerät einfügen, fertig. Der Code ist nur kodiert, nicht verschlüsselt – behandle ihn
+          wie ein Passwort.
+        </p>
+        <Field label="Dein Teilen-Code">
+          <textarea
+            readOnly
+            rows={3}
+            value={shareCode}
+            placeholder="Erscheint, sobald URL, Anon-Key und Sync-Raum-ID eingetragen sind."
+            onFocus={(e) => e.currentTarget.select()}
+            className="w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 font-mono text-xs break-all outline-none"
+          />
+        </Field>
+        <Button variant="secondary" onClick={() => void copyShareCode()} disabled={!shareCode}>
+          {codeCopied ? <Check className="size-4" /> : <Copy className="size-4" />} {codeCopied ? 'Kopiert' : 'Code kopieren'}
+        </Button>
+
+        <div className="border-t border-stone-200 pt-3">
+          <Field label="Code von einem anderen Gerät importieren">
+            <textarea
+              rows={2}
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+              placeholder="MEALMATRIX1:…"
+              spellCheck={false}
+              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs outline-none focus:border-green-700"
+            />
+          </Field>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button onClick={() => importShareCode(importText)} disabled={!importText.trim()}>
+              <Upload className="size-4" /> Importieren
+            </Button>
+            {'readText' in (navigator.clipboard ?? {}) && (
+              <Button variant="secondary" onClick={() => void pasteFromClipboard()}>
+                <ClipboardPaste className="size-4" /> Aus Zwischenablage
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
 
