@@ -1,0 +1,88 @@
+# Architektur
+
+## Überblick
+
+```
+React-UI (features/, components/)
+   │  useLiveQuery (reaktiv)
+   ▼
+Dexie / IndexedDB (src/db)  ◄── primäre Datenquelle, offline
+   │  SyncAdapter (src/db/syncAdapter.ts)
+   ▼
+Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sql)
+```
+
+**Local-first:** Alle Lese- und Schreibzugriffe gehen gegen IndexedDB. Der Sync-Adapter gleicht im Hintergrund ab; die App funktioniert ohne ihn vollständig.
+
+## Verzeichnisse
+
+| Pfad | Zweck |
+|---|---|
+| `src/types/` | Domänen-Typen (PrepItem, Recipe, RecipeStep, PlannedMeal, ShoppingCheck, Sync) |
+| `src/db/database.ts` | Dexie-Schema `MealMatrixDB` |
+| `src/db/seed.ts` | Einmaliges Seeding beim ersten Start (Marker in `meta`) |
+| `src/db/snapshot.ts` | Snapshot-Export, Validierung, Last-Write-Wins-Merge |
+| `src/db/syncAdapter.ts` | Sync-Adapter: Local-Fallback + Supabase (PostgREST per `fetch`, ohne SDK) |
+| `src/db/syncEngine.ts` | Ein Abgleich: Push seit letztem Push, Pull seit Server-Cursor, LWW-Merge; Konfiguration |
+| `src/db/sync.ts` | Laufzeit: Status-Store, Debounce nach Änderungen (Dexie-Hooks), Intervall, online/Fokus |
+| `supabase/schema.sql` | Tabellen, RLS pro Sync-Raum, LWW-Trigger |
+| `src/db/repositories.ts` | Schreib-/Lesefunktionen (Soft-Delete, Bestands-Anpassung, Rezept-Import) |
+| `src/seed/initialData.ts` | Beispiel-Basen & -Rezepte |
+| `src/lib/` | Pure Fachlogik (Datum, Haltbarkeits-Ampel, später Zeitplan & Einkaufsliste) |
+| `src/components/` | Wiederverwendbare UI-Bausteine |
+| `src/features/cook/` | Swimlane-Kochmodus: Zeitstrahl, Fokus-Ansicht, parallele Timer (Ton, Vibration, Wake-Lock) |
+| `src/features/planner/` | Wochenplaner (Mo–So × Mittag/Abend), Mahlzeit-Editor, „Gekocht“ bucht Basen ab |
+| `src/features/shopping/` | Einkaufsliste mit Zeitraumwahl, Kategorien, Abhaken |
+| `src/features/settings/` | Sync-Konfiguration & -Status, JSON-Backup, PWA-Installation |
+| `src/components/ui/` | Button, Field, Sheet, PageHeader |
+| `src/features/vault/` | Pre-Prep-Tresor: Ampel, Filter, +/- Bestand, Formular |
+| `src/features/recipes/` | Rezeptliste (Suche, Filter, JSON-Import/-Export), Detail mit Swimlane-Vorschau, Editor |
+
+## Datenmodell
+
+- **PrepItem** – vorgekochte Basis mit `portionsAvailable`, `frozenDate`, `shelfLifeDays`. Ampel: `fresh` / `useSoon` (≤ max(7 Tage, 20 % der Haltbarkeit)) / `expired`.
+- **Recipe** – vegetarische/vegane Basis (`baseDiet`), `ingredients` für `servings` Portionen, `optionalAddons` (Zutaten pro Add-on-Portion), `usablePrepBases` (Verbrauch pro Portion), `steps`.
+- **RecipeStep** – Swimlane-Schritt mit `lane`, `startMinute`, `durationMinutes`, `dependsOn`. `skippableWithPrepBaseId` lässt den Schritt bei aktiver Basis entfallen; `isAddonStep` + `addonId` blendet ihn mit dem Add-on ein/aus.
+- **Ingredient.coveredByPrepBaseId** – Zutat steckt bereits in der Basis und fällt bei aktiver Basis aus der Einkaufsliste.
+- **PlannedMeal** – Datum + Slot (Mittag/Abend), Portionen, Add-on-Auswahl, `usePrepBase`.
+- **ShoppingCheck** – persistierter Abhak-Status, Schlüssel = normalisierter Name + Einheit.
+
+## Sync-Strategie
+
+Jede Entität trägt `updatedAt` (und optional `deletedAt` für Soft-Deletes). Zusammengeführt wird per **Last-Write-Wins** (`mergeTables`, nur echt neuere Stände überschreiben). Derselbe Mechanismus dient dem JSON-Import und dem Supabase-Pull.
+
+**Supabase-Modell:** pro Tabelle `(space_id, id, data jsonb, updated_at, deleted_at, server_updated_at)`. Die App schickt die Sync-Raum-ID im Header `x-mealmatrix-space`; RLS erlaubt nur Zeilen dieses Raums (kein DELETE). Ein Trigger verwirft Updates mit älterem `updated_at` (LWW auch serverseitig) und setzt `server_updated_at`, das als Pull-Cursor dient – damit gehen keine Änderungen verloren, wenn Geräte-Uhren abweichen.
+
+**Ablauf (`runSync`):** lokale Zeilen mit `updatedAt` > letzter Push → Upsert; dann Zeilen mit `server_updated_at` > Cursor holen und mergen. Angestoßen 2 s nach lokalen Änderungen, minütlich, beim Online-Werden und beim Zurückkehren in die App.
+
+**Sicherheit:** Die Sync-Raum-ID ist ein geteiltes Geheimnis (24 Zeichen, ~118 Bit). Für Mehrbenutzer-Szenarien wäre Supabase Auth mit `auth.uid()`-Policies der nächste Schritt.
+
+## Zeitplan im Kochmodus (`src/lib/schedule.ts`)
+
+Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezepts. Sobald Schritte entfallen (aktive Pre-Prep-Basis) oder Add-on-Schritte ein-/ausgeblendet werden, wird neu gerechnet:
+
+1. **Graph:** Kanten aus `dependsOn` plus Reihenfolge in der Spur *Vorbereitung* (nur zwei Hände). Herd, Ofen und Finish dürfen parallel laufen. Entfallene Schritte werden herausgenommen, ihre Vorgänger direkt mit ihren Nachfolgern verbunden.
+2. **Gesamtdauer** = kritischer Pfad (frühester Start ohne Puffer).
+3. **Layout:** Jeder Schritt startet so spät, wie es die vom Autor gesetzten Abstände zu seinen Nachfolgern verlangen (`Gesamtdauer − Rest bis Ende`), aber nie vor seinen Vorgängern. So landen z. B. die Spätzle weiterhin kurz vor dem Anrichten.
+
+`savedMinutes` = Dauer ohne Basen − Dauer mit Basen; das nutzt später auch der Wochenplaner („spart X Min.“). Route: `#/recipes/:id/cook[/p1-a0]` (Voreinstellungen Pre-Prep/Add-ons).
+
+## Pre-Prep im Wochenplan (`src/lib/planning.ts`)
+
+`allocatePrep` verteilt den Tresor-Bestand chronologisch (Datum, Mittag vor Abend) auf alle noch nicht gekochten Mahlzeiten ab heute, die „Vorhandene Pre-Prep-Basis verwenden“ aktiv haben. Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt. Erst beim Klick auf **Gekocht** wird tatsächlich abgebucht (`markMealCooked`); die abgebuchten Mengen werden in `consumedPrep` gemerkt, damit **Rückgängig** sie zurückbuchen kann.
+
+## Einkaufsliste (`src/lib/shoppingList.ts`)
+
+1. Zutaten aller ungekochten Mahlzeiten im Zeitraum, skaliert mit `servings / recipe.servings`.
+2. Add-on-Zutaten × gebuchte Add-on-Portionen.
+3. Zutaten mit `coveredByPrepBaseId` entfallen, wenn `allocatePrep` die Basis für diese Mahlzeit abdeckt (separat als „Nicht kaufen“ angezeigt).
+4. Zusammenführen nach normalisiertem Namen + Einheit (kg→g, l→ml), Gruppierung nach `SHOPPING_CATEGORIES`.
+5. Abhak-Status liegt in `shoppingChecks` (Schlüssel = Name|Einheit) und wird über `pushChanges` (`src/db/sync.ts`) an den Sync-Adapter gereicht.
+
+## Rezept-Import/-Export
+
+`parseRecipeImport` (`src/lib/recipeValidation.ts`) akzeptiert ein einzelnes Rezept, ein Array, `{ recipes: [...] }` oder einen kompletten Snapshot. Jedes Rezept wird normalisiert (fehlende Felder bekommen Defaults) und fachlich geprüft (Namen, Dauern, unbekannte Abhängigkeiten, Zyklen, Add-on-Verweise). Ungültige Rezepte werden übersprungen und gemeldet.
+
+## Routing
+
+Hash-basiert (`#/planner/:montag`, `#/shopping/:von/:bis`, `#/vault`, `#/recipes`, `#/recipes/new`, `#/recipes/:id`, `#/recipes/:id/edit`, …) – ohne Server-Rewrites, ideal für statisches Hosting und PWA.

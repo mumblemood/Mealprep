@@ -1,0 +1,76 @@
+import type { ID, ShoppingCategory, SyncMeta } from './common'
+
+export type BaseDiet = 'vegetarian' | 'vegan'
+
+/** Parallele Bahnen im Swimlane-Kochmodus. */
+export const LANES = ['prep', 'stove', 'oven', 'finish'] as const
+export type Lane = (typeof LANES)[number]
+
+export const LANE_LABELS: Record<Lane, string> = {
+  prep: 'Vorbereitung',
+  stove: 'Herd / Pfanne',
+  oven: 'Airfryer / Ofen',
+  finish: 'Ruhen / Finish',
+}
+
+export interface Ingredient {
+  id: ID
+  name: string
+  /** Menge bezogen auf `Recipe.servings` (bzw. pro Portion bei Add-ons). */
+  amount: number
+  /** z. B. "g", "ml", "Stk", "EL", "TL", "Bund", "Prise". */
+  unit: string
+  category: ShoppingCategory
+  /**
+   * Wenn gesetzt: Diese Zutat steckt bereits in der Pre-Prep-Basis und muss
+   * nicht gekauft werden, sobald die Basis im Plan aktiv & vorhanden ist.
+   */
+  coveredByPrepBaseId?: ID
+}
+
+/** Optionale Erweiterung (meist Fleisch/Käse) – pro Portion gerechnet. */
+export interface RecipeAddon {
+  id: ID
+  name: string
+  /** Zutatenmengen pro Add-on-Portion. */
+  ingredients: Ingredient[]
+}
+
+/** Ein Pre-Prep-Item, das in diesem Rezept verwendet werden kann. */
+export interface RecipePrepBase {
+  prepItemId: ID
+  /** Verbrauchte Tresor-Einheiten pro Rezept-Portion. */
+  unitsPerServing: number
+}
+
+export interface RecipeStep {
+  id: ID
+  lane: Lane
+  /** Geplanter Start in Minuten ab Kochbeginn (ohne Pre-Prep-Abkürzungen). */
+  startMinute: number
+  durationMinutes: number
+  title: string
+  description: string
+  /** IDs von Schritten, die vorher abgeschlossen sein müssen. */
+  dependsOn: ID[]
+  /** Entfällt, wenn diese Pre-Prep-Basis aktiv ist. */
+  skippableWithPrepBaseId?: ID
+  /** Gehört zu einem optionalen Add-on. */
+  isAddonStep?: boolean
+  /** Welches Add-on – nur relevant, wenn `isAddonStep`. */
+  addonId?: ID
+}
+
+export interface Recipe extends SyncMeta {
+  id: ID
+  name: string
+  description: string
+  baseDiet: BaseDiet
+  /** Portionen, auf die sich `ingredients` beziehen. */
+  servings: number
+  tags: string[]
+  ingredients: Ingredient[]
+  optionalAddons: RecipeAddon[]
+  usablePrepBases: RecipePrepBase[]
+  steps: RecipeStep[]
+}

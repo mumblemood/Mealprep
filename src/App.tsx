@@ -1,0 +1,38 @@
+import { useEffect, useState } from 'react'
+import { db, seedIfNeeded } from './db'
+import { AppShell } from './components/AppShell'
+import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
+import { initSync } from './db/sync'
+import { SettingsPage } from './features/settings/SettingsPage'
+import { PrepVault } from './features/vault/PrepVault'
+import { RecipesPage } from './features/recipes/RecipesPage'
+import { WeekPlanner } from './features/planner/WeekPlanner'
+import { ShoppingList } from './features/shopping/ShoppingList'
+import { navigate, useHashRoute } from './lib/useHashRoute'
+
+export default function App() {
+  const { route, params } = useHashRoute()
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    seedIfNeeded(db)
+      .catch((err: unknown) => console.error('Seed fehlgeschlagen', err))
+      .finally(() => {
+        setReady(true)
+        initSync().catch((err: unknown) => console.warn('Sync-Start fehlgeschlagen', err))
+      })
+  }, [])
+
+  if (!ready) return <p className="p-6 text-stone-500">Lade Daten …</p>
+
+  return (
+    <AppShell route={route} onNavigate={(r) => navigate(r)}>
+      {route === 'vault' && <PrepVault />}
+      {route === 'recipes' && <RecipesPage params={params} />}
+      {route === 'planner' && <WeekPlanner params={params} />}
+      {route === 'shopping' && <ShoppingList params={params} />}
+      {route === 'settings' && <SettingsPage />}
+      <PwaUpdatePrompt />
+    </AppShell>
+  )
+}

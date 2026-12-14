@@ -1,3 +1,47 @@
 # MealMatrix
 
-Flexitarischer Essensplaner (PWA). Die App entsteht in PR #1.
+Flexitarischer Essensplaner mit **Pre-Prep-Tresor**, **smarter Einkaufsliste** und einem **Swimlane-Kochmodus**, der parallele Arbeitsschritte zeitlich darstellt. Läuft komplett offline (IndexedDB) und kann optional über Supabase zwischen Geräten synchronisieren.
+
+## Schnellstart
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # Unit-Tests
+npm run build      # Typecheck + Produktions-Build
+```
+
+Beim ersten Start werden Beispieldaten geladen: 3 Pre-Prep-Basen (Curry-Würfel, Pilz-Matsch, Kürbiscreme) und 4 Rezepte mit vollständigen Swimlane-Schritten.
+
+## Features (Roadmap)
+
+| Phase | Inhalt | Status |
+|---|---|---|
+| 1 | Fundament: Vite/React/TS/Tailwind, Typen, Dexie, Seed-Daten, CI | ✅ |
+| 2 | Pre-Prep-Tresor & Rezept-Editor inkl. JSON-Import/-Export | ✅ |
+| 3 | Swimlane-Kochmodus mit Live-Timern | ✅ |
+| 4 | Wochenplaner & smarte Einkaufsliste | ✅ |
+| 5 | Supabase-Sync & PWA-Feinschliff | ✅ |
+
+## Multi-Device-Sync (optional)
+
+Ohne Konfiguration läuft MealMatrix im **Local-Modus**: alles bleibt in IndexedDB, Austausch zwischen Geräten per *Sync → Alles exportieren / Sicherung importieren*.
+
+Für automatischen Sync über Supabase:
+
+1. Supabase-Projekt anlegen und `supabase/schema.sql` im **SQL-Editor** ausführen (idempotent, kann erneut laufen).
+2. Projekt-URL und **anon public key** unter *Project Settings → API* kopieren.
+3. In der App unter **Sync** URL und Key eintragen (oder per `.env.local` als `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` vorbelegen), eine **Sync-Raum-ID** erzeugen, „Sync aktivieren“ und speichern.
+4. Auf jedem weiteren Gerät dieselben Werte inkl. Sync-Raum-ID eintragen.
+
+> Die Sync-Raum-ID ist das Geheimnis, das deine Daten schützt: Wer URL, Anon-Key **und** ID kennt, kann den Raum lesen und schreiben. Teile sie nur mit deinen eigenen Geräten.
+
+Konflikte löst die App per Last-Write-Wins (der jüngere Stand gewinnt), Löschungen werden als Soft-Delete übertragen.
+
+## PWA
+
+`npm run build` erzeugt Service Worker und Manifest (`vite-plugin-pwa`). Nach dem ersten Laden funktioniert die App komplett offline; neue Versionen werden per Hinweis „Aktualisieren“ angeboten. Installation über den Browser („Zum Startbildschirm hinzufügen“) oder den Button unter *Sync → App*.
+
+## Projektstruktur
+
+Siehe [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { createInitialRecipes } from '../seed/initialData'
+import { findDependencyCycle, nominalDuration, normalizeRecipe, parseRecipeImport, validateRecipe } from './recipeValidation'
+
+const [spaetzle] = createInitialRecipes()
+
+describe('validateRecipe', () => {
+  it('akzeptiert die Seed-Rezepte', () => {
+    for (const r of createInitialRecipes()) expect(validateRecipe(r)).toEqual([])
+  })
+
+  it('meldet fehlende Namen, unbekannte Abhängigkeiten und Zyklen', () => {
+    const r = normalizeRecipe({
+      name: '',
+      steps: [
+        { id: 'a', title: 'A', durationMinutes: 1, dependsOn: ['b'] },
+        { id: 'b', title: 'B', durationMinutes: 1, dependsOn: ['a', 'x'] },
+      ],
+    })
+    const errors = validateRecipe(r)
+    expect(errors.some((e) => e.includes('Namen'))).toBe(true)
+    expect(errors.some((e) => e.includes('unbekanntem Schritt „x“'))).toBe(true)
+    expect(errors.some((e) => e.includes('Zirkuläre'))).toBe(true)
+  })
+})
+
+describe('findDependencyCycle', () => {
+  it('findet keinen Zyklus in Seed-Rezepten', () => {
+    for (const r of createInitialRecipes()) expect(findDependencyCycle(r.steps)).toBeNull()
+  })
+})
+
+describe('parseRecipeImport', () => {
+  it('liest ein einzelnes Rezept', () => {
+    const res = parseRecipeImport(JSON.stringify(spaetzle))
+    expect(res.errors).toEqual([])
+    expect(res.recipes[0]).toEqual(spaetzle)
+  })
+
+  it('liest Arrays und Snapshots', () => {
+    const all = createInitialRecipes()
+    expect(parseRecipeImport(JSON.stringify(all)).recipes).toHaveLength(4)
+    expect(parseRecipeImport(JSON.stringify({ app: 'mealmatrix', recipes: all })).recipes).toHaveLength(4)
+  })
+
+  it('meldet kaputtes JSON und ungültige Rezepte', () => {
+    expect(parseRecipeImport('{nope').errors[0]).toMatch(/kein gültiges JSON/)
+    const res = parseRecipeImport(JSON.stringify([{ name: 'Ok', servings: 2 }, { name: '' }]))
+    expect(res.recipes).toHaveLength(1)
+    expect(res.errors).toHaveLength(1)
+  })
+})
+
+describe('nominalDuration', () => {
+  it('ignoriert Add-on-Schritte', () => {
+    expect(nominalDuration(spaetzle!)).toBe(41)
+  })
+})
