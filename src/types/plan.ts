@@ -1,4 +1,4 @@
-import type { ID, ISODate, SyncMeta } from './common'
+import type { ID, ISODate, ISODateTime, SyncMeta } from './common'
 
 export type MealSlot = 'lunch' | 'dinner'
 
@@ -23,4 +23,15 @@ export interface PlannedMeal extends SyncMeta {
   addonSelections: AddonSelection[]
   /** "Vorhandene Pre-Prep-Basis verwenden" ist aktiv. */
   usePrepBase: boolean
+  /** Gesetzt, sobald die Mahlzeit gekocht wurde (Basen sind dann abgebucht). */
+  cookedAt?: ISODateTime
+  /** Tatsächlich aus dem Tresor abgebuchte Mengen – für „Rückgängig“. */
+  consumedPrep?: PrepConsumption[]
 }
+
+export interface PrepConsumption {
+  prepItemId: ID
+  units: number
+}
+
+export const MEAL_SLOTS: MealSlot[] = ['lunch', 'dinner']

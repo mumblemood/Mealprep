@@ -1,0 +1,176 @@
+import { useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Check, RotateCcw, Snowflake } from 'lucide-react'
+import { Button } from '../../components/ui/Button'
+import { Field, TextInput } from '../../components/ui/Field'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { db } from '../../db'
+import { clearShoppingChecks, listAllMeals, listPrepItems, listRecipes, setShoppingChecked } from '../../db/repositories'
+import { pushChanges } from '../../db/sync'
+import { addDays, parseISODate, toISODate } from '../../lib/dates'
+import { buildShoppingList, displayQuantity } from '../../lib/shoppingList'
+import { navigate } from '../../lib/useHashRoute'
+import { formatRange, startOfWeek, weekDates } from '../../lib/week'
+import { formatAmount } from '../recipes/listUtils'
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/
+
+export function ShoppingList({ params }: { params: string[] }) {
+  const now = new Date()
+  const today = toISODate(now)
+  const thisWeek = weekDates(startOfWeek(now))
+  const nextWeek = weekDates(startOfWeek(addDays(now, 7)))
+  const from = params[0] && ISO.test(params[0]) ? params[0] : thisWeek[0]!
+  const to = params[1] && ISO.test(params[1]) && params[1] >= from ? params[1] : toISODate(addDays(parseISODate(from), 6))
+
+  const recipes = useLiveQuery(() => listRecipes(), [])
+  const prepList = useLiveQuery(() => listPrepItems(), [])
+  const meals = useLiveQuery(() => listAllMeals(), [])
+  const checks = useLiveQuery(() => db.shoppingChecks.toArray(), [])
+
+  const list = useMemo(() => {
+    if (!recipes || !prepList || !meals) return null
+    return buildShoppingList({
+      meals,
+      recipes: new Map(recipes.map((r) => [r.id, r])),
+      prepItems: new Map(prepList.map((p) => [p.id, p])),
+      from,
+      to,
+      today,
+    })
+  }, [recipes, prepList, meals, from, to, today])
+
+  const checked = useMemo(() => new Set((checks ?? []).filter((c) => c.checked).map((c) => c.id)), [checks])
+
+  if (!list) return <p className="text-stone-500">Lade …</p>
+
+  const doneCount = list.items.filter((i) => checked.has(i.key)).length
+  const presets = [
+    { label: 'Diese Woche', from: thisWeek[0]!, to: thisWeek[6]! },
+    { label: 'Ab heute 7 Tage', from: today, to: toISODate(addDays(now, 6)) },
+    { label: 'Nächste Woche', from: nextWeek[0]!, to: nextWeek[6]! },
+  ]
+
+  const toggle = async (key: string) => {
+    const check = await setShoppingChecked(key, !checked.has(key))
+    pushChanges({ shoppingChecks: [check] })
+  }
+  const reset = async () => {
+    const cleared = await clearShoppingChecks(list.items.filter((i) => checked.has(i.key)).map((i) => i.key))
+    pushChanges({ shoppingChecks: cleared })
+  }
+
+  return (
+    <section>
+      <PageHeader
+        title="Einkaufsliste"
+        subtitle={`${formatRange(from, to)} · ${list.mealCount} ${list.mealCount === 1 ? 'Mahlzeit' : 'Mahlzeiten'}`}
+        actions={
+          doneCount > 0 && (
+            <Button variant="secondary" onClick={() => void reset()}>
+              <RotateCcw className="size-4" /> Häkchen zurücksetzen
+            </Button>
+          )
+        }
+      />
+
+      <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
+        {presets.map((p) => {
+          const active = p.from === from && p.to === to
+          return (
+            <button
+              key={p.label}
+              type="button"
+              aria-pressed={active}
+              onClick={() => navigate('shopping', p.from, p.to)}
+              className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-medium ${active ? 'bg-green-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-300'}`}
+            >
+              {p.label}
+            </button>
+          )
+        })}
+      </div>
+      <details className="mb-4 text-sm">
+        <summary className="cursor-pointer text-stone-600">Eigener Zeitraum</summary>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Field label="Von">
+            <TextInput type="date" value={from} onChange={(e) => e.target.value && navigate('shopping', e.target.value, e.target.value > to ? e.target.value : to)} />
+          </Field>
+          <Field label="Bis">
+            <TextInput type="date" value={to} min={from} onChange={(e) => e.target.value && navigate('shopping', from, e.target.value)} />
+          </Field>
+        </div>
+      </details>
+
+      {list.items.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-500">
+          <p>Für diesen Zeitraum ist nichts einzukaufen.</p>
+          <Button variant="secondary" className="mt-3" onClick={() => navigate('planner', from)}>
+            Zum Wochenplaner
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="mb-4 h-2 overflow-hidden rounded-full bg-stone-200" role="progressbar" aria-valuenow={doneCount} aria-valuemax={list.items.length} aria-label="Eingekauft">
+            <div className="h-full bg-green-700 transition-all" style={{ width: `${(doneCount / list.items.length) * 100}%` }} />
+          </div>
+          <div className="space-y-4">
+            {list.byCategory.map((group) => {
+              const sorted = [...group.items].sort((a, b) => Number(checked.has(a.key)) - Number(checked.has(b.key)))
+              return (
+                <section key={group.category}>
+                  <h3 className="mb-1.5 text-sm font-semibold uppercase tracking-wide text-stone-500">
+                    {group.category} <span className="font-normal">({group.items.filter((i) => !checked.has(i.key)).length})</span>
+                  </h3>
+                  <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                    {sorted.map((item) => {
+                      const isChecked = checked.has(item.key)
+                      const q = displayQuantity(item.amount, item.unit)
+                      return (
+                        <li key={item.key}>
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isChecked}
+                            onClick={() => void toggle(item.key)}
+                            className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
+                          >
+                            <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg border-2 ${isChecked ? 'border-green-700 bg-green-700 text-white' : 'border-stone-300'}`}>
+                              {isChecked && <Check className="size-4" />}
+                            </span>
+                            <span className={`min-w-0 flex-1 ${isChecked ? 'text-stone-400 line-through' : ''}`}>
+                              <span className="block font-medium">{item.name}</span>
+                              <span className="block truncate text-xs text-stone-500">{item.sources.join(' · ')}</span>
+                            </span>
+                            <span className={`shrink-0 tabular-nums ${isChecked ? 'text-stone-400' : 'text-stone-700'}`}>
+                              {formatAmount(q.amount)} {q.unit}
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+              )
+            })}
+          </div>
+        </>
+      )}
+
+      {list.coveredByPrep.length > 0 && (
+        <section className="mt-5 rounded-2xl border border-dashed border-sky-300 bg-sky-50/60 p-3 text-sm">
+          <h3 className="mb-1 flex items-center gap-1.5 font-semibold text-sky-900">
+            <Snowflake className="size-4" aria-hidden /> Nicht kaufen – steckt schon im Tresor
+          </h3>
+          <ul className="text-stone-600">
+            {list.coveredByPrep.map((c, i) => (
+              <li key={i}>
+                {c.name} <span className="text-stone-400">({c.prepName} · {c.recipeName})</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </section>
+  )
+}

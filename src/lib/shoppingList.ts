@@ -1,0 +1,111 @@
+import { SHOPPING_CATEGORIES, type Ingredient, type PlannedMeal, type PrepItem, type Recipe, type ShoppingCategory, type ShoppingListItem } from '../types'
+import { allocatePrep, coveredBaseIds } from './planning'
+
+/** Einheiten, die zusammengeführt werden (Basis-Einheit + Faktor). */
+const UNIT_ALIASES: Record<string, { unit: string; factor: number }> = {
+  g: { unit: 'g', factor: 1 },
+  gramm: { unit: 'g', factor: 1 },
+  kg: { unit: 'g', factor: 1000 },
+  ml: { unit: 'ml', factor: 1 },
+  l: { unit: 'ml', factor: 1000 },
+  liter: { unit: 'ml', factor: 1000 },
+  stk: { unit: 'Stk', factor: 1 },
+  'stück': { unit: 'Stk', factor: 1 },
+  st: { unit: 'Stk', factor: 1 },
+}
+
+export function normalizeUnit(unit: string): { unit: string; factor: number } {
+  const key = unit.trim().toLowerCase().replace(/\.$/, '')
+  return UNIT_ALIASES[key] ?? { unit: unit.trim(), factor: 1 }
+}
+
+export function itemKey(name: string, unit: string): string {
+  return `${name.trim().toLowerCase().replace(/\s+/g, ' ')}|${normalizeUnit(unit).unit.toLowerCase()}`
+}
+
+/** Für die Anzeige: 1500 g → 1,5 kg, 1200 ml → 1,2 l. */
+export function displayQuantity(amount: number, unit: string): { amount: number; unit: string } {
+  if (unit === 'g' && amount >= 1000) return { amount: amount / 1000, unit: 'kg' }
+  if (unit === 'ml' && amount >= 1000) return { amount: amount / 1000, unit: 'l' }
+  return { amount, unit }
+}
+
+export interface CoveredByPrep {
+  name: string
+  prepName: string
+  recipeName: string
+}
+
+export interface ShoppingListResult {
+  items: ShoppingListItem[]
+  byCategory: { category: ShoppingCategory; items: ShoppingListItem[] }[]
+  /** Zutaten, die durch Tresor-Basen abgedeckt sind (nicht kaufen). */
+  coveredByPrep: CoveredByPrep[]
+  mealCount: number
+}
+
+interface BuildInput {
+  meals: PlannedMeal[]
+  recipes: ReadonlyMap<string, Recipe>
+  prepItems: ReadonlyMap<string, PrepItem>
+  from: string
+  to: string
+  today: string
+  /** Alle geplanten Mahlzeiten (für korrekte Tresor-Reservierung über den Zeitraum hinaus). */
+  allMeals?: PlannedMeal[]
+}
+
+/**
+ * Smarte Einkaufsliste:
+ * 1. summiert Zutaten aller Mahlzeiten im Zeitraum (skaliert auf geplante Portionen),
+ * 2. addiert gebuchte Add-ons in der gewählten Portionsanzahl,
+ * 3. lässt Zutaten weg, die eine verknüpfte & vorhandene Tresor-Basis abdeckt,
+ * 4. gruppiert nach Supermarkt-Kategorie.
+ * Bereits gekochte Mahlzeiten werden ignoriert.
+ */
+export function buildShoppingList({ meals, recipes, prepItems, from, to, today, allMeals }: BuildInput): ShoppingListResult {
+  const inRange = meals.filter((m) => !m.deletedAt && !m.cookedAt && m.date >= from && m.date <= to)
+  const allocations = allocatePrep(allMeals ?? meals, recipes, prepItems, today)
+  const merged = new Map<string, ShoppingListItem>()
+  const coveredByPrep: CoveredByPrep[] = []
+
+  const add = (ing: Ingredient, amount: number, source: string) => {
+    if (!ing.name.trim()) return
+    const { unit, factor } = normalizeUnit(ing.unit)
+    const key = itemKey(ing.name, ing.unit)
+    const existing = merged.get(key)
+    if (existing) {
+      existing.amount += amount * factor
+      if (!existing.sources.includes(source)) existing.sources.push(source)
+    } else {
+      merged.set(key, { key, name: ing.name.trim(), amount: amount * factor, unit, category: ing.category, sources: [source] })
+    }
+  }
+
+  for (const meal of inRange) {
+    const recipe = recipes.get(meal.recipeId)
+    if (!recipe) continue
+    const factor = meal.servings / (recipe.servings || 1)
+    const covered = meal.usePrepBase ? coveredBaseIds(allocations.get(meal.id)) : new Set<string>()
+    for (const ing of recipe.ingredients) {
+      if (ing.coveredByPrepBaseId && covered.has(ing.coveredByPrepBaseId)) {
+        coveredByPrep.push({ name: ing.name, prepName: prepItems.get(ing.coveredByPrepBaseId)?.name ?? 'Basis', recipeName: recipe.name })
+        continue
+      }
+      add(ing, ing.amount * factor, recipe.name)
+    }
+    for (const sel of meal.addonSelections) {
+      const addon = recipe.optionalAddons.find((a) => a.id === sel.addonId)
+      if (!addon || sel.servings <= 0) continue
+      for (const ing of addon.ingredients) add(ing, ing.amount * sel.servings, `${recipe.name} (+ ${addon.name})`)
+    }
+  }
+
+  const items = [...merged.values()]
+    .map((i) => ({ ...i, amount: Math.round(i.amount * 100) / 100 }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+  const byCategory = SHOPPING_CATEGORIES.map((category) => ({ category, items: items.filter((i) => i.category === category) })).filter(
+    (g) => g.items.length > 0,
+  )
+  return { items, byCategory, coveredByPrep, mealCount: inRange.length }
+}

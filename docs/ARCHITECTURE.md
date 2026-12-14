@@ -28,6 +28,8 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (Phase 5)
 | `src/lib/` | Pure Fachlogik (Datum, Haltbarkeits-Ampel, später Zeitplan & Einkaufsliste) |
 | `src/components/` | Wiederverwendbare UI-Bausteine |
 | `src/features/cook/` | Swimlane-Kochmodus: Zeitstrahl, Fokus-Ansicht, parallele Timer (Ton, Vibration, Wake-Lock) |
+| `src/features/planner/` | Wochenplaner (Mo–So × Mittag/Abend), Mahlzeit-Editor, „Gekocht“ bucht Basen ab |
+| `src/features/shopping/` | Einkaufsliste mit Zeitraumwahl, Kategorien, Abhaken |
 | `src/components/ui/` | Button, Field, Sheet, PageHeader |
 | `src/features/vault/` | Pre-Prep-Tresor: Ampel, Filter, +/- Bestand, Formular |
 | `src/features/recipes/` | Rezeptliste (Suche, Filter, JSON-Import/-Export), Detail mit Swimlane-Vorschau, Editor |
@@ -55,10 +57,22 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 
 `savedMinutes` = Dauer ohne Basen − Dauer mit Basen; das nutzt später auch der Wochenplaner („spart X Min.“). Route: `#/recipes/:id/cook[/p1-a0]` (Voreinstellungen Pre-Prep/Add-ons).
 
+## Pre-Prep im Wochenplan (`src/lib/planning.ts`)
+
+`allocatePrep` verteilt den Tresor-Bestand chronologisch (Datum, Mittag vor Abend) auf alle noch nicht gekochten Mahlzeiten ab heute, die „Vorhandene Pre-Prep-Basis verwenden“ aktiv haben. Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt. Erst beim Klick auf **Gekocht** wird tatsächlich abgebucht (`markMealCooked`); die abgebuchten Mengen werden in `consumedPrep` gemerkt, damit **Rückgängig** sie zurückbuchen kann.
+
+## Einkaufsliste (`src/lib/shoppingList.ts`)
+
+1. Zutaten aller ungekochten Mahlzeiten im Zeitraum, skaliert mit `servings / recipe.servings`.
+2. Add-on-Zutaten × gebuchte Add-on-Portionen.
+3. Zutaten mit `coveredByPrepBaseId` entfallen, wenn `allocatePrep` die Basis für diese Mahlzeit abdeckt (separat als „Nicht kaufen“ angezeigt).
+4. Zusammenführen nach normalisiertem Namen + Einheit (kg→g, l→ml), Gruppierung nach `SHOPPING_CATEGORIES`.
+5. Abhak-Status liegt in `shoppingChecks` (Schlüssel = Name|Einheit) und wird über `pushChanges` (`src/db/sync.ts`) an den Sync-Adapter gereicht.
+
 ## Rezept-Import/-Export
 
 `parseRecipeImport` (`src/lib/recipeValidation.ts`) akzeptiert ein einzelnes Rezept, ein Array, `{ recipes: [...] }` oder einen kompletten Snapshot. Jedes Rezept wird normalisiert (fehlende Felder bekommen Defaults) und fachlich geprüft (Namen, Dauern, unbekannte Abhängigkeiten, Zyklen, Add-on-Verweise). Ungültige Rezepte werden übersprungen und gemeldet.
 
 ## Routing
 
-Hash-basiert (`#/vault`, `#/recipes`, `#/recipes/new`, `#/recipes/:id`, `#/recipes/:id/edit`, …) – ohne Server-Rewrites, ideal für statisches Hosting und PWA.
+Hash-basiert (`#/planner/:montag`, `#/shopping/:von/:bis`, `#/vault`, `#/recipes`, `#/recipes/new`, `#/recipes/:id`, `#/recipes/:id/edit`, …) – ohne Server-Rewrites, ideal für statisches Hosting und PWA.

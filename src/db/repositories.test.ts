@@ -34,3 +34,20 @@ describe('Rezept-Repository', () => {
     expect(await listRecipes(db)).toHaveLength(3)
   })
 })
+
+describe('Wochenplan-Repository', () => {
+  it('bucht Basen beim Kochen ab und bei „Rückgängig“ wieder zurück', async () => {
+    const { savePlannedMeal, markMealCooked, unmarkMealCooked } = await import('./repositories')
+    await savePlannedMeal(
+      { id: 'm1', date: '2026-12-14', slot: 'dinner', recipeId: SEED_RECIPE_IDS.curry, servings: 2, addonSelections: [], usePrepBase: true },
+      db,
+    )
+    const consumed = await markMealCooked('m1', db)
+    expect(consumed).toEqual([{ prepItemId: SEED_PREP_IDS.curry, units: 2 }])
+    expect((await db.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(2)
+    expect(await markMealCooked('m1', db)).toEqual([]) // nicht doppelt abbuchen
+    await unmarkMealCooked('m1', db)
+    expect((await db.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(4)
+    expect((await db.plannedMeals.get('m1'))!.cookedAt).toBeUndefined()
+  })
+})

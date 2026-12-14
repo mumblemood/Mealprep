@@ -4,6 +4,8 @@ import { AppShell } from './components/AppShell'
 import { Placeholder } from './components/Placeholder'
 import { PrepVault } from './features/vault/PrepVault'
 import { RecipesPage } from './features/recipes/RecipesPage'
+import { WeekPlanner } from './features/planner/WeekPlanner'
+import { ShoppingList } from './features/shopping/ShoppingList'
 import { navigate, useHashRoute } from './lib/useHashRoute'
 
 export default function App() {
@@ -22,8 +24,8 @@ export default function App() {
     <AppShell route={route} onNavigate={(r) => navigate(r)}>
       {route === 'vault' && <PrepVault />}
       {route === 'recipes' && <RecipesPage params={params} />}
-      {route === 'planner' && <Placeholder title="Wochenplaner" phase={4} />}
-      {route === 'shopping' && <Placeholder title="Einkaufsliste" phase={4} />}
+      {route === 'planner' && <WeekPlanner params={params} />}
+      {route === 'shopping' && <ShoppingList params={params} />}
       {route === 'settings' && <Placeholder title="Sync & Einstellungen" phase={5} />}
     </AppShell>
   )
