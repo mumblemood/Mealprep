@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { db, seedIfNeeded } from './db'
 import { AppShell } from './components/AppShell'
-import { Placeholder } from './components/Placeholder'
+import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
+import { initSync } from './db/sync'
+import { SettingsPage } from './features/settings/SettingsPage'
 import { PrepVault } from './features/vault/PrepVault'
 import { RecipesPage } from './features/recipes/RecipesPage'
 import { WeekPlanner } from './features/planner/WeekPlanner'
@@ -15,7 +17,10 @@ export default function App() {
   useEffect(() => {
     seedIfNeeded(db)
       .catch((err: unknown) => console.error('Seed fehlgeschlagen', err))
-      .finally(() => setReady(true))
+      .finally(() => {
+        setReady(true)
+        initSync().catch((err: unknown) => console.warn('Sync-Start fehlgeschlagen', err))
+      })
   }, [])
 
   if (!ready) return <p className="p-6 text-stone-500">Lade Daten …</p>
@@ -26,7 +31,8 @@ export default function App() {
       {route === 'recipes' && <RecipesPage params={params} />}
       {route === 'planner' && <WeekPlanner params={params} />}
       {route === 'shopping' && <ShoppingList params={params} />}
-      {route === 'settings' && <Placeholder title="Sync & Einstellungen" phase={5} />}
+      {route === 'settings' && <SettingsPage />}
+      <PwaUpdatePrompt />
     </AppShell>
   )
 }

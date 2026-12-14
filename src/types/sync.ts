@@ -24,8 +24,24 @@ export type SyncMode = 'local' | 'supabase'
 
 export interface SyncStatus {
   mode: SyncMode
+  state: 'idle' | 'syncing' | 'error' | 'offline'
   lastSyncedAt?: ISODateTime
   error?: string
+}
+
+/** Ergebnis eines Pulls: Datensätze + Server-Cursor für den nächsten inkrementellen Abruf. */
+export interface PullResult {
+  tables: SyncTables
+  cursor?: string
+}
+
+/** Laufzeit-Konfiguration (Einstellungsseite, überschreibt die Env-Variablen). */
+export interface SyncConfig {
+  enabled: boolean
+  supabaseUrl: string
+  supabaseAnonKey: string
+  /** Geheimer Schlüssel des Sync-Raums; alle Geräte mit derselben ID teilen ihre Daten. */
+  spaceId: string
 }
 
 /**
@@ -36,10 +52,10 @@ export interface SyncAdapter {
   readonly mode: SyncMode
   /** true, wenn der Adapter einsatzbereit ist (z. B. Env-Variablen gesetzt). */
   isAvailable(): boolean
-  /** Lädt lokale Änderungen seit `since` hoch. */
+  /** Lädt geänderte Datensätze hoch (Server entscheidet per Last-Write-Wins). */
   push(changes: SyncTables): Promise<void>
-  /** Holt entfernte Änderungen seit `since`. */
-  pull(since?: ISODateTime): Promise<SyncTables>
+  /** Holt entfernte Änderungen seit dem Cursor des letzten Pulls. */
+  pull(cursor?: string): Promise<PullResult>
 }
 
 /** Key-Value-Einträge für App-Einstellungen & interne Marker. */

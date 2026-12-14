@@ -21,11 +21,26 @@ Beim ersten Start werden Beispieldaten geladen: 3 Pre-Prep-Basen (Curry-Würfel,
 | 2 | Pre-Prep-Tresor & Rezept-Editor inkl. JSON-Import/-Export | ✅ |
 | 3 | Swimlane-Kochmodus mit Live-Timern | ✅ |
 | 4 | Wochenplaner & smarte Einkaufsliste | ✅ |
-| 5 | Supabase-Sync & PWA-Feinschliff | ⏳ |
+| 5 | Supabase-Sync & PWA-Feinschliff | ✅ |
 
 ## Multi-Device-Sync (optional)
 
-Ohne Konfiguration läuft MealMatrix im **Local-Modus**; Daten lassen sich per JSON exportieren/importieren. Für Supabase `.env.example` nach `.env.local` kopieren und `VITE_SUPABASE_URL` sowie `VITE_SUPABASE_ANON_KEY` setzen (Details folgen mit Phase 5).
+Ohne Konfiguration läuft MealMatrix im **Local-Modus**: alles bleibt in IndexedDB, Austausch zwischen Geräten per *Sync → Alles exportieren / Sicherung importieren*.
+
+Für automatischen Sync über Supabase:
+
+1. Supabase-Projekt anlegen und `supabase/schema.sql` im **SQL-Editor** ausführen (idempotent, kann erneut laufen).
+2. Projekt-URL und **anon public key** unter *Project Settings → API* kopieren.
+3. In der App unter **Sync** URL und Key eintragen (oder per `.env.local` als `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` vorbelegen), eine **Sync-Raum-ID** erzeugen, „Sync aktivieren“ und speichern.
+4. Auf jedem weiteren Gerät dieselben Werte inkl. Sync-Raum-ID eintragen.
+
+> Die Sync-Raum-ID ist das Geheimnis, das deine Daten schützt: Wer URL, Anon-Key **und** ID kennt, kann den Raum lesen und schreiben. Teile sie nur mit deinen eigenen Geräten.
+
+Konflikte löst die App per Last-Write-Wins (der jüngere Stand gewinnt), Löschungen werden als Soft-Delete übertragen.
+
+## PWA
+
+`npm run build` erzeugt Service Worker und Manifest (`vite-plugin-pwa`). Nach dem ersten Laden funktioniert die App komplett offline; neue Versionen werden per Hinweis „Aktualisieren“ angeboten. Installation über den Browser („Zum Startbildschirm hinzufügen“) oder den Button unter *Sync → App*.
 
 ## Projektstruktur
 

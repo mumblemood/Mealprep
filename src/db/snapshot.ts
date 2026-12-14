@@ -49,7 +49,7 @@ export async function mergeTables(db: MealMatrixDB, incoming: Partial<SyncTables
       const existing = (await table.bulkGet(rows.map((r) => r.id))) as ({ updatedAt: string } | undefined)[]
       const newer = rows.filter((row, i) => {
         const current = existing[i]
-        return !current || current.updatedAt <= row.updatedAt
+        return !current || current.updatedAt < row.updatedAt
       })
       await table.bulkPut(newer)
       written += newer.length

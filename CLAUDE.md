@@ -18,4 +18,5 @@ Architektur-Details: `docs/ARCHITECTURE.md`.
 - Reine Fachlogik (Zeitberechnung, Einkaufsliste, Haltbarkeit) gehört in `src/lib/` als pure Funktionen mit Tests daneben (`*.test.ts`).
 - Seed-IDs (`SEED_PREP_IDS`, `SEED_RECIPE_IDS`) sind stabil – nicht umbenennen.
 - Mobile-first: Touch-Ziele ≥ 44 px, große Schrift im Koch-Modus.
+- Sync: neue persistierte Tabellen müssen in `SYNC_TABLES`, `REMOTE_TABLE` (`syncAdapter.ts`), `SyncTables` und `supabase/schema.sql` ergänzt werden.
 - Keine Secrets committen; Supabase-Werte nur über `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
