@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
-import { classifyRecipeKindsIfNeeded, seedBaukastenIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
+import { classifyRecipeKindsIfNeeded, SEED_UPDATED_AT, seedBaukastenIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
 import { TAFEL_RECIPE_IDS } from '../seed/tafel'
 import { BAUKASTEN_PREP_IDS, BAUKASTEN_RECIPE_IDS, createBaukastenRecipes } from '../seed/baukasten'
 import { createSnapshot, isSnapshot, mergeTables } from './snapshot'
@@ -28,6 +28,33 @@ describe('seedIfNeeded', () => {
     await db.prepItems.delete(SEED_PREP_IDS.curry)
     expect(await seedIfNeeded(db)).toBe(false)
     expect(await db.prepItems.count()).toBe(2)
+  })
+})
+
+describe('Seed auf einem neuen Haushaltsgerät', () => {
+  it('legt Seeds mit altem Stand an, damit sie keine Haushaltsdaten überschreiben', async () => {
+    await seedIfNeeded(db)
+    await seedBaukastenIfNeeded(db)
+    await seedTafelIfNeeded(db)
+    await tidyRecipeTagsIfNeeded(db)
+    await classifyRecipeKindsIfNeeded(db)
+    const recipes = await db.recipes.toArray()
+    const items = await db.prepItems.toArray()
+    const batches = await db.stockBatches.toArray()
+    expect([...recipes, ...items, ...batches].every((r) => r.updatedAt === SEED_UPDATED_AT)).toBe(true)
+
+    // Haushaltsstand vom Server: Seed-Rezept bearbeitet, Beispiel-Charge aufgebraucht, Basis gelöscht
+    const [recipe] = recipes
+    const [batch] = batches
+    const at = '2026-12-01T10:00:00.000Z'
+    await mergeTables(db, {
+      recipes: [{ ...recipe!, name: 'Bearbeitet', updatedAt: at }],
+      stockBatches: [{ ...batch!, quantity: 0, updatedAt: at }],
+      prepItems: [{ ...items[0]!, deletedAt: at, updatedAt: at }],
+    })
+    expect((await db.recipes.get(recipe!.id))!.name).toBe('Bearbeitet')
+    expect((await db.stockBatches.get(batch!.id))!.quantity).toBe(0)
+    expect((await db.prepItems.get(items[0]!.id))!.deletedAt).toBe(at)
   })
 })
 

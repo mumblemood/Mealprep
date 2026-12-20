@@ -9,6 +9,19 @@ import { initialBatchFor } from './stockMigration'
 export const SEED_META_KEY = 'seededAt'
 
 /**
+ * Fester, sehr alter Änderungszeitpunkt für Seed-Daten. Ein neues Gerät im
+ * Haushalt legt die Beispiele vor dem ersten Abgleich an; mit diesem Stand
+ * verlieren sie jeden Last-Write-Wins-Vergleich und überschreiben nie die
+ * (bearbeiteten oder gelöschten) Stände der anderen Geräte.
+ */
+export const SEED_UPDATED_AT = '2000-01-01T00:00:00.000Z'
+
+const asSeed = <T extends { updatedAt: string }>(rows: T[]): T[] => rows.map((r) => ({ ...r, updatedAt: SEED_UPDATED_AT }))
+
+/** Unveränderte Seed-Daten behalten bei Migrationen ihren alten Stand. */
+const touchedAt = (row: { updatedAt: string }, now: string) => (row.updatedAt === SEED_UPDATED_AT ? SEED_UPDATED_AT : now)
+
+/**
  * Lädt die Seed-Daten genau einmal (beim ersten Start).
  * Gelöschte Seed-Einträge kommen dadurch nicht ungefragt zurück.
  * @returns true, wenn geseedet wurde.
@@ -17,10 +30,10 @@ export async function seedIfNeeded(db: MealMatrixDB, today: Date = new Date()): 
   return db.transaction('rw', [db.prepItems, db.stockBatches, db.recipes, db.meta], async () => {
     const marker = await db.meta.get(SEED_META_KEY)
     if (marker) return false
-    const items = createInitialPrepItems(today)
+    const items = asSeed(createInitialPrepItems(today))
     await db.prepItems.bulkPut(items)
     await db.stockBatches.bulkPut(items.filter((i) => i.portionsAvailable > 0).map(initialBatchFor))
-    await db.recipes.bulkPut(createInitialRecipes(today))
+    await db.recipes.bulkPut(asSeed(createInitialRecipes(today)))
     await db.meta.put({ key: SEED_META_KEY, value: today.toISOString() })
     return true
   })
@@ -38,8 +51,8 @@ export const BAUKASTEN_META_KEY = 'seededBaukasten'
 export async function seedBaukastenIfNeeded(db: MealMatrixDB, today: Date = new Date()): Promise<number> {
   return db.transaction('rw', [db.prepItems, db.recipes, db.meta], async () => {
     if (await db.meta.get(BAUKASTEN_META_KEY)) return 0
-    const items = createBaukastenPrepItems(today)
-    const recipes = createBaukastenRecipes(today)
+    const items = asSeed(createBaukastenPrepItems(today))
+    const recipes = asSeed(createBaukastenRecipes(today))
     const existingItems = await db.prepItems.bulkGet(items.map((i) => i.id))
     const existingRecipes = await db.recipes.bulkGet(recipes.map((r) => r.id))
     const newItems = items.filter((_, n) => !existingItems[n])
@@ -66,7 +79,7 @@ export async function tidyRecipeTagsIfNeeded(db: MealMatrixDB, now: Date = new D
     for (const r of await db.recipes.toArray()) {
       if (r.deletedAt) continue
       const tags = tidyRecipeTags(r)
-      if (!sameTags(tags, r.tags)) changed.push({ ...r, tags, updatedAt: now.toISOString() })
+      if (!sameTags(tags, r.tags)) changed.push({ ...r, tags, updatedAt: touchedAt(r, now.toISOString()) })
     }
     await db.recipes.bulkPut(changed)
     await db.meta.put({ key: TAGS_META_KEY, value: now.toISOString() })
@@ -86,7 +99,7 @@ export async function classifyRecipeKindsIfNeeded(db: MealMatrixDB, now: Date = 
     if (await db.meta.get(KINDS_META_KEY)) return 0
     const changed = (await db.recipes.toArray())
       .filter((r) => !r.deletedAt && !r.kind)
-      .map((r) => ({ ...r, kind: guessRecipeKind(r), updatedAt: now.toISOString() }))
+      .map((r) => ({ ...r, kind: guessRecipeKind(r), updatedAt: touchedAt(r, now.toISOString()) }))
     await db.recipes.bulkPut(changed)
     await db.meta.put({ key: KINDS_META_KEY, value: now.toISOString() })
     return changed.filter((r) => r.kind === 'component').length
@@ -103,7 +116,7 @@ export const TAFEL_META_KEY = 'seededTafel'
 export async function seedTafelIfNeeded(db: MealMatrixDB, today: Date = new Date()): Promise<number> {
   return db.transaction('rw', [db.recipes, db.meta], async () => {
     if (await db.meta.get(TAFEL_META_KEY)) return 0
-    const recipes = createTafelRecipes(today)
+    const recipes = asSeed(createTafelRecipes(today))
     const existing = await db.recipes.bulkGet(recipes.map((r) => r.id))
     const fresh = recipes.filter((_, n) => !existing[n])
     await db.recipes.bulkAdd(fresh)
