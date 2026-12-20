@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import type { BaseDiet, Recipe } from '../../types'
+import type { BaseDiet, Recipe, RecipeKind } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, NumberInput, Select, TextArea, TextInput } from '../../components/ui/Field'
 import { db } from '../../db'
@@ -125,6 +125,12 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
           </Field>
           <Field label="Portionen">
             <NumberInput min={1} value={recipe.servings} onValueChange={(n) => update({ servings: n })} />
+          </Field>
+          <Field label="Typ" className="col-span-2">
+            <Select value={recipe.kind ?? 'dish'} onChange={(e) => update({ kind: e.target.value as RecipeKind })}>
+              <option value="dish">Gericht – vollständige Mahlzeit</option>
+              <option value="component">Baustein – Sauce, Grundrezept, Beilage …</option>
+            </Select>
           </Field>
           <Field label="Tags (kommagetrennt)" className="col-span-2">
             <TextInput value={tagsText} onChange={(e) => { setTagsText(e.target.value); setDirty(true) }} placeholder="Schnell, Herbst" />

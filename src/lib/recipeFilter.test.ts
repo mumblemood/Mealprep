@@ -47,7 +47,7 @@ describe('Facetten', () => {
 describe('filterRecipes', () => {
   it('ODER innerhalb einer Gruppe, UND zwischen Gruppen', () => {
     const names = (active: string[]) => filterRecipes(all, facets, active, '', ctx).recipes.map((r) => r.name)
-    expect(names(['tag:Indisch', 'tag:Thai'])).toEqual(['Thai-Curry', 'Dal', 'Korma'])
+    expect(names(['tag:Indisch', 'tag:Thai'])).toEqual(['Dal', 'Korma', 'Thai-Curry'])
     expect(names(['tag:Indisch', 'diaet:vegan'])).toEqual(['Dal'])
     expect(names(['tag:Curry', 'tag:Mexikanisch'])).toEqual([])
   })
@@ -65,6 +65,30 @@ describe('filterRecipes', () => {
 
   it('verbindet Suchtext und Facetten', () => {
     expect(filterRecipes(all, facets, ['tag:Curry'], 'korma', ctx).recipes.map((r) => r.name)).toEqual(['Korma'])
+  })
+})
+
+describe('Typ und Sortierung', () => {
+  const sauce = recipe('Raita', ['Indisch', 'Dip'], { kind: 'component' })
+  const withSauce = [...all, sauce]
+
+  it('trennt Gerichte und Bausteine – auch in den Zählern', () => {
+    const dishes = filterRecipes(withSauce, facets, [], '', ctx, { kind: 'dish' })
+    expect(dishes.recipes.map((r) => r.name)).not.toContain('Raita')
+    expect(dishes.counts.get('tag:Indisch')).toBe(2)
+    expect(filterRecipes(withSauce, facets, [], '', ctx, { kind: 'component' }).recipes.map((r) => r.name)).toEqual(['Raita'])
+  })
+
+  it('sortiert zufällig, aber stabil je Mischung; Suchtreffer gehen vor', () => {
+    const names = (seed: number) => filterRecipes(all, facets, [], '', ctx, { sort: 'random', seed }).recipes.map((r) => r.name).join()
+    expect(names(7)).toBe(names(7))
+    const seeds = new Set(Array.from({ length: 8 }, (_, i) => names(i)))
+    expect(seeds.size).toBeGreaterThan(1)
+    expect(filterRecipes(all, facets, [], 'korma', ctx, { sort: 'random', seed: 3 }).recipes[0]?.name).toBe('Korma')
+  })
+
+  it('„Schnellste zuerst“ nach Dauer', () => {
+    expect(filterRecipes(all, facets, [], '', ctx, { sort: 'time' }).recipes[0]?.name).toBe('Dal')
   })
 })
 

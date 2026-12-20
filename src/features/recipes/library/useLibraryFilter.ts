@@ -1,28 +1,41 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { RecipeKind } from '../../../types'
+import type { SortMode } from '../../../lib/recipeKind'
 
 const KEY = 'mealmatrix.recipeLibraryFilter'
 
 interface Stored {
   query: string
   active: string[]
+  kind: RecipeKind
+  sort: SortMode
+  /** Aktuelle Mischung für die zufällige Reihenfolge. */
+  seed: number
 }
 
+const newSeed = () => Math.floor(Math.random() * 2 ** 31)
+
 function load(): Stored {
+  const fallback: Stored = { query: '', active: [], kind: 'dish', sort: 'random', seed: newSeed() }
   try {
     const raw = sessionStorage.getItem(KEY)
     const v = raw ? (JSON.parse(raw) as Partial<Stored>) : {}
     return {
       query: typeof v.query === 'string' ? v.query : '',
       active: Array.isArray(v.active) ? v.active.filter((k): k is string => typeof k === 'string') : [],
+      kind: v.kind === 'component' ? 'component' : 'dish',
+      sort: v.sort === 'az' || v.sort === 'time' ? v.sort : 'random',
+      seed: typeof v.seed === 'number' ? v.seed : fallback.seed,
     }
   } catch {
-    return { query: '', active: [] }
+    return fallback
   }
 }
 
 /**
- * Suchtext und aktive Filter der Rezeptbibliothek. Bleiben für die Sitzung
- * erhalten, damit „Rezept öffnen → zurück“ die Auswahl nicht verliert.
+ * Suchtext, Filter, Typ und Sortierung der Rezeptbibliothek. Bleiben für die
+ * Sitzung erhalten, damit „Rezept öffnen → zurück“ nichts verliert; jede neue
+ * Sitzung startet mit einer neuen zufälligen Reihenfolge.
  */
 export function useLibraryFilter() {
   const [state, setState] = useState<Stored>(load)
@@ -31,7 +44,7 @@ export function useLibraryFilter() {
     try {
       sessionStorage.setItem(KEY, JSON.stringify(state))
     } catch {
-      // Privater Modus o. Ä. – Filter gelten dann nur bis zum Verlassen.
+      // Privater Modus o. Ä. – Auswahl gilt dann nur bis zum Verlassen.
     }
   }, [state])
 
@@ -41,8 +54,11 @@ export function useLibraryFilter() {
     [],
   )
   /** Facette aus der Suche übernehmen: aktivieren und Suchtext leeren. */
-  const pick = useCallback((key: string) => setState((s) => ({ query: '', active: s.active.includes(key) ? s.active : [...s.active, key] })), [])
-  const clear = useCallback(() => setState({ query: '', active: [] }), [])
+  const pick = useCallback((key: string) => setState((s) => ({ ...s, query: '', active: s.active.includes(key) ? s.active : [...s.active, key] })), [])
+  const clear = useCallback(() => setState((s) => ({ ...s, query: '', active: [] })), [])
+  const setKind = useCallback((kind: RecipeKind) => setState((s) => ({ ...s, kind })), [])
+  const setSort = useCallback((sort: SortMode) => setState((s) => ({ ...s, sort, seed: sort === 'random' ? newSeed() : s.seed })), [])
+  const reshuffle = useCallback(() => setState((s) => ({ ...s, sort: 'random', seed: newSeed() })), [])
 
-  return { ...state, setQuery, toggle, pick, clear }
+  return { ...state, setQuery, toggle, pick, clear, setKind, setSort, reshuffle }
 }

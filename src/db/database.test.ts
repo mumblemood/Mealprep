@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
-import { seedBaukastenIfNeeded, seedIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
+import { classifyRecipeKindsIfNeeded, seedBaukastenIfNeeded, seedIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
 import { BAUKASTEN_PREP_IDS, BAUKASTEN_RECIPE_IDS, createBaukastenRecipes } from '../seed/baukasten'
 import { createSnapshot, isSnapshot, mergeTables } from './snapshot'
 import { SEED_PREP_IDS } from '../seed/initialData'
@@ -111,5 +111,19 @@ describe('tidyRecipeTagsIfNeeded', () => {
     expect(after!.updatedAt).toBe('2026-12-20T10:00:00.000Z')
     await db.recipes.put({ ...after!, tags: ['Tacos'] })
     expect(await tidyRecipeTagsIfNeeded(db)).toBe(0)
+  })
+})
+
+describe('classifyRecipeKindsIfNeeded', () => {
+  it('ordnet Rezepte ohne Typ einmalig als Gericht oder Baustein ein', async () => {
+    await seedIfNeeded(db)
+    const [first, second] = await db.recipes.toArray()
+    await db.recipes.put({ ...first!, tags: ['Sauce', 'Grundrezept'] })
+    await db.recipes.put({ ...second!, kind: 'component', tags: ['Hauptgericht'] })
+    expect(await classifyRecipeKindsIfNeeded(db)).toBe(1)
+    expect((await db.recipes.get(first!.id))!.kind).toBe('component')
+    expect((await db.recipes.get(second!.id))!.kind).toBe('component')
+    expect((await db.recipes.toArray()).every((r) => r.kind)).toBe(true)
+    expect(await classifyRecipeKindsIfNeeded(db)).toBe(0)
   })
 })

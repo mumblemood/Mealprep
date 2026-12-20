@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Blocks, Clock, Copy, Download, Plus, SlidersHorizontal, Upload } from 'lucide-react'
+import { Blocks, Clock, Copy, Download, Plus, Shuffle, SlidersHorizontal, Upload } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -20,6 +20,8 @@ import {
   type FilterContext,
 } from '../../lib/recipeFilter'
 import { cuisinesOf, tagDef } from '../../lib/recipeTags'
+import { SORT_LABELS, recipeKind, type SortMode } from '../../lib/recipeKind'
+import type { RecipeKind } from '../../types'
 import { DietBadge } from './DietBadge'
 import { RecipeImage } from './RecipeImage'
 import { ActiveFilters } from './library/ActiveFilters'
@@ -35,7 +37,7 @@ const PAGE = 60
 export function RecipeList() {
   const recipes = useLiveQuery(() => listRecipes(), [])
   const prepItems = useLiveQuery(() => listPrepItems(), [])
-  const { query, active, setQuery, toggle, pick, clear } = useLibraryFilter()
+  const { query, active, kind, sort, seed, setQuery, toggle, pick, clear, setKind, setSort, reshuffle } = useLibraryFilter()
   const [panelOpen, setPanelOpen] = useState(false)
   const [shown, setShown] = useState(PAGE)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
@@ -44,8 +46,16 @@ export function RecipeList() {
   const all = useMemo(() => recipes ?? [], [recipes])
   const ctx = useMemo<FilterContext>(() => ({ stock: new Map((prepItems ?? []).map((p) => [p.id, p.portionsAvailable])) }), [prepItems])
   const facets = useMemo(() => buildFacets(all), [all])
-  const totals = useMemo(() => filterRecipes(all, facets, [], '', ctx).counts, [all, facets, ctx])
-  const { recipes: visible, counts } = useMemo(() => filterRecipes(all, facets, active, query, ctx), [all, facets, active, query, ctx])
+  const kindTotals = useMemo(() => {
+    const n: Record<RecipeKind, number> = { dish: 0, component: 0 }
+    for (const r of all) n[recipeKind(r)]++
+    return n
+  }, [all])
+  const totals = useMemo(() => filterRecipes(all, facets, [], '', ctx, { kind }).counts, [all, facets, ctx, kind])
+  const { recipes: visible, counts } = useMemo(
+    () => filterRecipes(all, facets, active, query, ctx, { kind, sort, seed }),
+    [all, facets, active, query, ctx, kind, sort, seed],
+  )
   const cuisines = useMemo(() => rankedCuisines(facets, totals).filter((f) => (totals.get(f.key) ?? 0) > 0 || active.includes(f.key)), [facets, totals, active])
   const previews = useMemo(() => cuisinePreviews(all), [all])
   const suggestions = useMemo(() => suggestFacets(query, facets, counts, active), [query, facets, counts, active])
@@ -85,9 +95,7 @@ export function RecipeList() {
     <section>
       <PageHeader
         title="Rezepte"
-        subtitle={
-          visible.length === all.length ? `${all.length} Rezepte` : `${visible.length} von ${all.length} Rezepten`
-        }
+        subtitle={`${all.length} Rezepte`}
         actions={
           <>
             <Button variant="secondary" onClick={() => fileInput.current?.click()}>
@@ -136,6 +144,31 @@ export function RecipeList() {
         </div>
       )}
 
+      <div role="group" aria-label="Rezepttyp" className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-chalk-200 p-1">
+        {(
+          [
+            ['dish', '🍽️', 'Gerichte'],
+            ['component', '🧱', 'Bausteine'],
+          ] as const
+        ).map(([k, emoji, label]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={kind === k}
+            onClick={() => {
+              setKind(k)
+              resetPaging()
+            }}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors ${
+              kind === k ? 'bg-white text-olive shadow-sm' : 'text-olive-700 hover:text-olive'
+            }`}
+          >
+            <span aria-hidden>{emoji}</span> {label}
+            <span className="text-xs tabular-nums text-olive-500">{kindTotals[k]}</span>
+          </button>
+        ))}
+      </div>
+
       <LibrarySearch
         query={query}
         onQuery={(q) => {
@@ -179,6 +212,44 @@ export function RecipeList() {
           resetPaging()
         }}
       />
+
+      {recipes !== undefined && (
+        <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+          <p className="text-olive-700">
+            {visible.length} {kind === 'dish' ? (visible.length === 1 ? 'Gericht' : 'Gerichte') : visible.length === 1 ? 'Baustein' : 'Bausteine'}
+          </p>
+          <div className="flex items-center gap-1">
+            <label className="sr-only" htmlFor="rezept-sortierung">Sortierung</label>
+            <select
+              id="rezept-sortierung"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as SortMode)
+                resetPaging()
+              }}
+              className="min-h-11 rounded-full bg-white px-3 text-sm font-medium text-olive ring-1 ring-inset ring-chalk-300"
+            >
+              {(Object.keys(SORT_LABELS) as SortMode[]).map((m) => (
+                <option key={m} value={m}>{SORT_LABELS[m]}</option>
+              ))}
+            </select>
+            {sort === 'random' && (
+              <button
+                type="button"
+                onClick={() => {
+                  reshuffle()
+                  resetPaging()
+                }}
+                aria-label="Neu mischen"
+                title="Neu mischen"
+                className="grid size-11 place-items-center rounded-full bg-white text-olive ring-1 ring-inset ring-chalk-300 hover:bg-chalk-200"
+              >
+                <Shuffle className="size-5" aria-hidden />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {recipes === undefined ? (
         <p className="text-stone-500">Lade …</p>

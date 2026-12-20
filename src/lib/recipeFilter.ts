@@ -1,4 +1,5 @@
-import type { Recipe } from '../types'
+import type { Recipe, RecipeKind } from '../types'
+import { recipeKind, shuffleRank, type SortMode } from './recipeKind'
 import { normalizeSearch, recipeMatchScore } from './recipeSearch'
 import { nominalDuration } from './recipeValidation'
 import { CUISINES, TAG_GROUPS, tagDef, type TagGroupId } from './recipeTags'
@@ -85,6 +86,15 @@ export function recipeFacetKeys(recipe: Recipe, ctx: FilterContext): Set<string>
   return keys
 }
 
+export interface FilterOptions {
+  /** Nur Gerichte bzw. nur Bausteine; ohne Angabe alle. */
+  kind?: RecipeKind
+  /** Reihenfolge ohne Suchtext; mit Suchtext gehen die besten Treffer vor. */
+  sort?: SortMode
+  /** Mischung für `random` – gleiche Zahl, gleiche Reihenfolge. */
+  seed?: number
+}
+
 export interface FilterResult {
   recipes: Recipe[]
   /** Treffer, wenn man die Facette (zusätzlich) wählt. */
@@ -102,6 +112,7 @@ export function filterRecipes(
   active: readonly string[],
   query: string,
   ctx: FilterContext,
+  { kind, sort = 'az', seed = 0 }: FilterOptions = {},
 ): FilterResult {
   const groupOf = new Map(facets.map((f) => [f.key, f.group]))
   const activeByGroup = new Map<FacetGroupId, Set<string>>()
@@ -115,6 +126,7 @@ export function filterRecipes(
   const bump = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1)
 
   for (const r of recipes) {
+    if (kind && recipeKind(r) !== kind) continue
     const score = query.trim() ? recipeMatchScore(r, query) : 1
     if (score === 0) continue
     const keys = recipeFacetKeys(r, ctx)
@@ -131,7 +143,14 @@ export function filterRecipes(
     }
   }
 
-  scored.sort((a, b) => b.score - a.score || Number(!!b.r.favorite) - Number(!!a.r.favorite) || a.r.name.localeCompare(b.r.name, 'de'))
+  const byName = (a: Recipe, b: Recipe) => a.name.localeCompare(b.name, 'de')
+  const order: (a: Recipe, b: Recipe) => number =
+    sort === 'random'
+      ? (a, b) => shuffleRank(a.id, seed) - shuffleRank(b.id, seed) || byName(a, b)
+      : sort === 'time'
+        ? (a, b) => (nominalDuration(a) || Infinity) - (nominalDuration(b) || Infinity) || byName(a, b)
+        : byName
+  scored.sort((a, b) => b.score - a.score || order(a.r, b.r))
   return { recipes: scored.map((s) => s.r), counts }
 }
 
