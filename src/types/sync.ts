@@ -1,7 +1,7 @@
 import type { ISODateTime } from './common'
 import type { PlannedMeal } from './plan'
 import type { SavedCombo } from './module'
-import type { PrepItem, StockBatch } from './prep'
+import type { PrepItem, StockBatch, StockMovement } from './prep'
 import type { Recipe } from './recipe'
 import type { ShoppingCheck } from './shopping'
 
@@ -13,6 +13,7 @@ export interface SyncTables {
   shoppingChecks: ShoppingCheck[]
   stockBatches: StockBatch[]
   savedCombos: SavedCombo[]
+  stockMovements: StockMovement[]
 }
 export type SyncTableName = keyof SyncTables
 

@@ -5,6 +5,7 @@ import type {
   PrepItem,
   ShelfStatus,
   StockBatch,
+  StockMovement,
   StorageLocation,
 } from '../types'
 import { STORAGE_LOCATIONS } from '../types'
@@ -183,4 +184,33 @@ export function batchLabel(id: string): string {
 /** Für den Abgleich von Namen bei der Schnellerfassung. */
 export function normalizeItemName(name: string): string {
   return name.trim().toLocaleLowerCase('de').replace(/\s+/g, ' ')
+}
+
+/** Bestand einer Einlagerung aus Anfangsmenge und Bewegungen, nie unter 0. */
+export function batchQuantity(batch: Pick<StockBatch, 'id' | 'initialQuantity'>, movements: StockMovement[]): number {
+  const sum = movements.filter((m) => m.batchId === batch.id && !m.deletedAt).reduce((s, m) => s + m.delta, 0)
+  return Math.max(0, round(batch.initialQuantity + sum))
+}
+
+/** Deterministische ID einer „Gekocht“-Abbuchung: doppeltes Kochen auf zwei Geräten zählt einmal. */
+export const cookMovementId = (mealId: string, batchId: string) => `cook-${mealId}-${batchId}`
+
+/** Deterministische ID der Übernahme eines Alt-Bestands (vor dem Bewegungsbuch). */
+export const legacyMovementId = (batchId: string) => `mig-${batchId}`
+
+/**
+ * Altbestand ohne Bewegungen: Die Differenz zwischen Anfangs- und Restmenge
+ * wird als eine Korrektur übernommen (gleiche ID auf allen Geräten).
+ */
+export function legacyMovementFor(batch: StockBatch): StockMovement | null {
+  const delta = round(batch.quantity - batch.initialQuantity)
+  if (delta === 0) return null
+  return {
+    id: legacyMovementId(batch.id),
+    batchId: batch.id,
+    itemId: batch.itemId,
+    delta,
+    reason: 'correction',
+    updatedAt: batch.updatedAt,
+  }
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { PrepItem, StockBatch } from '../types'
 import {
   batchLabel,
+  batchQuantity,
+  legacyMovementFor,
   buildStockOverview,
   computeExpiry,
   defaultShelfLifeDays,
@@ -125,5 +127,21 @@ describe('batchLabel', () => {
     expect(batchLabel('batch-x')).toMatch(/^[A-Z0-9]{3}$/)
     expect(batchLabel('batch-x')).toBe(batchLabel('batch-x'))
     expect(batchLabel('batch-x')).not.toBe(batchLabel('batch-y'))
+  })
+})
+
+describe('Bewegungsbuch', () => {
+  const batch = { id: 'b1', itemId: 'i1', initialQuantity: 4 }
+  const mv = (delta: number, deletedAt?: string) => ({ id: `m${delta}`, batchId: 'b1', itemId: 'i1', delta, reason: 'take' as const, updatedAt: 'x', ...(deletedAt ? { deletedAt } : {}) })
+
+  it('berechnet den Bestand aus Anfangsmenge und aktiven Bewegungen, nie unter 0', () => {
+    expect(batchQuantity(batch, [mv(-1), mv(-0.5), mv(-2, 'x')])).toBe(2.5)
+    expect(batchQuantity(batch, [mv(-9)])).toBe(0)
+  })
+
+  it('übernimmt Altbestand nur bei Abweichung', () => {
+    const old = { ...batch, quantity: 1, storedDate: '2026-12-01', expiresOn: '2027-03-01', location: 'freezer' as const, source: 'selfmade' as const, updatedAt: 't' }
+    expect(legacyMovementFor(old)).toMatchObject({ id: 'mig-b1', delta: -3, updatedAt: 't' })
+    expect(legacyMovementFor({ ...old, quantity: 4 })).toBeNull()
   })
 })

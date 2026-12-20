@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { MetaEntry, PlannedMeal, PrepItem, Recipe, SavedCombo, ShoppingCheck, StockBatch } from '../types'
+import type { MetaEntry, PlannedMeal, PrepItem, Recipe, SavedCombo, ShoppingCheck, StockBatch, StockMovement } from '../types'
+import { legacyMovementFor } from '../lib/stock'
 import { initialBatchFor } from './stockMigration'
 
 export const DB_NAME = 'mealmatrix'
@@ -17,6 +18,7 @@ export class MealMatrixDB extends Dexie {
   meta!: EntityTable<MetaEntry, 'key'>
   stockBatches!: EntityTable<StockBatch, 'id'>
   savedCombos!: EntityTable<SavedCombo, 'id'>
+  stockMovements!: EntityTable<StockMovement, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -44,6 +46,16 @@ export class MealMatrixDB extends Dexie {
       })
     // v3: Bauküche – gespeicherte Baustein-Kombinationen (Rezeptbuch).
     this.version(3).stores({ savedCombos: 'id, name, updatedAt' })
+    // v5: Bewegungsbuch für den Haushalts-Sync. Bisherige Entnahmen (Rest < Anfang)
+    // werden je Einlagerung zu einer Korrektur mit deterministischer ID.
+    // (v4 gehört zu den Haushalts-Einstellungen.)
+    this.version(5)
+      .stores({ stockMovements: 'id, batchId, itemId, mealId, updatedAt' })
+      .upgrade(async (tx) => {
+        const batches = (await tx.table('stockBatches').toArray()) as StockBatch[]
+        const movements = batches.filter((b) => !b.deletedAt).flatMap((b) => legacyMovementFor(b) ?? [])
+        await tx.table('stockMovements').bulkPut(movements)
+      })
   }
 }
 

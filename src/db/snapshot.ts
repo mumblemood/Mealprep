@@ -1,20 +1,24 @@
 import type { MealMatrixSnapshot, SyncTables } from '../types'
-import { recomputeStock } from './stockAggregate'
+import { adoptLegacyBatches, recomputeStock } from './stockAggregate'
 import type { MealMatrixDB } from './database'
 
-/** 2: Einlagerungen (`stockBatches`), 3: Bauküche-Kombis (`savedCombos`); ältere Sicherungen bleiben importierbar. */
-export const SNAPSHOT_SCHEMA_VERSION = 3
+/**
+ * 2: Einlagerungen (`stockBatches`), 3: Bauküche-Kombis (`savedCombos`),
+ * 5: Bewegungsbuch (`stockMovements`); ältere Sicherungen bleiben importierbar.
+ */
+export const SNAPSHOT_SCHEMA_VERSION = 5
 
 export async function readAllTables(db: MealMatrixDB): Promise<SyncTables> {
-  const [prepItems, recipes, plannedMeals, shoppingChecks, stockBatches, savedCombos] = await Promise.all([
+  const [prepItems, recipes, plannedMeals, shoppingChecks, stockBatches, savedCombos, stockMovements] = await Promise.all([
     db.prepItems.toArray(),
     db.recipes.toArray(),
     db.plannedMeals.toArray(),
     db.shoppingChecks.toArray(),
     db.stockBatches.toArray(),
     db.savedCombos.toArray(),
+    db.stockMovements.toArray(),
   ])
-  return { prepItems, recipes, plannedMeals, shoppingChecks, stockBatches, savedCombos }
+  return { prepItems, recipes, plannedMeals, shoppingChecks, stockBatches, savedCombos, stockMovements }
 }
 
 export async function createSnapshot(db: MealMatrixDB): Promise<MealMatrixSnapshot> {
@@ -37,7 +41,8 @@ export function isSnapshot(value: unknown): value is MealMatrixSnapshot {
     Array.isArray(v.plannedMeals) &&
     Array.isArray(v.shoppingChecks) &&
     (v.stockBatches === undefined || Array.isArray(v.stockBatches)) &&
-    (v.savedCombos === undefined || Array.isArray(v.savedCombos))
+    (v.savedCombos === undefined || Array.isArray(v.savedCombos)) &&
+    (v.stockMovements === undefined || Array.isArray(v.stockMovements))
   )
 }
 
@@ -49,8 +54,10 @@ export function isSnapshot(value: unknown): value is MealMatrixSnapshot {
 export async function mergeTables(db: MealMatrixDB, incoming: Partial<SyncTables>): Promise<number> {
   let written = 0
   const touchedItems = new Set<string>()
-  await db.transaction('rw', [db.prepItems, db.recipes, db.plannedMeals, db.shoppingChecks, db.stockBatches, db.savedCombos], async () => {
-    for (const name of ['prepItems', 'recipes', 'plannedMeals', 'shoppingChecks', 'stockBatches', 'savedCombos'] as const) {
+  const incomingBatches: string[] = []
+  const tables = [db.prepItems, db.recipes, db.plannedMeals, db.shoppingChecks, db.stockBatches, db.savedCombos, db.stockMovements]
+  await db.transaction('rw', tables, async () => {
+    for (const name of ['prepItems', 'recipes', 'plannedMeals', 'shoppingChecks', 'stockBatches', 'savedCombos', 'stockMovements'] as const) {
       const rows = incoming[name] ?? []
       if (rows.length === 0) continue
       const table = db.table(name)
@@ -62,10 +69,13 @@ export async function mergeTables(db: MealMatrixDB, incoming: Partial<SyncTables
       await table.bulkPut(newer)
       written += newer.length
       if (name === 'prepItems') newer.forEach((r) => touchedItems.add(r.id))
-      if (name === 'stockBatches') (newer as { itemId: string }[]).forEach((r) => touchedItems.add(r.itemId))
+      if (name === 'stockBatches' || name === 'stockMovements') (newer as { itemId: string }[]).forEach((r) => touchedItems.add(r.itemId))
+      if (name === 'stockBatches') incomingBatches.push(...newer.map((r) => r.id))
     }
-    // Ohne neuen Zeitstempel: jedes Gerät berechnet dasselbe Ergebnis aus den Chargen.
-    if (touchedItems.size) await recomputeStock(db, [...touchedItems], { touch: false })
+    // Einlagerungen aus alten Sicherungen/App-Versionen tragen nur eine Restmenge.
+    await adoptLegacyBatches(db, incomingBatches)
+    // Ohne neuen Zeitstempel: jedes Gerät berechnet dasselbe Ergebnis aus Chargen und Bewegungen.
+    if (touchedItems.size) await recomputeStock(db, [...touchedItems])
   })
   return written
 }

@@ -1,6 +1,6 @@
 import type { PullResult, SyncAdapter, SyncConfig, SyncTableName, SyncTables } from '../types'
 
-export const SYNC_TABLES: SyncTableName[] = ['prepItems', 'recipes', 'plannedMeals', 'shoppingChecks', 'stockBatches', 'savedCombos']
+export const SYNC_TABLES: SyncTableName[] = ['prepItems', 'recipes', 'plannedMeals', 'shoppingChecks', 'stockBatches', 'savedCombos', 'stockMovements']
 
 const REMOTE_TABLE: Record<SyncTableName, string> = {
   prepItems: 'prep_items',
@@ -9,9 +9,10 @@ const REMOTE_TABLE: Record<SyncTableName, string> = {
   shoppingChecks: 'shopping_checks',
   stockBatches: 'stock_batches',
   savedCombos: 'saved_combos',
+  stockMovements: 'stock_movements',
 }
 
-export const emptyTables = (): SyncTables => ({ prepItems: [], recipes: [], plannedMeals: [], shoppingChecks: [], stockBatches: [], savedCombos: [] })
+export const emptyTables = (): SyncTables => ({ prepItems: [], recipes: [], plannedMeals: [], shoppingChecks: [], stockBatches: [], savedCombos: [], stockMovements: [] })
 
 /**
  * Local-Fallback: kein Backend, alle Daten bleiben in IndexedDB.

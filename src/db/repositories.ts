@@ -9,12 +9,14 @@ import type {
   ShoppingCheck,
   StockBatch,
   StockKind,
+  StockMovement,
+  StockMovementReason,
   StockSource,
   StorageLocation,
 } from '../types'
 import { nowISO, toISODate } from '../lib/dates'
 import { newId } from '../lib/ids'
-import { computeExpiry, normalizeItemName, planConsumption } from '../lib/stock'
+import { computeExpiry, cookMovementId, normalizeItemName, planConsumption } from '../lib/stock'
 import { db as defaultDb, type MealMatrixDB } from './database'
 import { recomputeStock } from './stockAggregate'
 import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
@@ -40,7 +42,7 @@ export async function listStockBatches(db: MealMatrixDB = defaultDb): Promise<St
  * Einlagerungen abgeleitet und hier nicht überschrieben.
  */
 export async function savePrepItem(item: Omit<PrepItem, 'updatedAt'>, db: MealMatrixDB = defaultDb): Promise<void> {
-  await db.transaction('rw', db.prepItems, db.stockBatches, async () => {
+  await db.transaction('rw', db.prepItems, db.stockBatches, db.stockMovements, async () => {
     const existing = await db.prepItems.get(item.id)
     const { deletedAt: _d, ...rest } = item as PrepItem
     await db.prepItems.put({
@@ -50,7 +52,7 @@ export async function savePrepItem(item: Omit<PrepItem, 'updatedAt'>, db: MealMa
       frozenDate: existing?.frozenDate ?? item.frozenDate,
       updatedAt: nowISO(),
     })
-    await recomputeStock(db, [item.id], { touch: true })
+    await recomputeStock(db, [item.id])
   })
 }
 
@@ -83,69 +85,94 @@ function toBatch(input: BatchInput, id: string = newId()): StockBatch {
   }
 }
 
+const round = (n: number) => Math.round(n * 100) / 100
+
+/** Bucht eine Bestandsbewegung (ohne eigene Transaktion). */
+async function addMovement(
+  db: MealMatrixDB,
+  batch: Pick<StockBatch, 'id' | 'itemId'>,
+  delta: number,
+  reason: StockMovementReason,
+  extra: { id?: string; mealId?: string } = {},
+): Promise<void> {
+  if (round(delta) === 0) return
+  const movement: StockMovement = {
+    id: extra.id ?? newId(),
+    batchId: batch.id,
+    itemId: batch.itemId,
+    delta: round(delta),
+    reason,
+    ...(extra.mealId ? { mealId: extra.mealId } : {}),
+    updatedAt: nowISO(),
+  }
+  await db.stockMovements.put(movement)
+}
+
 /** Lagert eine neue Charge eines vorhandenen Lebensmittels ein. */
 export async function storeBatch(input: BatchInput, db: MealMatrixDB = defaultDb): Promise<StockBatch> {
-  return db.transaction('rw', db.prepItems, db.stockBatches, async () => {
+  return db.transaction('rw', db.prepItems, db.stockBatches, db.stockMovements, async () => {
     const batch = toBatch(input)
     await db.stockBatches.put(batch)
-    await recomputeStock(db, [input.itemId], { touch: true })
+    await recomputeStock(db, [input.itemId])
     return batch
   })
 }
 
 /** Ändert eine Einlagerung (Menge, Ort, Datum …). */
 export async function updateBatch(batch: StockBatch, db: MealMatrixDB = defaultDb): Promise<void> {
-  await db.transaction('rw', db.prepItems, db.stockBatches, async () => {
+  await db.transaction('rw', db.prepItems, db.stockBatches, db.stockMovements, async () => {
+    const current = await db.stockBatches.get(batch.id)
     const compartment = batch.compartment?.trim()
     const { compartment: _c, ...rest } = batch
+    // Menge ändert sich nur über eine Korrektur-Bewegung, die Stammdaten über den Datensatz.
     await db.stockBatches.put({
       ...rest,
       ...(compartment ? { compartment } : {}),
-      quantity: Math.max(0, batch.quantity),
-      initialQuantity: Math.max(batch.initialQuantity, batch.quantity),
+      quantity: current?.quantity ?? batch.quantity,
+      initialQuantity: current?.initialQuantity ?? batch.quantity,
       updatedAt: nowISO(),
     })
-    await recomputeStock(db, [batch.itemId], { touch: true })
+    if (current) await addMovement(db, batch, Math.max(0, batch.quantity) - current.quantity, 'correction')
+    await recomputeStock(db, [batch.itemId])
   })
 }
 
 /** Entnimmt `units` aus genau dieser Einlagerung, nie unter 0. */
 export async function takeFromBatch(batchId: string, units: number, db: MealMatrixDB = defaultDb): Promise<void> {
-  await db.transaction('rw', db.prepItems, db.stockBatches, async () => {
+  await db.transaction('rw', db.prepItems, db.stockBatches, db.stockMovements, async () => {
     const batch = await db.stockBatches.get(batchId)
     if (!batch) return
-    const quantity = Math.max(0, Math.round((batch.quantity - units) * 100) / 100)
-    await db.stockBatches.update(batchId, { quantity, updatedAt: nowISO() })
-    await recomputeStock(db, [batch.itemId], { touch: true })
+    await addMovement(db, batch, -Math.min(units, batch.quantity), 'take')
+    await recomputeStock(db, [batch.itemId])
   })
 }
 
 export async function deleteBatch(batchId: string, db: MealMatrixDB = defaultDb): Promise<void> {
-  await db.transaction('rw', db.prepItems, db.stockBatches, async () => {
+  await db.transaction('rw', db.prepItems, db.stockBatches, db.stockMovements, async () => {
     const batch = await db.stockBatches.get(batchId)
     if (!batch) return
     const now = nowISO()
     await db.stockBatches.update(batchId, { deletedAt: now, updatedAt: now })
-    await recomputeStock(db, [batch.itemId], { touch: true })
+    await recomputeStock(db, [batch.itemId])
   })
 }
 
 /** Entnimmt über alle Einlagerungen, was zuerst abläuft. Ohne eigene Transaktion. */
-async function consumeFifo(db: MealMatrixDB, itemId: string, units: number): Promise<BatchConsumption[]> {
+async function consumeFifo(db: MealMatrixDB, itemId: string, units: number, mealId?: string): Promise<BatchConsumption[]> {
   const batches = await db.stockBatches.where('itemId').equals(itemId).toArray()
   const { takes } = planConsumption(batches, units)
-  const now = nowISO()
   for (const t of takes) {
     const batch = batches.find((b) => b.id === t.batchId)!
-    await db.stockBatches.update(t.batchId, { quantity: Math.round((batch.quantity - t.units) * 100) / 100, updatedAt: now })
+    if (mealId) await addMovement(db, batch, -t.units, 'cook', { id: cookMovementId(mealId, batch.id), mealId })
+    else await addMovement(db, batch, -t.units, 'take')
   }
-  await recomputeStock(db, [itemId], { touch: true })
+  await recomputeStock(db, [itemId])
   return takes
 }
 
 /** Entnimmt `units` eines Lebensmittels – älteste/zuerst ablaufende Einlagerung zuerst. */
 export async function consumeItem(itemId: string, units: number, db: MealMatrixDB = defaultDb): Promise<BatchConsumption[]> {
-  return db.transaction('rw', db.prepItems, db.stockBatches, () => consumeFifo(db, itemId, units))
+  return db.transaction('rw', db.prepItems, db.stockBatches, db.stockMovements, () => consumeFifo(db, itemId, units))
 }
 
 /**
@@ -175,7 +202,7 @@ export async function adjustPrepPortions(id: string, delta: number, db: MealMatr
 
 export async function deletePrepItem(id: string, db: MealMatrixDB = defaultDb): Promise<void> {
   const now = nowISO()
-  await db.transaction('rw', db.prepItems, db.stockBatches, async () => {
+  await db.transaction('rw', db.prepItems, db.stockBatches, db.stockMovements, async () => {
     await db.prepItems.update(id, { deletedAt: now, updatedAt: now })
     await db.stockBatches.where('itemId').equals(id).modify({ deletedAt: now, updatedAt: now })
   })
@@ -210,7 +237,7 @@ export async function bulkIntake(
   common: IntakeCommon,
   db: MealMatrixDB = defaultDb,
 ): Promise<{ createdItems: number; batches: number }> {
-  return db.transaction('rw', db.prepItems, db.stockBatches, async () => {
+  return db.transaction('rw', db.prepItems, db.stockBatches, db.stockMovements, async () => {
     const existing = (await db.prepItems.toArray()).filter(isActive)
     const byKey = new Map(existing.map((i) => [`${normalizeItemName(i.name)}|${i.unit}`, i]))
     let createdItems = 0
@@ -239,7 +266,7 @@ export async function bulkIntake(
       await db.stockBatches.put(toBatch({ ...common, itemId: item.id, quantity: row.quantity, expiresOn: row.expiresOn }))
       touched.push(item.id)
     }
-    await recomputeStock(db, touched, { touch: true })
+    await recomputeStock(db, touched)
     return { createdItems, batches: touched.length }
   })
 }
@@ -310,7 +337,7 @@ export async function deletePlannedMeal(id: string, db: MealMatrixDB = defaultDb
  * die Baukasten-Basen aus dem Tresor ab.
  */
 export async function markMealCooked(id: string, db: MealMatrixDB = defaultDb): Promise<PrepConsumption[]> {
-  return db.transaction('rw', [db.plannedMeals, db.recipes, db.prepItems, db.stockBatches], async () => {
+  return db.transaction('rw', [db.plannedMeals, db.recipes, db.prepItems, db.stockBatches, db.stockMovements], async () => {
     const meal = await db.plannedMeals.get(id)
     if (!meal || meal.cookedAt) return []
     const recipe = await db.recipes.get(meal.recipeId)
@@ -321,7 +348,7 @@ export async function markMealCooked(id: string, db: MealMatrixDB = defaultDb): 
         const item = await db.prepItems.get(base.prepItemId)
         const need = base.unitsPerServing * meal.servings
         if (!item || item.deletedAt || item.portionsAvailable < need) continue
-        const batches = await consumeFifo(db, item.id, need)
+        const batches = await consumeFifo(db, item.id, need, meal.id)
         consumed.push({ prepItemId: item.id, units: need, batches })
       }
     }
@@ -332,7 +359,7 @@ export async function markMealCooked(id: string, db: MealMatrixDB = defaultDb): 
 
 /** Macht „gekocht“ rückgängig und bucht die Basen zurück in ihre Einlagerungen. */
 export async function unmarkMealCooked(id: string, db: MealMatrixDB = defaultDb): Promise<void> {
-  await db.transaction('rw', [db.plannedMeals, db.prepItems, db.stockBatches], async () => {
+  await db.transaction('rw', [db.plannedMeals, db.prepItems, db.stockBatches, db.stockMovements], async () => {
     const meal = await db.plannedMeals.get(id)
     if (!meal?.cookedAt) return
     const now = nowISO()
@@ -343,7 +370,10 @@ export async function unmarkMealCooked(id: string, db: MealMatrixDB = defaultDb)
       for (const t of c.batches ?? []) {
         const batch = await db.stockBatches.get(t.batchId)
         if (!batch || batch.deletedAt) continue
-        await db.stockBatches.update(batch.id, { quantity: Math.round((batch.quantity + t.units) * 100) / 100, updatedAt: now })
+        const cook = await db.stockMovements.get(cookMovementId(meal.id, batch.id))
+        // Abbuchung zurücknehmen (Soft-Delete wirkt auf allen Geräten); Altdaten ohne Bewegung: Rückbuchung
+        if (cook && !cook.deletedAt) await db.stockMovements.update(cook.id, { deletedAt: now, updatedAt: now })
+        else if (!cook) await addMovement(db, batch, t.units, 'undo')
         rest -= t.units
       }
       // Altdaten ohne Chargen-Info oder gelöschte Charge: als neue Einlagerung zurückbuchen
@@ -360,7 +390,7 @@ export async function unmarkMealCooked(id: string, db: MealMatrixDB = defaultDb)
           }),
         )
       }
-      await recomputeStock(db, [item.id], { touch: true })
+      await recomputeStock(db, [item.id])
     }
     const { cookedAt: _c, consumedPrep: _p, ...rest } = meal
     await db.plannedMeals.put({ ...rest, updatedAt: now })
