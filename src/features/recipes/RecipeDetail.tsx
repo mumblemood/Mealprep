@@ -14,6 +14,8 @@ import { DietBadge } from './DietBadge'
 import { RecipeImage } from './RecipeImage'
 import { formatAmount } from './listUtils'
 import { StepTimelinePreview } from './StepTimelinePreview'
+import { FavoriteButton } from './library/FavoriteButton'
+import { tagDef } from '../../lib/recipeTags'
 
 export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const recipe = useLiveQuery(() => db.recipes.get(recipeId), [recipeId])
@@ -49,6 +51,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
           <ArrowLeft className="size-5" />
         </IconButton>
         <div className="flex gap-1">
+          <FavoriteButton recipe={recipe} />
           <IconButton label="Als JSON exportieren" onClick={() => downloadJson(`rezept-${slugify(recipe.name)}.json`, recipe)}>
             <Download className="size-5" />
           </IconButton>
@@ -69,7 +72,10 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
           <DietBadge diet={recipe.baseDiet} />
           <span className="inline-flex items-center gap-1"><Clock className="size-4" aria-hidden /> {nominalDuration(recipe)} Min.</span>
           {recipe.tags.map((t) => (
-            <span key={t} className="rounded-full bg-stone-200 px-2 py-0.5 text-xs">{t}</span>
+            <span key={t} className="rounded-full bg-chalk-200 px-2 py-0.5 text-xs text-olive">
+              {tagDef(t) && <span aria-hidden>{tagDef(t)?.emoji} </span>}
+              {t}
+            </span>
           ))}
         </div>
         {recipe.steps.length > 0 && (

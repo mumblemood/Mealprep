@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
-import { seedBaukastenIfNeeded, seedIfNeeded } from './seed'
+import { seedBaukastenIfNeeded, seedIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
 import { BAUKASTEN_PREP_IDS, BAUKASTEN_RECIPE_IDS, createBaukastenRecipes } from '../seed/baukasten'
 import { createSnapshot, isSnapshot, mergeTables } from './snapshot'
 import { SEED_PREP_IDS } from '../seed/initialData'
@@ -96,5 +96,20 @@ describe('snapshot & merge', () => {
     expect(batches[0]).toMatchObject({ id: 'batch-p1', itemId: 'p1', quantity: 5, expiresOn: '2027-03-01', location: 'freezer' })
     expect((await migrated.prepItems.get('p1'))!.kind).toBe('prep')
     await migrated.delete()
+  })
+})
+
+describe('tidyRecipeTagsIfNeeded', () => {
+  it('räumt Tags einmalig auf und vergibt fehlende Küchen', async () => {
+    await seedIfNeeded(db)
+    const [first] = await db.recipes.toArray()
+    await db.recipes.put({ ...first!, name: 'Hähnchen-Biryani', description: '', ingredients: [], tags: ['Tacos', 'Proteinreich'], updatedAt: '2020-01-01T00:00:00.000Z' })
+    const changed = await tidyRecipeTagsIfNeeded(db, new Date('2026-12-20T10:00:00Z'))
+    expect(changed).toBeGreaterThan(0)
+    const after = await db.recipes.get(first!.id)
+    expect(after!.tags).toEqual(['Indisch', 'Taco', 'High-Protein'])
+    expect(after!.updatedAt).toBe('2026-12-20T10:00:00.000Z')
+    await db.recipes.put({ ...after!, tags: ['Tacos'] })
+    expect(await tidyRecipeTagsIfNeeded(db)).toBe(0)
   })
 })

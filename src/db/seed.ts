@@ -1,3 +1,4 @@
+import { sameTags, tidyRecipeTags } from '../lib/recipeTags'
 import { createInitialPrepItems, createInitialRecipes } from '../seed/initialData'
 import { createBaukastenPrepItems, createBaukastenRecipes } from '../seed/baukasten'
 import type { MealMatrixDB } from './database'
@@ -45,5 +46,28 @@ export async function seedBaukastenIfNeeded(db: MealMatrixDB, today: Date = new 
     await db.recipes.bulkAdd(newRecipes)
     await db.meta.put({ key: BAUKASTEN_META_KEY, value: today.toISOString() })
     return newItems.length + newRecipes.length
+  })
+}
+
+export const TAGS_META_KEY = 'tidiedTags-v1'
+
+/**
+ * Räumt einmalig die Tags aller Rezepte auf (Aliase zusammenführen, z. B.
+ * „Tacos“ → „Taco“) und vergibt fehlende Küchen per Stichwort-Erkennung.
+ * Nur geänderte Rezepte bekommen ein neues `updatedAt` (→ Sync).
+ * @returns Anzahl geänderter Rezepte.
+ */
+export async function tidyRecipeTagsIfNeeded(db: MealMatrixDB, now: Date = new Date()): Promise<number> {
+  return db.transaction('rw', [db.recipes, db.meta], async () => {
+    if (await db.meta.get(TAGS_META_KEY)) return 0
+    const changed = []
+    for (const r of await db.recipes.toArray()) {
+      if (r.deletedAt) continue
+      const tags = tidyRecipeTags(r)
+      if (!sameTags(tags, r.tags)) changed.push({ ...r, tags, updatedAt: now.toISOString() })
+    }
+    await db.recipes.bulkPut(changed)
+    await db.meta.put({ key: TAGS_META_KEY, value: now.toISOString() })
+    return changed.length
   })
 }
