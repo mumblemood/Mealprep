@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { Archive, BookOpen, CalendarDays, Cloud, CloudOff, Loader2, Settings, ShoppingCart, WifiOff, type LucideIcon } from 'lucide-react'
+import { Archive, BookOpen, Blocks, CalendarDays, Cloud, CloudOff, Loader2, Settings, ShoppingCart, WifiOff, type LucideIcon } from 'lucide-react'
 import { useSyncStatus } from '../features/settings/useSyncStatus'
 import { usePwa } from '../features/settings/usePwa'
 import type { Route } from '../lib/useHashRoute'
 
 const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
+  { route: 'build', label: 'Heute', icon: Blocks },
   { route: 'vault', label: 'Vorrat', icon: Archive },
   { route: 'recipes', label: 'Rezepte', icon: BookOpen },
   { route: 'planner', label: 'Planer', icon: CalendarDays },
@@ -29,7 +30,7 @@ function StatusBadge({ onClick }: { onClick: () => void }) {
   else if (status.mode === 'supabase') [icon, label] = [<Cloud key="i" className="size-4" />, 'Synchron']
   if (!icon) return null
   return (
-    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium">
+    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 min-h-8 rounded-full bg-olive/5 px-3 py-1 text-xs font-medium text-olive ring-1 ring-inset ring-chalk-300">
       {icon} {label}
     </button>
   )
@@ -38,15 +39,17 @@ function StatusBadge({ onClick }: { onClick: () => void }) {
 export function AppShell({ route, onNavigate, children }: Props) {
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col">
-      <header className="sticky top-0 z-10 border-b border-stone-200 bg-green-900 px-4 py-3 text-white">
+      <header className="sticky top-0 z-10 border-b border-chalk-300 bg-chalk/90 px-4 py-3 text-olive backdrop-blur">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold tracking-tight">MealMatrix</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">
+            Bauküche<span className="text-terra">.</span>
+          </h1>
           <StatusBadge onClick={() => onNavigate('settings')} />
         </div>
       </header>
       <main className="flex-1 px-4 pb-24 pt-4">{children}</main>
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
-        <ul className="mx-auto grid max-w-3xl grid-cols-5">
+      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-chalk-300 bg-chalk/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <ul className="mx-auto grid max-w-3xl grid-cols-6">
           {NAV.map(({ route: r, label, icon: Icon }) => {
             const active = r === route
             return (
@@ -55,11 +58,13 @@ export function AppShell({ route, onNavigate, children }: Props) {
                   type="button"
                   onClick={() => onNavigate(r)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex w-full flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${
-                    active ? 'text-green-800' : 'text-stone-500'
+                  className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${
+                    active ? 'text-olive' : 'text-olive-500'
                   }`}
                 >
-                  <Icon className="size-6" aria-hidden />
+                  <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? 'bg-citrus/60' : ''}`}>
+                    <Icon className="size-5" aria-hidden />
+                  </span>
                   {label}
                 </button>
               </li>

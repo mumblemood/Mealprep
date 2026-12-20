@@ -37,6 +37,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `src/features/shopping/` | Einkaufsliste mit Zeitraumwahl, Kategorien, Abhaken |
 | `src/features/settings/` | Sync-Konfiguration & -Status, JSON-Backup, PWA-Installation |
 | `src/components/ui/` | Button, Field, Sheet, PageHeader |
+| `src/features/builder/` | Bauküche: Baukasten (Slot-Karussells, Teller-Vorschau, Swap, Fokus, Schärfe), Kühlschrank-Radar, Rezeptbuch mit Einkauf, Koch-Modus |
 | `src/features/vault/` | Vorrat: Lebensmittel-Karten mit Einlagerungen, Lagerort-/Gefrierübersicht, „Zuerst verbrauchen“, Einlagern, Schnellerfassung (Foodsharing) |
 | `src/lib/stock.ts` | Pure Vorratslogik: Haltbarkeits-Richtwerte, FIFO-Entnahme, Lagerort-Übersicht, Etiketten-Code |
 | `src/db/stockAggregate.ts` | Leitet Bestand/Datum der Lebensmittel aus den Einlagerungen ab |
@@ -104,3 +105,18 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 ## Routing
 
 Hash-basiert (`#/planner/:montag`, `#/shopping/:von/:bis`, `#/vault` (Vorrat), `#/recipes`, `#/recipes/new`, `#/recipes/:id`, `#/recipes/:id/edit`, …) – ohne Server-Rewrites, ideal für statisches Hosting und PWA.
+
+## Bauküche (Baukasten-Prinzip)
+
+Gerichte bestehen aus fünf Slots: **Basis, Protein, Gemüse, Sauce, Finish** (Finish optional). Der Baustein-Katalog ist statisch (`src/seed/modules.ts`, stabile IDs `b-*`, `p-*`, `v-*`, `s-*`, `f-*`); jeder Baustein trägt Küchen, Geschmack/Textur, Diät, Allergene, Nährwerte und Kosten pro Portion, Garmethode mit Vorbereitungs- und Garzeit, Einkaufszutaten und Radar-Stichworte. `prepItemId` verknüpft ihn optional mit einem vorgekochten Baustein im Vorrat.
+
+- **Match-Score** (`src/lib/combo.ts`, `flavorMatch`): Anteil der dominanten Küche + Abdeckung durch die zwei stärksten Küchen + Bonus für Säure/Crunch/Umami/Frische/Cremigkeit, minus Strafpunkte aus Konfliktregeln (Fermentiertes + Milchiges, Fisch + Käse/Sahne, doppelte Schärfe ab Schärfegrad 2, zu cremig, zu süß, keine Säure, kein Crunch, Stilbruch). Label: reine Küche, „A-B-Fusion“ oder „Freestyle“.
+- **Fokus** (Ausgewogen, High Protein, Ballaststoffe, Budget) sortiert die Karussells und skaliert Mengen (High Protein: Protein ×1,35, Basis ×0,85; Ballaststoffe: Gemüse ×1,4).
+- **1-Tap-Swap** (`swapOptions`): Alternativen im Slot nach Passender/Vegan/Allergenfrei/Günstiger mit Score-Veränderung.
+- **Kühlschrank-Radar** (`fridgeSuggestions`): Slots mit Treffern werden auf Treffer beschränkt, alle Kombinationen bewertet (Match + 14 je verbrauchter Zutat − 5 je fehlendem Pflicht-Baustein), dann das beste Finish ergänzt. Stichworte lassen sich aus dem Vorrat übernehmen.
+- **Koch-Modus** (`src/lib/comboCook.ts`): Handarbeit läuft nacheinander (zuerst für die längsten Garzeiten), Garzeiten parallel und so spät wie möglich, damit alles gleichzeitig fertig ist. Schritte bekommen „Während der Reis quillt“-Hinweise; der Garzeit-Anker ist der Baustein mit der längsten Garzeit. Timer über `useCookSession`.
+- **Einkauf** (`src/lib/comboShopping.ts`): bündelt Zutaten mehrerer Kombis; vorgekochte Bausteine mit genug Portionen entfallen, Zutaten mit passendem Vorratsnamen werden markiert.
+- **Batch-Split** (`batchSplit`): Protein und Sauce für drei Tage, Basis wechselt (Bowl → Wrap → Salat).
+- **Teilen** (`src/lib/comboShare.ts`): `#/build/c/<code>`, Code = Slot-IDs, Portionen, Schärfe, Fokus mit `~` getrennt.
+- **Persistenz:** `SavedCombo` in Dexie-Tabelle `savedCombos` (Version 3), synchronisiert als `saved_combos`. Der aktuelle Entwurf und die Radar-Auswahl liegen nur lokal (`localStorage`).
+- **Design:** Kreideweiß `#FAF8F5`, Olivgrün `#243B2E`, Terrakotta `#E06D53` (Aktionen), Zitrus `#E9C46A` (Match-Badges) als Tailwind-Tokens `chalk`, `olive`, `terra`, `citrus`; Display-Schrift Fraunces (`font-display`, lokal gebündelt), Sans für Mengen und Timer.

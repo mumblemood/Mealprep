@@ -1,0 +1,35 @@
+import { useCallback, useEffect, useState } from 'react'
+import { DEFAULT_PICKS } from '../../seed/modules'
+import type { ComboState } from '../../lib/comboShare'
+
+/** Aktuelle Baukasten-Auswahl; überlebt Neuladen (lokal, nicht synchronisiert). */
+export interface ComboDraft extends ComboState {
+  /** Gesetzt, wenn die Auswahl aus dem Rezeptbuch geöffnet wurde. */
+  savedId?: string
+  savedName?: string
+}
+
+const KEY = 'baukueche.draft'
+
+export const defaultDraft = (): ComboDraft => ({ picks: { ...DEFAULT_PICKS }, servings: 2, spice: 1, focus: 'balanced' })
+
+function load(): ComboDraft {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return { ...defaultDraft(), ...(JSON.parse(raw) as Partial<ComboDraft>) }
+  } catch {
+    // kaputter Eintrag → Standard
+  }
+  return defaultDraft()
+}
+
+export function useComboDraft() {
+  const [draft, setDraftState] = useState<ComboDraft>(load)
+  useEffect(() => {
+    localStorage.setItem(KEY, JSON.stringify(draft))
+  }, [draft])
+  const setDraft = useCallback((update: Partial<ComboDraft> | ((d: ComboDraft) => ComboDraft)) => {
+    setDraftState((d) => (typeof update === 'function' ? update(d) : { ...d, ...update }))
+  }, [])
+  return [draft, setDraft] as const
+}

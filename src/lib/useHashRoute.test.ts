@@ -5,8 +5,8 @@ describe('parseHash', () => {
   it('parst Route und Parameter', () => {
     expect(parseHash('#/recipes/abc/edit')).toEqual({ route: 'recipes', params: ['abc', 'edit'] })
   })
-  it('fällt auf den Tresor zurück', () => {
-    expect(parseHash('')).toEqual({ route: 'vault', params: [] })
-    expect(parseHash('#/unbekannt/x')).toEqual({ route: 'vault', params: [] })
+  it('fällt auf den Baukasten zurück', () => {
+    expect(parseHash('')).toEqual({ route: 'build', params: [] })
+    expect(parseHash('#/unbekannt/x')).toEqual({ route: 'build', params: [] })
   })
 })

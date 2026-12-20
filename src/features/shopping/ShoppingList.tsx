@@ -10,6 +10,7 @@ import { pushChanges } from '../../db/sync'
 import { addDays, parseISODate, toISODate } from '../../lib/dates'
 import { buildShoppingList, displayQuantity } from '../../lib/shoppingList'
 import { navigate } from '../../lib/useHashRoute'
+import { chipClass } from '../../components/ui/Chip'
 import { formatRange, startOfWeek, weekDates } from '../../lib/week'
 import { formatAmount } from '../recipes/listUtils'
 
@@ -83,7 +84,7 @@ export function ShoppingList({ params }: { params: string[] }) {
               type="button"
               aria-pressed={active}
               onClick={() => navigate('shopping', p.from, p.to)}
-              className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-medium ${active ? 'bg-green-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-300'}`}
+              className={chipClass(active)}
             >
               {p.label}
             </button>

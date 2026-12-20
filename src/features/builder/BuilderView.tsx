@@ -1,0 +1,335 @@
+import { useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { AlertTriangle, CalendarRange, ChefHat, Flame, Lightbulb, Minus, Plus, Save, Share2 } from 'lucide-react'
+import { db, saveCombo } from '../../db'
+import { Button } from '../../components/ui/Button'
+import { chipClass } from '../../components/ui/Chip'
+import { Field, TextInput } from '../../components/ui/Field'
+import { Sheet } from '../../components/ui/Sheet'
+import { BUILDING_BLOCKS } from '../../seed/modules'
+import { FOCUS_LABELS, FORMAT_LABELS, SLOTS, type Focus, type Slot, type SpiceLevel } from '../../types'
+import {
+  batchSplit,
+  blocksForSlot,
+  comboCost,
+  comboNutrition,
+  flavorMatch,
+  isComplete,
+  matchForPicks,
+  pickedBlocks,
+  rankForFocus,
+} from '../../lib/combo'
+import { comboCookPlan } from '../../lib/comboCook'
+import { encodeCombo } from '../../lib/comboShare'
+import { navigate } from '../../lib/useHashRoute'
+import { MatchBadge } from './MatchBadge'
+import { PlatePreview } from './PlatePreview'
+import { SlotCarousel, type CarouselCard } from './SlotCarousel'
+import { SwapSheet } from './SwapSheet'
+import type { ComboDraft } from './useComboDraft'
+import { shareCombo } from './share'
+
+const C = BUILDING_BLOCKS
+
+interface Props {
+  draft: ComboDraft
+  setDraft: (u: Partial<ComboDraft> | ((d: ComboDraft) => ComboDraft)) => void
+}
+
+function haptic() {
+  navigator.vibrate?.(8)
+}
+
+export function BuilderView({ draft, setDraft }: Props) {
+  const [swapSlot, setSwapSlot] = useState<Slot | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const prepItems = useLiveQuery(() => db.prepItems.toArray(), [], [])
+  const stockIds = useMemo(() => new Set(prepItems.filter((p) => !p.deletedAt && p.portionsAvailable > 0).map((p) => p.id)), [prepItems])
+
+  const blocks = pickedBlocks(draft.picks, C)
+  const match = flavorMatch(blocks, draft.spice)
+  const nutrition = comboNutrition(blocks, draft.focus)
+  const cost = comboCost(blocks, draft.focus)
+  const complete = isComplete(draft.picks, C)
+  const plan = complete ? comboCookPlan(blocks, draft.servings, draft.focus) : null
+  const format = blocks.find((b) => b.slot === 'base')?.format ?? 'bowl'
+
+  const cards = (slot: Slot): CarouselCard[] => {
+    const ranked = rankForFocus(blocksForSlot(C, slot), draft.focus)
+    return ranked.map((block, i) => ({
+      block,
+      score: matchForPicks({ ...draft.picks, [slot]: block.id }, C, draft.spice).score,
+      top: draft.focus !== 'balanced' && i === 0,
+      inStock: Boolean(block.prepItemId && stockIds.has(block.prepItemId)),
+    }))
+  }
+
+  const select = (slot: Slot, id: string | undefined) => {
+    haptic()
+    setDraft((d) => {
+      const picks = { ...d.picks }
+      if (id) picks[slot] = id
+      else delete picks[slot]
+      return { ...d, picks }
+    })
+  }
+
+  const share = async () => {
+    const result = await shareCombo(draft, draft.savedName ?? `${match.label}-${FORMAT_LABELS[format]}`)
+    setNotice(result)
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Teller + Match */}
+      <section className="relative overflow-hidden rounded-3xl bg-white p-4 ring-1 ring-inset ring-chalk-300">
+        <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-6">
+          <PlatePreview blocks={blocks} format={format} className="size-56 shrink-0 sm:size-60" />
+          <div className="flex w-full min-w-0 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-olive-500">
+              {draft.savedName ?? 'Dein Teller'} · {FORMAT_LABELS[format]}
+            </p>
+            <h2 className="font-display text-2xl leading-tight sm:text-3xl">
+              {blocks.length ? blocks.filter((b) => b.slot !== 'finish').map((b) => b.name).join(' · ') : 'Leerer Teller'}
+            </h2>
+            <MatchBadge match={match} />
+            {match.warnings.length > 0 && (
+              <ul className="mt-1 w-full space-y-1.5 text-left text-sm">
+                {match.warnings.map((w) => (
+                  <li key={w.text} className={`flex gap-2 rounded-xl px-3 py-2 ${w.severity === 'conflict' ? 'bg-terra-50 text-terra-600' : 'bg-chalk text-olive-700'}`}>
+                    {w.severity === 'conflict' ? <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden />}
+                    <span>{w.text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Portionen, Schärfe, Fokus */}
+      <section className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-center gap-2" aria-label="Portionen">
+          <span className="text-sm font-medium text-olive-500">Portionen</span>
+          <button type="button" aria-label="Weniger Portionen" onClick={() => setDraft((d) => ({ ...d, servings: Math.max(1, d.servings - 1) }))} className="flex size-11 items-center justify-center rounded-full bg-white ring-1 ring-inset ring-chalk-300">
+            <Minus className="size-4" />
+          </button>
+          <span className="w-6 text-center text-lg font-semibold tabular-nums">{draft.servings}</span>
+          <button type="button" aria-label="Mehr Portionen" onClick={() => setDraft((d) => ({ ...d, servings: Math.min(12, d.servings + 1) }))} className="flex size-11 items-center justify-center rounded-full bg-white ring-1 ring-inset ring-chalk-300">
+            <Plus className="size-4" />
+          </button>
+        </div>
+        <div className="flex items-center gap-1" role="radiogroup" aria-label="Schärfegrad">
+          <span className="mr-1 text-sm font-medium text-olive-500">Schärfe</span>
+          {([0, 1, 2, 3] as SpiceLevel[]).map((level) => (
+            <button
+              key={level}
+              type="button"
+              role="radio"
+              aria-checked={draft.spice === level}
+              aria-label={`Schärfegrad ${level}`}
+              onClick={() => setDraft({ spice: level })}
+              className={`flex size-11 items-center justify-center rounded-full ${draft.spice === level ? 'bg-terra-50 ring-2 ring-inset ring-terra' : ''}`}
+            >
+              {level === 0 ? <span className="text-sm text-olive-500">0</span> : (
+                <span className="flex">
+                  {Array.from({ length: level }, (_, i) => (
+                    <Flame key={i} className={`-mx-0.5 size-3.5 ${draft.spice >= level ? 'text-terra' : 'text-olive-500'}`} aria-hidden />
+                  ))}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="no-scrollbar -mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4" role="radiogroup" aria-label="Ziel-Fokus">
+          {(Object.keys(FOCUS_LABELS) as Focus[]).map((f) => (
+            <button key={f} type="button" role="radio" aria-checked={draft.focus === f} className={chipClass(draft.focus === f)} onClick={() => setDraft({ focus: f })}>
+              {FOCUS_LABELS[f]}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Slots */}
+      <div className="space-y-5">
+        {SLOTS.map((slot) => (
+          <SlotCarousel
+            key={slot}
+            slot={slot}
+            cards={cards(slot)}
+            selectedId={draft.picks[slot]}
+            servings={draft.servings}
+            optional={slot === 'finish'}
+            onSelect={(id) => select(slot, id)}
+            onSwap={() => setSwapSlot(slot)}
+          />
+        ))}
+      </div>
+
+      {/* Nährwerte */}
+      <section aria-label="Nährwerte pro Portion" className="rounded-3xl bg-olive p-4 text-chalk">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h3 className="font-display text-lg">Pro Portion</h3>
+          <span className="text-sm tabular-nums opacity-80">
+            {cost.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}
+            {plan && ` · ${plan.totalMinutes} Min.`}
+          </span>
+        </div>
+        <dl className="grid grid-cols-5 gap-2 text-center">
+          {(
+            [
+              ['kcal', nutrition.kcal, ''],
+              ['Protein', nutrition.protein, 'g'],
+              ['Kohlenh.', nutrition.carbs, 'g'],
+              ['Fett', nutrition.fat, 'g'],
+              ['Ballastst.', nutrition.fiber, 'g'],
+            ] as const
+          ).map(([label, value, unit]) => (
+            <div key={label}>
+              <dd className="text-lg font-semibold tabular-nums">
+                {Math.round(value)}
+                <span className="text-xs font-normal">{unit}</span>
+              </dd>
+              <dt className="text-[11px] opacity-75">{label}</dt>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* Aktionen */}
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Button className="col-span-2 sm:col-span-1" disabled={!complete} onClick={() => navigate('build', 'cook', encodeCombo(draft))}>
+          <ChefHat className="size-4" aria-hidden /> Kochen
+        </Button>
+        <Button variant="secondary" disabled={!complete} onClick={() => setSaving(true)}>
+          <Save className="size-4" aria-hidden /> Speichern
+        </Button>
+        <Button variant="secondary" disabled={!complete} onClick={() => void share()}>
+          <Share2 className="size-4" aria-hidden /> Teilen
+        </Button>
+        <Button variant="secondary" className="col-span-2 sm:col-span-1" disabled={!complete} onClick={() => setBatchOpen(true)}>
+          <CalendarRange className="size-4" aria-hidden /> 3-Tage-Split
+        </Button>
+      </section>
+      {!complete && <p className="text-center text-sm text-olive-500">Für Kochen und Speichern fehlen noch: {missingLabel(draft.picks)}.</p>}
+      {notice && (
+        <p role="status" className="rounded-xl bg-citrus-50 px-3 py-2 text-center text-sm">
+          {notice}
+        </p>
+      )}
+
+      {swapSlot && (
+        <SwapSheet
+          slot={swapSlot}
+          picks={draft.picks}
+          spice={draft.spice}
+          catalog={C}
+          onClose={() => setSwapSlot(null)}
+          onPick={(id) => {
+            select(swapSlot, id)
+            setSwapSlot(null)
+          }}
+        />
+      )}
+      {saving && (
+        <SaveSheet
+          draft={draft}
+          suggestion={draft.savedName ?? `${match.label}-${FORMAT_LABELS[format]}`}
+          onClose={() => setSaving(false)}
+          onSaved={(id, name) => {
+            setDraft({ savedId: id, savedName: name })
+            setSaving(false)
+            setNotice(`„${name}“ liegt im Rezeptbuch.`)
+          }}
+        />
+      )}
+      {batchOpen && <BatchSheet draft={draft} onClose={() => setBatchOpen(false)} />}
+    </div>
+  )
+}
+
+function missingLabel(picks: ComboDraft['picks']): string {
+  const names = { base: 'Basis', protein: 'Protein', veg: 'Gemüse', sauce: 'Sauce' } as const
+  return (Object.keys(names) as (keyof typeof names)[]).filter((s) => !picks[s]).map((s) => names[s]).join(', ')
+}
+
+function SaveSheet({ draft, suggestion, onClose, onSaved }: { draft: ComboDraft; suggestion: string; onClose: () => void; onSaved: (id: string, name: string) => void }) {
+  const [name, setName] = useState(suggestion)
+  const [asNew, setAsNew] = useState(!draft.savedId)
+  const submit = async () => {
+    const saved = await saveCombo(db, {
+      ...(draft.savedId && !asNew ? { id: draft.savedId } : {}),
+      name,
+      picks: draft.picks,
+      servings: draft.servings,
+      spice: draft.spice,
+      focus: draft.focus,
+    })
+    onSaved(saved.id, saved.name)
+  }
+  return (
+    <Sheet title="Ins Rezeptbuch" onClose={onClose}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <Field label="Name">
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          {['Dienstags-Bowl', '5-Minuten-Lunch', 'Meal-Prep-Klassiker'].map((s) => (
+            <button key={s} type="button" className={chipClass(name === s, 'sm')} onClick={() => setName(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+        {draft.savedId && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="size-5 accent-terra" checked={asNew} onChange={(e) => setAsNew(e.target.checked)} />
+            Als neue Kombi speichern (statt „{draft.savedName}“ zu überschreiben)
+          </label>
+        )}
+        <Button type="submit" className="w-full">
+          <Save className="size-4" aria-hidden /> Speichern
+        </Button>
+      </form>
+    </Sheet>
+  )
+}
+
+function BatchSheet({ draft, onClose }: { draft: ComboDraft; onClose: () => void }) {
+  const days = batchSplit(draft.picks, C)
+  const protein = C.find((b) => b.id === draft.picks.protein)
+  const sauce = C.find((b) => b.id === draft.picks.sauce)
+  return (
+    <Sheet title="Einmal kochen, 3 Tage essen" onClose={onClose}>
+      <p className="mb-3 text-sm text-olive-700">
+        Koche {protein?.name ?? 'das Protein'} und {sauce?.name ?? 'die Sauce'} gleich für {draft.servings * 3} Portionen. An jedem Tag wechselt nur die Basis.
+      </p>
+      <ol className="space-y-3">
+        {days.map((d) => {
+          const blocks = pickedBlocks(d.picks, C)
+          const fmt = blocks.find((b) => b.slot === 'base')?.format ?? 'bowl'
+          return (
+            <li key={d.day} className="flex items-center gap-3 rounded-2xl bg-chalk p-2 ring-1 ring-inset ring-chalk-300">
+              <PlatePreview blocks={blocks} format={fmt} className="size-20 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-olive-500">Tag {d.day}</p>
+                <p className="font-display text-lg leading-tight">{d.title}</p>
+                <p className="text-xs text-olive-700">{d.note}</p>
+              </div>
+              <Button variant="ghost" className="shrink-0 px-2" onClick={() => navigate('build', 'c', encodeCombo({ ...draft, picks: d.picks }))}>
+                Öffnen
+              </Button>
+            </li>
+          )
+        })}
+      </ol>
+    </Sheet>
+  )
+}
