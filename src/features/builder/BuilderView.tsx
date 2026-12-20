@@ -24,6 +24,8 @@ import { comboCookPlan } from '../../lib/comboCook'
 import { encodeCombo } from '../../lib/comboShare'
 import { navigate } from '../../lib/useHashRoute'
 import { MatchBadge } from './MatchBadge'
+import { Confetti } from './Confetti'
+import { CuisineBackdrop, fusionTagline } from './cuisineTheme'
 import { PlatePreview } from './PlatePreview'
 import { SlotCarousel, type CarouselCard } from './SlotCarousel'
 import { SwapSheet } from './SwapSheet'
@@ -94,7 +96,9 @@ export function BuilderView({ draft, setDraft }: Props) {
     <div className="space-y-6">
       {/* Teller + Match */}
       <section className="relative overflow-hidden rounded-3xl bg-white p-4 ring-1 ring-inset ring-chalk-300">
-        <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-6">
+        <CuisineBackdrop match={match} />
+        <Confetti match={match} />
+        <div className="relative flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-6">
           <PlatePreview blocks={blocks} format={format} className="size-56 shrink-0 sm:size-60" />
           <div className="flex w-full min-w-0 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-olive-500">
@@ -104,6 +108,7 @@ export function BuilderView({ draft, setDraft }: Props) {
               {blocks.length ? blocks.filter((b) => b.slot !== 'finish').map((b) => b.name).join(' · ') : 'Leerer Teller'}
             </h2>
             <MatchBadge match={match} />
+            {match.score > 0 && <p key={match.label} className="animate-rise font-display text-base italic text-olive-700">{fusionTagline(match)}</p>}
             <button
               type="button"
               onClick={roll}
@@ -114,7 +119,7 @@ export function BuilderView({ draft, setDraft }: Props) {
             {match.warnings.length > 0 && (
               <ul className="mt-1 w-full space-y-1.5 text-left text-sm">
                 {match.warnings.map((w) => (
-                  <li key={w.text} className={`flex gap-2 rounded-xl px-3 py-2 ${w.severity === 'conflict' ? 'bg-terra-50 text-terra-600' : 'bg-chalk text-olive-700'}`}>
+                  <li key={w.text} className={`flex gap-2 rounded-xl px-3 py-2 backdrop-blur ${w.severity === 'conflict' ? 'bg-terra-50/90 text-terra-600' : 'bg-white/75 text-olive-700'}`}>
                     {w.severity === 'conflict' ? <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden />}
                     <span>{w.text}</span>
                   </li>

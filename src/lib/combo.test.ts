@@ -165,3 +165,13 @@ describe('randomPicks', () => {
     expect(seen.size).toBeGreaterThan(5)
   })
 })
+
+describe('Küchen für den Hintergrund', () => {
+  it('liefert eine Küche bzw. zwei bei Fusion', () => {
+    expect(flavorMatch(blocks('b-wrap', 'p-bohnen', 'v-mais', 's-pico')).cuisines).toEqual(['mexikanisch'])
+    const fusion = flavorMatch(blocks('b-jasminreis', 'p-tofu', 'v-granatapfel', 's-tahini', 'f-sesam'))
+    expect(fusion.label).toBe('Orientalisch-Asiatisch-Fusion')
+    expect(fusion.cuisines).toEqual(['orientalisch', 'asiatisch'])
+    expect(flavorMatch([]).cuisines).toEqual([])
+  })
+})
