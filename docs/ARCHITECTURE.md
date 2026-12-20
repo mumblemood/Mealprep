@@ -41,7 +41,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `src/features/vault/` | Vorrat: Lebensmittel-Karten mit Einlagerungen, Lagerort-/Gefrierübersicht, „Zuerst verbrauchen“, Einlagern, Schnellerfassung (Foodsharing) |
 | `src/lib/stock.ts` | Pure Vorratslogik: Haltbarkeits-Richtwerte, FIFO-Entnahme, Lagerort-Übersicht, Etiketten-Code |
 | `src/db/stockAggregate.ts` | Leitet Bestand/Datum der Lebensmittel aus den Einlagerungen ab |
-| `src/features/recipes/` | Rezeptliste (Suche, Filter, JSON-Import/-Export), Detail mit Swimlane-Vorschau, Editor |
+| `src/features/recipes/` | Rezeptbibliothek (Küchen-Kacheln, Schnellfilter, Facetten, Suche mit Tag-Vorschlägen, Favoriten, JSON-Import/-Export), Detail mit Swimlane-Vorschau, Editor |
 
 ## Datenmodell
 
@@ -83,6 +83,13 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 ## Baukasten im Wochenplan (`src/lib/planning.ts`)
 
 `allocatePrep` verteilt den Tresor-Bestand chronologisch (Datum, Mittag vor Abend) auf alle noch nicht gekochten Mahlzeiten ab heute, die „Vorhandene Baukasten-Basis verwenden“ aktiv haben. Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt. Erst beim Klick auf **Gekocht** wird tatsächlich abgebucht (`markMealCooked`); die abgebuchten Mengen werden in `consumedPrep` gemerkt, damit **Rückgängig** sie zurückbuchen kann.
+
+## Tags und Filter der Rezeptbibliothek (`src/lib/recipeTags.ts`, `src/lib/recipeFilter.ts`)
+
+- **Tags bleiben Strings** am Rezept. `TAG_GROUPS` ordnet sie in Küche, Gerichtart, Zubereitung, Eigenschaften und Quelle, mit Symbol (Emoji) und Aliasen. `normalizeTags` führt Schreibweisen zusammen („Tacos“ → „Taco“, „Proteinreich“ → „High-Protein“) und lässt „Asiatisch“ neben einer konkreten asiatischen Küche weg. Unbekannte Tags landen unter „Weitere Tags“.
+- **Küchen:** `CUISINES` (Deutsch … Afrikanisch) mit Kachelfarbe. `detectCuisines` erkennt eine Küche per Stichwort (Name → Beschreibung → Zutaten). Das läuft einmalig für alle Rezepte (`tidyRecipeTagsIfNeeded`, Marker `tidiedTags-v1`); der Import räumt nur Tags auf und übernimmt die Küche aus der Datei.
+- **Facetten:** `tag:<Tag>`, `diaet:vegan`, `zeit:20|45` (aus `nominalDuration`), `fav` (`Recipe.favorite`), `vorrat` (eine Baukasten-Basis hat genug Portionen). Innerhalb einer Gruppe ODER, zwischen Gruppen UND. `filterRecipes` zählt je Facette die Treffer im Kontext der übrigen Auswahl, leere Kombinationen werden ausgegraut.
+- Suchtext und aktive Filter liegen im `sessionStorage`, damit „Rezept öffnen → zurück“ die Auswahl behält.
 
 ## Einkaufsliste (`src/lib/shoppingList.ts`)
 

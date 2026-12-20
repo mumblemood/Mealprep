@@ -34,8 +34,8 @@ export interface ImportPlan {
 
 /**
  * Plant einen Import gegen den vorhandenen Bestand:
- * - Gleiche ID → Aktualisierung. Ein vorhandenes Bild bleibt erhalten, damit
- *   ein in der App geändertes Bild nicht vom Quellbild überschrieben wird.
+ * - Gleiche ID → Aktualisierung. Ein vorhandenes Bild und der Favoriten-Status
+ *   bleiben erhalten, damit Änderungen in der App nicht überschrieben werden.
  * - Anderer Datensatz mit gleichem Namen (aktiv oder weiter oben in der Datei)
  *   → Dublette, wird übersprungen.
  * - `images` ergänzt Bilder vorhandener Rezepte, die noch keins haben.
@@ -57,8 +57,9 @@ export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images:
     }
     const prev = byId.get(r.id)
     const imageUrl = prev?.imageUrl ?? r.imageUrl ?? images[r.id]
-    const { imageUrl: _drop, ...rest } = r
-    save.push(imageUrl ? { ...rest, imageUrl } : rest)
+    const favorite = prev?.favorite ?? r.favorite
+    const { imageUrl: _drop, favorite: _fav, ...rest } = r
+    save.push({ ...rest, ...(imageUrl ? { imageUrl } : {}), ...(favorite ? { favorite } : {}) })
     saved.add(r.id)
     nameOwner.set(key, r.id)
   }

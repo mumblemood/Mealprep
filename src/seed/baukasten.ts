@@ -91,7 +91,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
       description: `Knuspriger Tofu mit Teriyaki-Glasur auf Jasminreis, dazu Furikake-Gurkensalat. ${SOURCE}`,
       baseDiet: 'vegan',
       servings: 2,
-      tags: tags('Bowl', 'Asiatisch'),
+      tags: tags('Japanisch', 'Bowl'),
       usablePrepBases: [
         { prepItemId: P.jasminreis, unitsPerServing: 1 },
         { prepItemId: P.teriyaki, unitsPerServing: 1 },
@@ -135,7 +135,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
       description: `Scharf angebratenes Sojahack mit Schalotten in glänzender Gochujang-Sauce auf Jasminreis, mit Sriracha-Mayo und Frühlingszwiebeln. ${SOURCE}`,
       baseDiet: 'vegan',
       servings: 2,
-      tags: tags('Bowl', 'Asiatisch', 'Proteinreich'),
+      tags: tags('Koreanisch', 'Bowl', 'High-Protein'),
       usablePrepBases: [
         { prepItemId: P.jasminreis, unitsPerServing: 1 },
         { prepItemId: P.gochujang, unitsPerServing: 1 },
@@ -180,7 +180,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
       description: `Karamellisierter Knoblauch-Soja-Tofu auf Jasminreis mit scharf eingelegten Möhren, Gurke, Koriander und Sriracha-Mayo. ${SOURCE}`,
       baseDiet: 'vegan',
       servings: 2,
-      tags: tags('Bowl', 'Asiatisch'),
+      tags: tags('Vietnamesisch', 'Bowl'),
       usablePrepBases: [
         { prepItemId: P.jasminreis, unitsPerServing: 1 },
         { prepItemId: P.pickles, unitsPerServing: 1 },
@@ -235,7 +235,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
       description: `Mexikanischer Tomatenreis, gewürzte schwarze Bohnen und angeröstetes Fajita-Gemüse mit Salat, Koriander und saurer Sahne. ${SOURCE}`,
       baseDiet: 'vegetarian',
       servings: 2,
-      tags: tags('Bowl', 'Mexikanisch'),
+      tags: tags('Mexikanisch', 'Bowl'),
       usablePrepBases: [
         { prepItemId: P.mexReis, unitsPerServing: 1 },
         { prepItemId: P.bohnen, unitsPerServing: 1 },
@@ -280,7 +280,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
       description: `Weiche Tortillas mit gewürzten schwarzen Bohnen, Fajita-Gemüse, frischer Pico de Gallo, Cheddar und saurer Sahne – dieselben Bausteine wie die Fajita-Bowl, nur anders zusammengesetzt. ${SOURCE}`,
       baseDiet: 'vegetarian',
       servings: 2,
-      tags: tags('Mexikanisch', 'Schnell'),
+      tags: tags('Mexikanisch', 'Taco', 'Schnell'),
       usablePrepBases: [
         { prepItemId: P.bohnen, unitsPerServing: 1 },
         { prepItemId: P.fajita, unitsPerServing: 1 },
@@ -324,7 +324,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
       description: `Knusprige Ofenkartoffel, gefüllt mit schnellem Bohnen-Chili, saurer Sahne und Pico de Gallo. ${SOURCE}`,
       baseDiet: 'vegetarian',
       servings: 2,
-      tags: tags('Ofen', 'Comfort Food'),
+      tags: tags('Amerikanisch', 'Ofen', 'Comfort Food'),
       usablePrepBases: [
         { prepItemId: P.bohnen, unitsPerServing: 1 },
         { prepItemId: P.pico, unitsPerServing: 1 },
@@ -368,7 +368,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
       description: `Mildes Curry mit Kartoffeln, Blumenkohl, Möhren und Erbsen in Joghurt-Kokos-Sauce, dazu Jasminreis. ${SOURCE}`,
       baseDiet: 'vegetarian',
       servings: 3,
-      tags: tags('Curry', 'Indisch'),
+      tags: tags('Indisch', 'Curry'),
       usablePrepBases: [
         { prepItemId: P.korma, unitsPerServing: 1 },
         { prepItemId: P.jasminreis, unitsPerServing: 1 },
@@ -416,7 +416,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
       description: 'Resteverwertung aus dem Baukasten: vorgekochter Jasminreis in Gochujang-Sauce gebraten, mit Erbsen, Spiegelei und eingelegten Möhren. Im Stil von Ethan Chlebowskis Bowls.',
       baseDiet: 'vegetarian',
       servings: 2,
-      tags: tags('Asiatisch', 'Resteverwertung', 'Schnell'),
+      tags: tags('Koreanisch', 'Reis', 'Resteverwertung', 'Schnell'),
       usablePrepBases: [
         { prepItemId: P.jasminreis, unitsPerServing: 1 },
         { prepItemId: P.gochujang, unitsPerServing: 1 },
@@ -461,7 +461,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
         'Einmal in der Woche die Bausteine vorkochen: Jasminreis, gewürzte schwarze Bohnen, Fajita-Gemüse, Teriyaki- und Gochujang-Sauce, Sriracha-Mayo und eingelegte Möhren – je 4 Portionen. Danach im Vorrat einlagern und unter der Woche in wenigen Minuten kombinieren. Ansatz nach Ethan Chlebowski.',
       baseDiet: 'vegan',
       servings: 4,
-      tags: tags('Meal-Prep', 'Vorkochen'),
+      tags: tags('Meal-Prep'),
       usablePrepBases: [],
       ingredients: [
         ing('bs-reis', 'Jasminreis', 300, 'g', 'Trockenvorrat'),

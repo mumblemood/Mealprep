@@ -70,7 +70,7 @@ export function createInitialRecipes(today: Date = new Date()): Recipe[] {
       description: 'Cremige Kürbissauce mit Muskat zu gebratenen Spätzle, getoppt mit Hirtenkäse.',
       baseDiet: 'vegetarian',
       servings: 2,
-      tags: ['Herbst', 'Comfort Food'],
+      tags: ['Deutsch', 'Herbst', 'Comfort Food'],
       usablePrepBases: [{ prepItemId: K.kuerbis, unitsPerServing: 1 }],
       ingredients: [
         ing('sp-spaetzle', 'Frische Spätzle', 400, 'g', 'Kühlregal'),
@@ -108,7 +108,7 @@ export function createInitialRecipes(today: Date = new Date()): Recipe[] {
       description: 'Rotes Kokos-Curry mit knackigem Gemüse, Limette und Koriander auf Basmatireis.',
       baseDiet: 'vegan',
       servings: 2,
-      tags: ['Asiatisch', 'Schnell'],
+      tags: ['Asiatisch', 'Curry', 'Schnell'],
       usablePrepBases: [{ prepItemId: K.curry, unitsPerServing: 1 }],
       ingredients: [
         ing('cu-reis', 'Basmatireis', 150, 'g', 'Trockenvorrat'),
@@ -148,7 +148,7 @@ export function createInitialRecipes(today: Date = new Date()): Recipe[] {
       description: 'Herzhafte Soja-Chunks in rauchiger Pilz-Rahmsauce mit Bandnudeln – komplett vegan.',
       baseDiet: 'vegan',
       servings: 2,
-      tags: ['Proteinreich', 'Herzhaft'],
+      tags: ['Deutsch', 'High-Protein', 'Comfort Food'],
       usablePrepBases: [{ prepItemId: K.pilz, unitsPerServing: 1 }],
       ingredients: [
         ing('so-chunks', 'Soja-Chunks', 100, 'g', 'Trockenvorrat'),
@@ -182,7 +182,7 @@ export function createInitialRecipes(today: Date = new Date()): Recipe[] {
       description: 'Selbstgemachte Falafel aus dem Airfryer mit Bulgur, buntem Gemüse und Tahin-Joghurt-Dip.',
       baseDiet: 'vegan',
       servings: 2,
-      tags: ['Bowl', 'Airfryer'],
+      tags: ['Orientalisch', 'Bowl', 'Heißluftfritteuse'],
       usablePrepBases: [],
       ingredients: [
         ing('fa-kichererbsen', 'Kichererbsen (Dose)', 2, 'Dosen', 'Trockenvorrat'),

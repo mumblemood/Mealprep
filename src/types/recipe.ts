@@ -78,4 +78,6 @@ export interface Recipe extends SyncMeta {
    * `data:image/…`-URL. Fehlt es, zeigt die App ein generiertes Platzhalterbild.
    */
   imageUrl?: string
+  /** Favorit in der Rezeptbibliothek (Herz). */
+  favorite?: boolean
 }

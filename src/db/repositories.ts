@@ -18,6 +18,7 @@ import { computeExpiry, normalizeItemName, planConsumption } from '../lib/stock'
 import { db as defaultDb, type MealMatrixDB } from './database'
 import { recomputeStock } from './stockAggregate'
 import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
+import { normalizeTags } from '../lib/recipeTags'
 
 /** Nur nicht gelöschte Einträge (Soft-Delete für den Sync). */
 export const isActive = (row: { deletedAt?: string }) => !row.deletedAt
@@ -260,11 +261,15 @@ export async function deleteRecipe(id: string, db: MealMatrixDB = defaultDb): Pr
   await db.recipes.update(id, { deletedAt: now, updatedAt: now })
 }
 
-/** Importiert Rezepte; bestehende IDs werden überschrieben. */
+export async function setRecipeFavorite(id: string, favorite: boolean, db: MealMatrixDB = defaultDb): Promise<void> {
+  await db.recipes.update(id, { favorite, updatedAt: nowISO() })
+}
+
 /**
- * Importiert Rezepte: gleiche ID aktualisiert (ein vorhandenes Bild bleibt),
+ * Importiert Rezepte: gleiche ID aktualisiert (Bild und Favorit bleiben),
  * gleichnamige andere Rezepte werden als Dubletten übersprungen, `images`
- * ergänzt Bilder vorhandener Rezepte ohne Bild.
+ * ergänzt Bilder vorhandener Rezepte ohne Bild. Tags werden aufgeräumt; die
+ * Küche bleibt so, wie die Datei sie vergibt (auch „keine“ für Grundrezepte).
  */
 export async function importRecipes(
   recipes: Recipe[],
@@ -272,7 +277,8 @@ export async function importRecipes(
   images: Record<string, string> = {},
 ): Promise<ImportPlan> {
   return db.transaction('rw', db.recipes, async () => {
-    const plan = planRecipeImport(await db.recipes.toArray(), recipes, images)
+    const tidied = recipes.map((r) => ({ ...r, tags: normalizeTags(r.tags) }))
+    const plan = planRecipeImport(await db.recipes.toArray(), tidied, images)
     const now = nowISO()
     await db.recipes.bulkPut(plan.save.map(({ deletedAt: _d, ...r }) => ({ ...r, updatedAt: now })))
     return plan

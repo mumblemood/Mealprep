@@ -55,6 +55,11 @@ describe('planRecipeImport', () => {
     expect(plan.save.find((r) => r.id === 'cw-b')?.imageUrl).toBe('https://quelle/b.jpg')
   })
 
+  it('behält beim erneuten Import den Favoriten-Status', () => {
+    const plan = planRecipeImport([recipe('a', 'Dal', { favorite: true })], [recipe('a', 'Dal', { tags: ['Indisch'] })])
+    expect(plan.save[0]).toMatchObject({ favorite: true, tags: ['Indisch'] })
+  })
+
   it('ergänzt Bilder vorhandener Rezepte ohne Bild', () => {
     const plan = planRecipeImport(
       [recipe('seed-1', 'Eins'), recipe('seed-2', 'Zwei', { imageUrl: 'https://eigen/2.jpg' })],
