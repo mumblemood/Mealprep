@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { ArrowLeftRight, Leaf, Package } from 'lucide-react'
 import { SLOT_LABELS, type BuildingBlock, type Slot } from '../../types'
 import { scaledPortion } from '../../lib/combo'
+import { BlockArt } from './blockArt'
 
 export interface CarouselCard {
   block: BuildingBlock
@@ -92,11 +93,7 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
               }`}
             >
               <span className="flex items-start justify-between">
-                <span
-                  aria-hidden
-                  className="size-11 rounded-full shadow-[inset_-4px_-6px_10px_rgba(0,0,0,.12),0_4px_8px_-4px_rgba(36,59,46,.4)]"
-                  style={{ background: `radial-gradient(circle at 35% 30%, #fff8, transparent 55%), ${block.color}` }}
-                />
+                <BlockArt block={block} className={`-ml-1 -mt-1 size-[72px] transition-transform duration-300 ${active ? 'scale-110 -rotate-3' : 'group-hover:scale-105'}`} />
                 {!active && score > 0 && (
                   <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${score >= 80 ? 'bg-citrus/70' : score >= 60 ? 'bg-citrus-50' : 'bg-terra-50 text-terra-600'}`}>
                     {score} %

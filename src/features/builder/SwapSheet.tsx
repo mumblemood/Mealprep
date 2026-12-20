@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Sheet } from '../../components/ui/Sheet'
 import { chipClass } from '../../components/ui/Chip'
 import { SLOT_LABELS, ALLERGEN_LABELS, type ComboPicks, type Slot, type SpiceLevel } from '../../types'
+import { BlockArt } from './blockArt'
 import { SWAP_LABELS, swapOptions, type Catalog, type SwapCriterion } from '../../lib/combo'
 
 const euro = (x: number) => x.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', signDisplay: 'always' })
@@ -40,7 +41,7 @@ export function SwapSheet({
         {options.map((o) => (
           <li key={o.block.id}>
             <button type="button" onClick={() => onPick(o.block.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-chalk">
-              <span aria-hidden className="size-9 shrink-0 rounded-full" style={{ background: o.block.color }} />
+              <BlockArt block={o.block} className="size-12 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block font-display text-base">{o.block.name}</span>
                 <span className="block truncate text-xs text-olive-500">

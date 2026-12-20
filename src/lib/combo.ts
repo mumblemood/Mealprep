@@ -52,6 +52,8 @@ export interface FlavorMatch {
   /** z. B. „Mediterran“ oder „Mediterran-Orientalisch-Fusion“. */
   label: string
   cuisine?: Cuisine
+  /** Küchen, die das Label prägt: eine, bei „A-B-Fusion“ zwei, bei „Freestyle“ keine. */
+  cuisines: Cuisine[]
   warnings: ComboWarning[]
 }
 
@@ -135,7 +137,7 @@ const RULES: Rule[] = [
 ]
 
 export function flavorMatch(blocks: readonly BuildingBlock[], spice: SpiceLevel = 1): FlavorMatch {
-  if (blocks.length < 2) return { score: 0, label: 'Noch offen', warnings: [] }
+  if (blocks.length < 2) return { score: 0, label: 'Noch offen', cuisines: [], warnings: [] }
   const list = [...blocks]
   const counts = new Map<Cuisine, number>()
   for (const b of list) for (const c of b.cuisines) counts.set(c, (counts.get(c) ?? 0) + 1)
@@ -166,15 +168,17 @@ export function flavorMatch(blocks: readonly BuildingBlock[], spice: SpiceLevel 
   }
 
   let label = 'Freestyle'
+  let cuisines: Cuisine[] = []
   if (first) {
     const a = CUISINE_LABELS[first[0]]
-    if (share1 === 1) label = a
-    else if (second && covered === 1 && second[1] / n >= 0.5) label = `${a}-${CUISINE_LABELS[second[0]]}-Fusion`
-    else if (share1 >= 0.6) label = `${a}-Fusion`
+    if (share1 === 1) [label, cuisines] = [a, [first[0]]]
+    else if (second && covered === 1 && second[1] / n >= 0.5) [label, cuisines] = [`${a}-${CUISINE_LABELS[second[0]]}-Fusion`, [first[0], second[0]]]
+    else if (share1 >= 0.6) [label, cuisines] = [`${a}-Fusion`, [first[0]]]
   }
   return {
     score: Math.max(5, Math.min(99, Math.round(score))),
     label,
+    cuisines,
     ...(first ? { cuisine: first[0] } : {}),
     warnings: warnings.sort((x, y) => (x.severity === y.severity ? 0 : x.severity === 'conflict' ? -1 : 1)),
   }
