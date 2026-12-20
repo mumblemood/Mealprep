@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, CalendarRange, ChefHat, Flame, Lightbulb, Minus, Plus, Save, Share2 } from 'lucide-react'
+import { AlertTriangle, CalendarRange, ChefHat, Dices, Flame, Lightbulb, Minus, Plus, Save, Share2 } from 'lucide-react'
 import { db, saveCombo } from '../../db'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
@@ -17,6 +17,7 @@ import {
   isComplete,
   matchForPicks,
   pickedBlocks,
+  randomPicks,
   rankForFocus,
 } from '../../lib/combo'
 import { comboCookPlan } from '../../lib/comboCook'
@@ -28,6 +29,7 @@ import { SlotCarousel, type CarouselCard } from './SlotCarousel'
 import { SwapSheet } from './SwapSheet'
 import type { ComboDraft } from './useComboDraft'
 import { shareCombo } from './share'
+import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 
 const C = BUILDING_BLOCKS
 
@@ -41,6 +43,7 @@ function haptic() {
 }
 
 export function BuilderView({ draft, setDraft }: Props) {
+  const focusRow = useDragScroll<HTMLDivElement>()
   const [swapSlot, setSwapSlot] = useState<Slot | null>(null)
   const [saving, setSaving] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
@@ -76,6 +79,12 @@ export function BuilderView({ draft, setDraft }: Props) {
     })
   }
 
+  const roll = () => {
+    haptic()
+    setDraft((d) => ({ ...d, picks: randomPicks(C, d.spice, { avoid: d.picks }), savedId: undefined, savedName: undefined }))
+    setNotice(null)
+  }
+
   const share = async () => {
     const result = await shareCombo(draft, draft.savedName ?? `${match.label}-${FORMAT_LABELS[format]}`)
     setNotice(result)
@@ -95,6 +104,13 @@ export function BuilderView({ draft, setDraft }: Props) {
               {blocks.length ? blocks.filter((b) => b.slot !== 'finish').map((b) => b.name).join(' · ') : 'Leerer Teller'}
             </h2>
             <MatchBadge match={match} />
+            <button
+              type="button"
+              onClick={roll}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-terra px-5 text-sm font-semibold text-white shadow-sm transition-transform hover:bg-terra-600 active:scale-95"
+            >
+              <Dices className="size-5" aria-hidden /> Zufallsteller
+            </button>
             {match.warnings.length > 0 && (
               <ul className="mt-1 w-full space-y-1.5 text-left text-sm">
                 {match.warnings.map((w) => (
@@ -143,7 +159,7 @@ export function BuilderView({ draft, setDraft }: Props) {
             </button>
           ))}
         </div>
-        <div className="no-scrollbar -mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4" role="radiogroup" aria-label="Ziel-Fokus">
+        <div ref={focusRow} className={`${SCROLL_ROW} -mx-4 flex w-[calc(100%+2rem)] gap-2 px-4`} role="radiogroup" aria-label="Ziel-Fokus">
           {(Object.keys(FOCUS_LABELS) as Focus[]).map((f) => (
             <button key={f} type="button" role="radio" aria-checked={draft.focus === f} className={chipClass(draft.focus === f)} onClick={() => setDraft({ focus: f })}>
               {FOCUS_LABELS[f]}

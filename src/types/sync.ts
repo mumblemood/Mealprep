@@ -4,7 +4,8 @@ import type { SavedCombo } from './module'
 import type { PrepItem, StockBatch, StockMovement } from './prep'
 import type { Recipe } from './recipe'
 import type { RecipeFavorite } from './person'
-import type { ShoppingCheck } from './shopping'
+import type { ShoppingCheck, ShoppingExtra } from './shopping'
+import type { AppSettings } from './settings'
 
 /** Alle synchronisierbaren Tabellen. */
 export interface SyncTables {
@@ -14,6 +15,8 @@ export interface SyncTables {
   shoppingChecks: ShoppingCheck[]
   stockBatches: StockBatch[]
   savedCombos: SavedCombo[]
+  shoppingExtras: ShoppingExtra[]
+  settings: AppSettings[]
   stockMovements: StockMovement[]
   favorites: RecipeFavorite[]
 }

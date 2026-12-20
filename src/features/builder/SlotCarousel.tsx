@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { ArrowLeftRight, Leaf, Package } from 'lucide-react'
 import { SLOT_LABELS, type BuildingBlock, type Slot } from '../../types'
 import { scaledPortion } from '../../lib/combo'
@@ -32,6 +33,16 @@ const METHOD_HINT: Record<BuildingBlock['method'], string> = {
 /** Horizontales Slot-Karussell: wischen, antippen, einrasten. */
 export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSelect, onSwap }: Props) {
   const selected = cards.find((c) => c.block.id === selectedId)?.block
+  const rail = useRef<HTMLDivElement>(null)
+  // Gewählte Karte ins Bild holen (z. B. nach „Zufallsteller“), ohne die Seite vertikal zu verschieben.
+  useEffect(() => {
+    const el = rail.current
+    const card = el?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!el || !card) return
+    const box = el.getBoundingClientRect()
+    const r = card.getBoundingClientRect()
+    if (r.left < box.left || r.right > box.right) el.scrollTo?.({ left: Math.max(0, el.scrollLeft + r.left - box.left - 16), behavior: 'smooth' })
+  }, [selectedId])
   return (
     <section aria-label={SLOT_LABELS[slot]} className="animate-rise">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -53,7 +64,7 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
           </button>
         )}
       </div>
-      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 pt-1" role="listbox" aria-label={`${SLOT_LABELS[slot]} wählen`}>
+      <div ref={rail} className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 pt-1" role="listbox" aria-label={`${SLOT_LABELS[slot]} wählen`}>
         {optional && (
           <button
             type="button"

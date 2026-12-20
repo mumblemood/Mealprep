@@ -7,6 +7,8 @@ export interface ComboDraft extends ComboState {
   /** Gesetzt, wenn die Auswahl aus dem Rezeptbuch geöffnet wurde. */
   savedId?: string
   savedName?: string
+  /** Standard-Portionen aus den Einstellungen, auf die `servings` zuletzt gesetzt wurde. */
+  baseServings?: number
 }
 
 const KEY = 'baukueche.draft'

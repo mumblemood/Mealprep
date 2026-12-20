@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, SavedCombo, ShoppingCheck, StockBatch, StockMovement } from '../types'
+import type { AppSettings, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, SavedCombo, ShoppingCheck, ShoppingExtra, StockBatch, StockMovement } from '../types'
 import { legacyMovementFor } from '../lib/stock'
 import { initialBatchFor } from './stockMigration'
 
@@ -21,6 +21,8 @@ export class MealMatrixDB extends Dexie {
   meta!: EntityTable<MetaEntry, 'key'>
   stockBatches!: EntityTable<StockBatch, 'id'>
   savedCombos!: EntityTable<SavedCombo, 'id'>
+  shoppingExtras!: EntityTable<ShoppingExtra, 'id'>
+  settings!: EntityTable<AppSettings, 'id'>
   stockMovements!: EntityTable<StockMovement, 'id'>
   favorites!: EntityTable<RecipeFavorite, 'id'>
 
@@ -50,7 +52,9 @@ export class MealMatrixDB extends Dexie {
       })
     // v3: Bauküche – gespeicherte Baustein-Kombinationen (Rezeptbuch).
     this.version(3).stores({ savedCombos: 'id, name, updatedAt' })
-    // v5: Haushalts-Sync. (v4 gehört zu den Haushalts-Einstellungen.)
+    // v4: eigene Einträge und Fotos auf der Einkaufsliste; gemeinsame Haushalts-Einstellungen.
+    this.version(4).stores({ shoppingExtras: 'id, createdAt, updatedAt', settings: 'id, updatedAt' })
+    // v5: Haushalts-Sync.
     // - Bewegungsbuch: bisherige Entnahmen (Rest < Anfang) werden je Einlagerung
     //   zu einer Korrektur mit deterministischer ID.
     // - Favoriten pro Person: die bisherigen Herzen dieses Geräts werden gemerkt und

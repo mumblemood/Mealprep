@@ -11,6 +11,7 @@ import {
   matchForPicks,
   matchesFridge,
   pickedBlocks,
+  randomPicks,
   rankForFocus,
   swapOptions,
   tagsFromStock,
@@ -121,5 +122,46 @@ describe('batchSplit', () => {
     expect(days.map((d) => d.title)).toEqual(['Bowl', 'Wrap', 'Salat'])
     expect(days[1]!.picks.protein).toBe(DEFAULT_PICKS.protein)
     expect(days[2]!.picks.base).toBe('b-blattsalat')
+  })
+})
+
+/** Deterministischer Zufall für Tests (Mulberry32). */
+function seeded(seed: number) {
+  let a = seed
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+describe('randomPicks', () => {
+  it('liefert immer eine vollständige Kombi aus dem Katalog', () => {
+    const rnd = seeded(7)
+    for (let i = 0; i < 30; i++) {
+      const picks = randomPicks(C, 1, { random: rnd })
+      expect(isComplete(picks, C)).toBe(true)
+      for (const [slot, id] of Object.entries(picks)) expect(C.find((b) => b.id === id)?.slot).toBe(slot)
+    }
+  })
+  it('nimmt aus mehreren Würfen den besten Match', () => {
+    const scores = Array.from({ length: 20 }, (_, i) => matchForPicks(randomPicks(C, 1, { random: seeded(i), tries: 8 }), C).score)
+    const single = Array.from({ length: 20 }, (_, i) => matchForPicks(randomPicks(C, 1, { random: seeded(i), tries: 1 }), C).score)
+    const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length
+    expect(avg(scores)).toBeGreaterThan(avg(single))
+  })
+  it('wiederholt die aktuelle Kombi nicht', () => {
+    const rnd = seeded(3)
+    for (let i = 0; i < 20; i++) {
+      const picks = randomPicks(C, 1, { random: rnd, avoid: DEFAULT_PICKS })
+      expect(picks).not.toEqual(DEFAULT_PICKS)
+    }
+  })
+  it('bringt Abwechslung', () => {
+    const rnd = seeded(11)
+    const seen = new Set(Array.from({ length: 10 }, () => JSON.stringify(randomPicks(C, 1, { random: rnd }))))
+    expect(seen.size).toBeGreaterThan(5)
   })
 })

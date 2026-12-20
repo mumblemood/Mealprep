@@ -110,6 +110,7 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 3. Zutaten mit `coveredByPrepBaseId` entfallen, wenn `allocatePrep` die Basis für diese Mahlzeit abdeckt (separat als „Nicht kaufen“ angezeigt).
 4. Zusammenführen nach normalisiertem Namen + Einheit (kg→g, l→ml), Gruppierung nach `SHOPPING_CATEGORIES`.
 5. Abhak-Status liegt in `shoppingChecks` (Schlüssel = Name|Einheit) und wird über `pushChanges` (`src/db/sync.ts`) an den Sync-Adapter gereicht.
+6. **Eigene Artikel** (`ShoppingExtra`, Dexie-Tabelle `shoppingExtras` ab Version 4, synchronisiert als `shopping_extras`): Freitext oder Foto eines handgeschriebenen Zettels (Data-URL, max. 1600 px). Unabhängig vom Zeitraum; bleiben stehen, bis sie abgehakt und über „Erledigte entfernen“ weich gelöscht werden (das Foto wird dabei verworfen). Zugriff über `src/db/shoppingExtras.ts`.
 
 ## Rezept-Import/-Export
 
@@ -136,6 +137,11 @@ Gerichte bestehen aus fünf Slots: **Basis, Protein, Gemüse, Sauce, Finish** (F
 - **Koch-Modus** (`src/lib/comboCook.ts`): Handarbeit läuft nacheinander (zuerst für die längsten Garzeiten), Garzeiten parallel und so spät wie möglich, damit alles gleichzeitig fertig ist. Schritte bekommen „Während der Reis quillt“-Hinweise; der Garzeit-Anker ist der Baustein mit der längsten Garzeit. Timer über `useCookSession`.
 - **Einkauf** (`src/lib/comboShopping.ts`): bündelt Zutaten mehrerer Kombis; vorgekochte Bausteine mit genug Portionen entfallen, Zutaten mit passendem Vorratsnamen werden markiert.
 - **Batch-Split** (`batchSplit`): Protein und Sauce für drei Tage, Basis wechselt (Bowl → Wrap → Salat).
+- **Zufallsteller** (`randomPicks`): zieht mehrere zufällige vollständige Kombis und nimmt die mit dem besten Match; die aktuelle Kombi wird nicht wiederholt.
 - **Teilen** (`src/lib/comboShare.ts`): `#/build/c/<code>`, Code = Slot-IDs, Portionen, Schärfe, Fokus mit `~` getrennt.
 - **Persistenz:** `SavedCombo` in Dexie-Tabelle `savedCombos` (Version 3), synchronisiert als `saved_combos`. Der aktuelle Entwurf und die Radar-Auswahl liegen nur lokal (`localStorage`).
 - **Design:** Kreideweiß `#FAF8F5`, Olivgrün `#243B2E`, Terrakotta `#E06D53` (Aktionen), Zitrus `#E9C46A` (Match-Badges) als Tailwind-Tokens `chalk`, `olive`, `terra`, `citrus`; Display-Schrift Fraunces (`font-display`, lokal gebündelt), Sans für Mengen und Timer.
+
+## Standard-Portionen
+
+Ein gemeinsamer Wert des Haushalts in der synchronisierten Tabelle `settings` (Zeile `household`, Dexie v4, remote `app_settings`; Zugriff über `src/db/preferences.ts`), einstellbar unter Optionen. Startwert für Bauküche (Entwurf übernimmt neue Werte einmal je Änderung über `baseServings`), neue Mahlzeiten im Planer, Rezeptansicht von Gerichten und Tafeln (Bausteine zeigen ihre Rezeptmenge) und neue Rezepte. Lesen über `useDefaultServings`.

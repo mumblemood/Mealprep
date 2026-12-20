@@ -6,6 +6,7 @@ import { saveRecipe } from '../../db/repositories'
 import { validateRecipe } from '../../lib/recipeValidation'
 import { emptyRecipe } from '../recipes/RecipeEditor'
 import { IngredientRows } from '../recipes/IngredientRows'
+import { useDefaultServingsOr } from '../settings/useDefaultServings'
 
 interface Props {
   initialName: string
@@ -15,7 +16,8 @@ interface Props {
 
 /** Schnell-Anlage direkt im Planer: Name, Basis, Portionen und optional Zutaten. Schritte folgen später im Rezept-Editor. */
 export function QuickRecipeForm({ initialName, onCreated, onCancel }: Props) {
-  const [recipe, setRecipe] = useState<Recipe>(() => ({ ...emptyRecipe(), name: initialName.trim() }))
+  const defaultServings = useDefaultServingsOr()
+  const [recipe, setRecipe] = useState<Recipe>(() => ({ ...emptyRecipe(defaultServings), name: initialName.trim() }))
   const [showErrors, setShowErrors] = useState(false)
   const update = (patch: Partial<Recipe>) => setRecipe((r) => ({ ...r, ...patch }))
 
