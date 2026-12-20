@@ -9,7 +9,11 @@ beforeEach(async () => {
   await db.delete()
   await db.open()
 })
-afterEach(cleanup)
+afterEach(async () => {
+  cleanup()
+  // Laufende Live-Abfragen (z. B. Standard-Portionen) ausklingen lassen, bevor die nächste Runde die DB löscht
+  await new Promise((r) => setTimeout(r, 30))
+})
 
 describe('SettingsPage', () => {
   it('zeigt den Local-Modus und speichert eine Sync-Konfiguration', async () => {
