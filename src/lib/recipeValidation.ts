@@ -9,6 +9,7 @@ import {
   type ShoppingCategory,
 } from '../types'
 import { newId } from './ids'
+import { isRecipeImageUrl } from './recipeImages'
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -74,6 +75,7 @@ export function normalizeRecipe(v: unknown): Recipe {
       .map((b) => ({ prepItemId: str(b.prepItemId), unitsPerServing: num(b.unitsPerServing, 1) }))
       .filter((b) => b.prepItemId !== ''),
     steps: arr(o.steps).map(normalizeStep),
+    ...(isRecipeImageUrl(o.imageUrl) ? { imageUrl: o.imageUrl.trim() } : {}),
     updatedAt: str(o.updatedAt) || new Date().toISOString(),
   }
 }
@@ -109,6 +111,7 @@ export function validateRecipe(r: Recipe): string[] {
   const errors: string[] = []
   if (!r.name.trim()) errors.push('Rezept braucht einen Namen.')
   if (!(r.servings > 0)) errors.push('Portionen müssen größer als 0 sein.')
+  if (r.imageUrl !== undefined && !isRecipeImageUrl(r.imageUrl)) errors.push('Bild-URL ist ungültig (muss mit https:// beginnen).')
   r.ingredients.forEach((i, n) => {
     if (!i.name.trim()) errors.push(`Zutat ${n + 1} hat keinen Namen.`)
     if (i.amount < 0) errors.push(`Zutat „${i.name}“ hat eine negative Menge.`)
@@ -142,6 +145,12 @@ export function validateRecipe(r: Recipe): string[] {
 export interface RecipeImportResult {
   recipes: Recipe[]
   errors: string[]
+  /**
+   * Bilder für bereits vorhandene Rezepte (z. B. eingebaute Beispielrezepte),
+   * aus `{ images: { [rezeptId]: url } }`. Werden nur gesetzt, wenn das
+   * Rezept noch kein Bild hat.
+   */
+  images: Record<string, string>
 }
 
 /**
@@ -153,10 +162,20 @@ export function parseRecipeImport(text: string): RecipeImportResult {
   try {
     data = JSON.parse(text)
   } catch {
-    return { recipes: [], errors: ['Datei ist kein gültiges JSON.'] }
+    return { recipes: [], errors: ['Datei ist kein gültiges JSON.'], images: {} }
   }
-  const raw = Array.isArray(data) ? data : isObj(data) && Array.isArray(data.recipes) ? data.recipes : [data]
-  if (raw.length === 0) return { recipes: [], errors: ['Keine Rezepte gefunden.'] }
+  const images: Record<string, string> = {}
+  if (isObj(data) && isObj(data.images)) {
+    for (const [id, url] of Object.entries(data.images)) if (isRecipeImageUrl(url)) images[id] = url.trim()
+  }
+  const raw = Array.isArray(data)
+    ? data
+    : isObj(data) && Array.isArray(data.recipes)
+      ? data.recipes
+      : isObj(data) && isObj(data.images)
+        ? []
+        : [data]
+  if (raw.length === 0 && Object.keys(images).length === 0) return { recipes: [], errors: ['Keine Rezepte gefunden.'], images }
   const recipes: Recipe[] = []
   const errors: string[] = []
   raw.forEach((item, i) => {
@@ -165,10 +184,10 @@ export function parseRecipeImport(text: string): RecipeImportResult {
     if (problems.length) errors.push(`Rezept ${i + 1} (${recipe.name || 'ohne Namen'}): ${problems.join(' ')}`)
     else recipes.push(recipe)
   })
-  return { recipes, errors }
+  return { recipes, errors, images }
 }
 
-/** Nominale Gesamtdauer (ohne Pre-Prep-Abkürzungen, ohne Add-ons). */
+/** Nominale Gesamtdauer (ohne Baukasten-Abkürzungen, ohne Add-ons). */
 export function nominalDuration(r: Recipe): number {
   return r.steps.filter((s) => !s.isAddonStep).reduce((max, s) => Math.max(max, s.startMinute + s.durationMinutes), 0)
 }

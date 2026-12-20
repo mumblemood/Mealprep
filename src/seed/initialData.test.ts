@@ -6,7 +6,7 @@ const prepIds = new Set(createInitialPrepItems().map((p) => p.id))
 const recipes = createInitialRecipes()
 
 describe('Seed-Daten', () => {
-  it('enthält die geforderten Pre-Prep-Basen', () => {
+  it('enthält die geforderten Baukasten-Basen', () => {
     const byId = Object.fromEntries(createInitialPrepItems().map((p) => [p.id, p]))
     expect(byId[SEED_PREP_IDS.curry]?.portionsAvailable).toBe(4)
     expect(byId[SEED_PREP_IDS.pilz]?.portionsAvailable).toBe(3)

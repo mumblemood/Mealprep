@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Check, Clock, History, Plus, Search, Snowflake, X } from 'lucide-react'
+import { Blocks, Check, Clock, History, Plus, Search, X } from 'lucide-react'
 import type { BaseDiet, Recipe } from '../../types'
 import { nominalDuration } from '../../lib/recipeValidation'
 import { recentlyPlanned, searchRecipes } from '../../lib/recipeSearch'
 import { DietBadge } from '../recipes/DietBadge'
+import { RecipeImage } from '../recipes/RecipeImage'
 
 type DietFilter = 'all' | BaseDiet
 
@@ -26,6 +27,7 @@ function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected
           selected ? 'border-green-700 bg-green-50' : 'border-stone-200 bg-white hover:border-green-700'
         }`}
       >
+        <RecipeImage recipe={recipe} decorative className="size-12 shrink-0 rounded-lg" />
         <span className="min-w-0 flex-1">
           <span className="block font-medium leading-snug">{recipe.name}</span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-600">
@@ -37,7 +39,7 @@ function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected
             )}
             {recipe.usablePrepBases.length > 0 && (
               <span className="inline-flex items-center gap-1 text-sky-700">
-                <Snowflake className="size-3.5" aria-hidden /> Pre-Prep
+                <Blocks className="size-3.5" aria-hidden /> Baukasten
               </span>
             )}
           </span>

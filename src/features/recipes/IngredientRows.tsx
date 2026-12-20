@@ -56,7 +56,7 @@ export function IngredientRows({ value, onChange, prepBases = [], addLabel = 'Zu
           </IconButton>
           {prepBases.length > 0 && (
             <Select
-              aria-label="Steckt in Pre-Prep-Basis"
+              aria-label="Steckt in Baukasten-Basis"
               value={ing.coveredByPrepBaseId ?? ''}
               onChange={(e) => {
                 const { coveredByPrepBaseId: _old, ...rest } = ing

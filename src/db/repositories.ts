@@ -17,6 +17,7 @@ import { newId } from '../lib/ids'
 import { computeExpiry, normalizeItemName, planConsumption } from '../lib/stock'
 import { db as defaultDb, type MealMatrixDB } from './database'
 import { recomputeStock } from './stockAggregate'
+import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
 
 /** Nur nicht gelöschte Einträge (Soft-Delete für den Sync). */
 export const isActive = (row: { deletedAt?: string }) => !row.deletedAt
@@ -260,10 +261,22 @@ export async function deleteRecipe(id: string, db: MealMatrixDB = defaultDb): Pr
 }
 
 /** Importiert Rezepte; bestehende IDs werden überschrieben. */
-export async function importRecipes(recipes: Recipe[], db: MealMatrixDB = defaultDb): Promise<number> {
-  const now = nowISO()
-  await db.recipes.bulkPut(recipes.map(({ deletedAt: _d, ...r }) => ({ ...r, updatedAt: now })))
-  return recipes.length
+/**
+ * Importiert Rezepte: gleiche ID aktualisiert (ein vorhandenes Bild bleibt),
+ * gleichnamige andere Rezepte werden als Dubletten übersprungen, `images`
+ * ergänzt Bilder vorhandener Rezepte ohne Bild.
+ */
+export async function importRecipes(
+  recipes: Recipe[],
+  db: MealMatrixDB = defaultDb,
+  images: Record<string, string> = {},
+): Promise<ImportPlan> {
+  return db.transaction('rw', db.recipes, async () => {
+    const plan = planRecipeImport(await db.recipes.toArray(), recipes, images)
+    const now = nowISO()
+    await db.recipes.bulkPut(plan.save.map(({ deletedAt: _d, ...r }) => ({ ...r, updatedAt: now })))
+    return plan
+  })
 }
 
 // ---------- Wochenplan ----------
@@ -288,7 +301,7 @@ export async function deletePlannedMeal(id: string, db: MealMatrixDB = defaultDb
 
 /**
  * Markiert eine Mahlzeit als gekocht und bucht – falls aktiviert und vorhanden –
- * die Pre-Prep-Basen aus dem Tresor ab.
+ * die Baukasten-Basen aus dem Tresor ab.
  */
 export async function markMealCooked(id: string, db: MealMatrixDB = defaultDb): Promise<PrepConsumption[]> {
   return db.transaction('rw', [db.plannedMeals, db.recipes, db.prepItems, db.stockBatches], async () => {

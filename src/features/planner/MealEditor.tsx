@@ -149,7 +149,7 @@ export function MealEditor({ draft, isNew, recipes, prepItems, allMeals, today, 
               <Switch
                 checked={meal.usePrepBase}
                 onChange={(v) => setMeal((m) => ({ ...m, usePrepBase: v }))}
-                label={`Vorhandene Pre-Prep-Basis verwenden${saved ? ` (spart ${saved} Min.)` : ''}`}
+                label={`Vorhandene Baukasten-Basis verwenden${saved ? ` (spart ${saved} Min.)` : ''}`}
                 hint={allocation
                   .map((a) => {
                     const item = prepItems.get(a.prepItemId)

@@ -12,11 +12,11 @@ describe('SwimlaneRecipeView', () => {
   it('aktiviert vorhandene Basen standardmäßig und rechnet die Zeit um', () => {
     render(<SwimlaneRecipeView recipe={recipe} stock={stock} presets={{}} />)
     expect(screen.getByText(/11 Min\. gesamt/)).toBeTruthy()
-    expect(screen.getByText('Entfällt dank Pre-Prep')).toBeTruthy()
+    expect(screen.getByText('Entfällt dank Baukasten')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('switch', { name: /Pre-Prep-Basen aktiv/ }))
+    fireEvent.click(screen.getByRole('switch', { name: /Baukasten-Basen aktiv/ }))
     expect(screen.getByText(/41 Min\. gesamt/)).toBeTruthy()
-    expect(screen.queryByText('Entfällt dank Pre-Prep')).toBeNull()
+    expect(screen.queryByText('Entfällt dank Baukasten')).toBeNull()
   })
 
   it('blendet Add-on-Schritte per Toggle ein', () => {

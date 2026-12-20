@@ -18,7 +18,7 @@ export default defineConfig({
       manifest: {
         name: 'MealMatrix – Essensplaner',
         short_name: 'MealMatrix',
-        description: 'Flexitarischer Essensplaner mit Pre-Prep-Tresor, Einkaufsliste und Swimlane-Kochmodus',
+        description: 'Flexitarischer Essensplaner mit Baukasten-Tresor, Einkaufsliste und Swimlane-Kochmodus',
         lang: 'de',
         theme_color: '#14532d',
         background_color: '#fafaf9',

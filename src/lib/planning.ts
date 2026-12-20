@@ -16,7 +16,7 @@ export function compareMeals(a: Pick<PlannedMeal, 'date' | 'slot'>, b: Pick<Plan
 
 /**
  * Verteilt den Tresor-Bestand chronologisch auf die (noch nicht gekochten)
- * Mahlzeiten mit aktivem „Pre-Prep-Basis verwenden“. Mahlzeiten vor `today`
+ * Mahlzeiten mit aktivem „Baukasten-Basis verwenden“. Mahlzeiten vor `today`
  * reservieren nichts und werden nur gegen den Gesamtbestand geprüft.
  * Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt.
  */

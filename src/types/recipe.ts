@@ -22,7 +22,7 @@ export interface Ingredient {
   unit: string
   category: ShoppingCategory
   /**
-   * Wenn gesetzt: Diese Zutat steckt bereits in der Pre-Prep-Basis und muss
+   * Wenn gesetzt: Diese Zutat steckt bereits in der Baukasten-Basis und muss
    * nicht gekauft werden, sobald die Basis im Plan aktiv & vorhanden ist.
    */
   coveredByPrepBaseId?: ID
@@ -36,7 +36,7 @@ export interface RecipeAddon {
   ingredients: Ingredient[]
 }
 
-/** Ein Pre-Prep-Item, das in diesem Rezept verwendet werden kann. */
+/** Ein Baukasten-Item, das in diesem Rezept verwendet werden kann. */
 export interface RecipePrepBase {
   prepItemId: ID
   /** Verbrauchte Tresor-Einheiten pro Rezept-Portion. */
@@ -46,14 +46,14 @@ export interface RecipePrepBase {
 export interface RecipeStep {
   id: ID
   lane: Lane
-  /** Geplanter Start in Minuten ab Kochbeginn (ohne Pre-Prep-Abkürzungen). */
+  /** Geplanter Start in Minuten ab Kochbeginn (ohne Baukasten-Abkürzungen). */
   startMinute: number
   durationMinutes: number
   title: string
   description: string
   /** IDs von Schritten, die vorher abgeschlossen sein müssen. */
   dependsOn: ID[]
-  /** Entfällt, wenn diese Pre-Prep-Basis aktiv ist. */
+  /** Entfällt, wenn diese Baukasten-Basis aktiv ist. */
   skippableWithPrepBaseId?: ID
   /** Gehört zu einem optionalen Add-on. */
   isAddonStep?: boolean
@@ -73,4 +73,9 @@ export interface Recipe extends SyncMeta {
   optionalAddons: RecipeAddon[]
   usablePrepBases: RecipePrepBase[]
   steps: RecipeStep[]
+  /**
+   * Rezeptbild: http(s)-URL (z. B. Bild der Quelle) oder eigenes Foto als
+   * `data:image/…`-URL. Fehlt es, zeigt die App ein generiertes Platzhalterbild.
+   */
+  imageUrl?: string
 }

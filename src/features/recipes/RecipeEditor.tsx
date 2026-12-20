@@ -11,6 +11,7 @@ import { nominalDuration, validateRecipe } from '../../lib/recipeValidation'
 import { navigate } from '../../lib/useHashRoute'
 import { IngredientRows } from './IngredientRows'
 import { removeAt, updateAt } from './listUtils'
+import { RecipeImageField } from './RecipeImageField'
 import { StepRows } from './StepRows'
 import { StepTimelinePreview } from './StepTimelinePreview'
 
@@ -131,7 +132,18 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
         </div>
       </Section>
 
-      <Section title="Pre-Prep-Basen" hint="Welche Basen aus dem Tresor kann dieses Rezept nutzen – und wie viel pro Portion?">
+      <Section title="Bild" hint="Beim Import kommt das Bild von der Quelle – hier kannst du es jederzeit ändern.">
+        <RecipeImageField
+          name={recipe.name}
+          value={recipe.imageUrl}
+          onChange={(imageUrl) => {
+            setRecipe(({ imageUrl: _old, ...r }) => (imageUrl ? { ...r, imageUrl } : r))
+            setDirty(true)
+          }}
+        />
+      </Section>
+
+      <Section title="Baukasten-Basen" hint="Welche Basen aus dem Tresor kann dieses Rezept nutzen – und wie viel pro Portion?">
         <div className="space-y-2">
           {recipe.usablePrepBases.map((b, i) => {
             const item = allPrepItems.find((p) => p.id === b.prepItemId)

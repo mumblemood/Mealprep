@@ -21,7 +21,7 @@ export interface PlannedMeal extends SyncMeta {
   recipeId: ID
   servings: number
   addonSelections: AddonSelection[]
-  /** "Vorhandene Pre-Prep-Basis verwenden" ist aktiv. */
+  /** "Vorhandene Baukasten-Basis verwenden" ist aktiv. */
   usePrepBase: boolean
   /** Gesetzt, sobald die Mahlzeit gekocht wurde (Basen sind dann abgebucht). */
   cookedAt?: ISODateTime
