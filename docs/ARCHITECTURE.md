@@ -91,6 +91,10 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 - **Facetten:** `tag:<Tag>`, `diaet:vegan`, `zeit:20|45` (aus `nominalDuration`), `fav` (`Recipe.favorite`), `vorrat` (eine Baukasten-Basis hat genug Portionen). Innerhalb einer Gruppe ODER, zwischen Gruppen UND. `filterRecipes` zählt je Facette die Treffer im Kontext der übrigen Auswahl, leere Kombinationen werden ausgegraut.
 - Suchtext und aktive Filter liegen im `sessionStorage`, damit „Rezept öffnen → zurück“ die Auswahl behält.
 
+## Rezepttypen
+
+`Recipe.kind`: **Gericht** (`dish`, Standard), **Baustein** (`component`, z. B. Sauce, Grundrezept, Beilage) und **Tafel** (`platter`, z. B. Raclette, Fondue, Tapas). Eine Tafel verweist in `components` auf andere Rezepte (`portionsPerServing` = Portionen des Bausteins je Person) und hat eigene Zutaten pro Portion. Die Einkaufsliste rechnet die Zutaten der Bausteine mit (eine Ebene tief, keine verschachtelten Tafeln). Beispiel-Tafel: `src/seed/tafel.ts` (`seedTafelIfNeeded`).
+
 ## Einkaufsliste (`src/lib/shoppingList.ts`)
 
 1. Zutaten aller ungekochten Mahlzeiten im Zeitraum, skaliert mit `servings / recipe.servings`.

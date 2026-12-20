@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
-import { classifyRecipeKindsIfNeeded, seedBaukastenIfNeeded, seedIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
+import { classifyRecipeKindsIfNeeded, seedBaukastenIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
+import { TAFEL_RECIPE_IDS } from '../seed/tafel'
 import { BAUKASTEN_PREP_IDS, BAUKASTEN_RECIPE_IDS, createBaukastenRecipes } from '../seed/baukasten'
 import { createSnapshot, isSnapshot, mergeTables } from './snapshot'
 import { SEED_PREP_IDS } from '../seed/initialData'
@@ -125,5 +126,16 @@ describe('classifyRecipeKindsIfNeeded', () => {
     expect((await db.recipes.get(second!.id))!.kind).toBe('component')
     expect((await db.recipes.toArray()).every((r) => r.kind)).toBe(true)
     expect(await classifyRecipeKindsIfNeeded(db)).toBe(0)
+  })
+})
+
+describe('seedTafelIfNeeded', () => {
+  it('legt die Raclette-Tafel mit ihren Bausteinen einmalig an', async () => {
+    expect(await seedTafelIfNeeded(db)).toBe(3)
+    const raclette = await db.recipes.get(TAFEL_RECIPE_IDS.raclette)
+    expect(raclette?.kind).toBe('platter')
+    expect(raclette?.components?.map((c) => c.recipeId)).toEqual([TAFEL_RECIPE_IDS.pellkartoffeln, TAFEL_RECIPE_IDS.kraeuterquark])
+    await db.recipes.delete(TAFEL_RECIPE_IDS.raclette)
+    expect(await seedTafelIfNeeded(db)).toBe(0)
   })
 })

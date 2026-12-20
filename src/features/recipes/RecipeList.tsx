@@ -34,6 +34,12 @@ import { useLibraryFilter } from './library/useLibraryFilter'
 
 const PAGE = 60
 
+const KIND_NOUNS: Record<RecipeKind, [string, string]> = {
+  dish: ['Gericht', 'Gerichte'],
+  component: ['Baustein', 'Bausteine'],
+  platter: ['Tafel', 'Tafeln'],
+}
+
 export function RecipeList() {
   const recipes = useLiveQuery(() => listRecipes(), [])
   const prepItems = useLiveQuery(() => listPrepItems(), [])
@@ -47,7 +53,7 @@ export function RecipeList() {
   const ctx = useMemo<FilterContext>(() => ({ stock: new Map((prepItems ?? []).map((p) => [p.id, p.portionsAvailable])) }), [prepItems])
   const facets = useMemo(() => buildFacets(all), [all])
   const kindTotals = useMemo(() => {
-    const n: Record<RecipeKind, number> = { dish: 0, component: 0 }
+    const n: Record<RecipeKind, number> = { dish: 0, component: 0, platter: 0 }
     for (const r of all) n[recipeKind(r)]++
     return n
   }, [all])
@@ -144,11 +150,12 @@ export function RecipeList() {
         </div>
       )}
 
-      <div role="group" aria-label="Rezepttyp" className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-chalk-200 p-1">
+      <div role="group" aria-label="Rezepttyp" className="mb-3 grid grid-cols-3 gap-1 rounded-2xl bg-chalk-200 p-1">
         {(
           [
             ['dish', '🍽️', 'Gerichte'],
             ['component', '🧱', 'Bausteine'],
+            ['platter', '🫕', 'Tafeln'],
           ] as const
         ).map(([k, emoji, label]) => (
           <button
@@ -159,7 +166,7 @@ export function RecipeList() {
               setKind(k)
               resetPaging()
             }}
-            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors ${
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-sm font-medium transition-colors ${
               kind === k ? 'bg-white text-olive shadow-sm' : 'text-olive-700 hover:text-olive'
             }`}
           >
@@ -216,7 +223,7 @@ export function RecipeList() {
       {recipes !== undefined && (
         <div className="mb-2 flex items-center justify-between gap-2 text-sm">
           <p className="text-olive-700">
-            {visible.length} {kind === 'dish' ? (visible.length === 1 ? 'Gericht' : 'Gerichte') : visible.length === 1 ? 'Baustein' : 'Bausteine'}
+            {visible.length} {KIND_NOUNS[kind][visible.length === 1 ? 0 : 1]}
           </p>
           <div className="flex items-center gap-1">
             <label className="sr-only" htmlFor="rezept-sortierung">Sortierung</label>
@@ -255,8 +262,12 @@ export function RecipeList() {
         <p className="text-stone-500">Lade …</p>
       ) : visible.length === 0 ? (
         <div className="rounded-3xl bg-white p-6 text-center ring-1 ring-inset ring-chalk-300">
-          <p className="font-display text-xl">Nichts gefunden</p>
-          <p className="mt-1 text-sm text-olive-700">Diese Kombination hat keine Treffer. Entferne einen Filter oder suche nach etwas anderem.</p>
+          <p className="font-display text-xl">{kindTotals[kind] === 0 && kind === 'platter' ? 'Noch keine Tafel' : 'Nichts gefunden'}</p>
+          <p className="mt-1 text-sm text-olive-700">
+            {kindTotals[kind] === 0 && kind === 'platter'
+              ? 'Eine Tafel ist ein gemeinsames Essen aus Bausteinen und einzelnen Zutaten, z. B. Raclette, Fondue oder Tapas. Leg ein Rezept an und wähle als Typ „Tafel“.'
+              : 'Diese Kombination hat keine Treffer. Entferne einen Filter oder suche nach etwas anderem.'}
+          </p>
           {(active.length > 0 || query) && (
             <Button variant="secondary" className="mt-3" onClick={() => { clear(); resetPaging() }}>
               Filter zurücksetzen

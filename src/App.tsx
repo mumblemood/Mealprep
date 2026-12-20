@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { classifyRecipeKindsIfNeeded, db, seedBaukastenIfNeeded, seedIfNeeded, tidyRecipeTagsIfNeeded } from './db'
+import { classifyRecipeKindsIfNeeded, db, seedBaukastenIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './db'
 import { AppShell } from './components/AppShell'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { initSync } from './db/sync'
@@ -18,6 +18,7 @@ export default function App() {
   useEffect(() => {
     seedIfNeeded(db)
       .then(() => seedBaukastenIfNeeded(db))
+      .then(() => seedTafelIfNeeded(db))
       .then(() => tidyRecipeTagsIfNeeded(db))
       .then(() => classifyRecipeKindsIfNeeded(db))
       .catch((err: unknown) => console.error('Seed fehlgeschlagen', err))
