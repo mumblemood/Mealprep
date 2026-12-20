@@ -19,11 +19,22 @@
 
   --animate-snap: snap 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
   --animate-rise: rise 260ms ease-out;
+  --animate-week-from-right: week-from-right 220ms ease-out;
+  --animate-week-from-left: week-from-left 220ms ease-out;
 
   @keyframes snap {
     0% { transform: scale(1.35) translateY(-10px); opacity: 0; }
     70% { transform: scale(0.96); opacity: 1; }
     100% { transform: scale(1); }
+  }
+  /* Wochenwechsel im Planer: neue Woche gleitet aus der Wischrichtung herein */
+  @keyframes week-from-right {
+    from { transform: translateX(32px); opacity: 0.3; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes week-from-left {
+    from { transform: translateX(-32px); opacity: 0.3; }
+    to { transform: none; opacity: 1; }
   }
   @keyframes rise {
     from { transform: translateY(6px); opacity: 0; }
