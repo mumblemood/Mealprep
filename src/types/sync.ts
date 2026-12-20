@@ -3,6 +3,7 @@ import type { PlannedMeal } from './plan'
 import type { SavedCombo } from './module'
 import type { PrepItem, StockBatch, StockMovement } from './prep'
 import type { Recipe } from './recipe'
+import type { RecipeFavorite } from './person'
 import type { ShoppingCheck } from './shopping'
 
 /** Alle synchronisierbaren Tabellen. */
@@ -14,6 +15,7 @@ export interface SyncTables {
   stockBatches: StockBatch[]
   savedCombos: SavedCombo[]
   stockMovements: StockMovement[]
+  favorites: RecipeFavorite[]
 }
 export type SyncTableName = keyof SyncTables
 

@@ -51,6 +51,7 @@ async function localChangesSince(db: MealMatrixDB, since: string | undefined): P
     stockBatches: await pick('stockBatches'),
     savedCombos: await pick('savedCombos'),
     stockMovements: await pick('stockMovements'),
+    favorites: await pick('favorites'),
   }
 }
 

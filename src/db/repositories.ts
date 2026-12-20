@@ -19,6 +19,7 @@ import { newId } from '../lib/ids'
 import { computeExpiry, cookMovementId, normalizeItemName, planConsumption } from '../lib/stock'
 import { db as defaultDb, type MealMatrixDB } from './database'
 import { recomputeStock } from './stockAggregate'
+import { getPersonName, myFavoriteIds, setMyFavorite, withFavorites } from './person'
 import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
 import { normalizeTags } from '../lib/recipeTags'
 
@@ -273,9 +274,16 @@ export async function bulkIntake(
 
 // ---------- Rezepte ----------
 
+/** Alle Rezepte, `favorite` nach den Favoriten der Person dieses Geräts. */
 export async function listRecipes(db: MealMatrixDB = defaultDb): Promise<Recipe[]> {
   const rows = await db.recipes.orderBy('name').toArray()
-  return rows.filter(isActive)
+  return withFavorites(rows.filter(isActive), await myFavoriteIds(db))
+}
+
+/** Ein Rezept, `favorite` nach den Favoriten der Person dieses Geräts. */
+export async function getRecipe(id: string, db: MealMatrixDB = defaultDb): Promise<Recipe | undefined> {
+  const recipe = await db.recipes.get(id)
+  return recipe && withFavorites([recipe], await myFavoriteIds(db))[0]
 }
 
 export async function saveRecipe(recipe: Omit<Recipe, 'updatedAt'>, db: MealMatrixDB = defaultDb): Promise<void> {
@@ -288,8 +296,13 @@ export async function deleteRecipe(id: string, db: MealMatrixDB = defaultDb): Pr
   await db.recipes.update(id, { deletedAt: now, updatedAt: now })
 }
 
+/**
+ * Herz setzen. Mit Namen: als Favorit dieser Person (eigene Tabelle), damit ein
+ * Herz nie eine gleichzeitige Rezeptänderung im Haushalt überschreibt.
+ */
 export async function setRecipeFavorite(id: string, favorite: boolean, db: MealMatrixDB = defaultDb): Promise<void> {
-  await db.recipes.update(id, { favorite, updatedAt: nowISO() })
+  if (await getPersonName(db)) await setMyFavorite(id, favorite, db)
+  else await db.recipes.update(id, { favorite, updatedAt: nowISO() })
 }
 
 /**

@@ -72,3 +72,62 @@ describe('Haushalts-Sync: Vorrat als Bewegungsbuch', () => {
     expect(await a.stockMovements.get(`mig-${curryBatch}`)).toMatchObject({ delta: -3, reason: 'correction' })
   })
 })
+
+describe('Haushalts-Sync: Favoriten pro Person', () => {
+  it('trennt Favoriten der Personen und lässt das Rezept unverändert', async () => {
+    const { setPersonName } = await import('./person')
+    const { listRecipes, setRecipeFavorite, saveRecipe } = await import('./repositories')
+    await setPersonName('Markus', a)
+    await setPersonName('Lena', b)
+    const before = (await a.recipes.get(SEED_RECIPE_IDS.curry))!.updatedAt
+    await setRecipeFavorite(SEED_RECIPE_IDS.curry, true, a)
+    // gleichzeitig bearbeitet Lena das Rezept
+    const recipe = (await b.recipes.get(SEED_RECIPE_IDS.curry))!
+    await saveRecipe({ ...recipe, name: 'Curry von Lena' }, b)
+    await both()
+    expect((await a.recipes.get(SEED_RECIPE_IDS.curry))!.updatedAt).not.toBe(before) // Lenas Änderung
+    expect((await a.recipes.get(SEED_RECIPE_IDS.curry))!.name).toBe('Curry von Lena')
+    const fav = async (db: MealMatrixDB) => (await listRecipes(db)).find((r) => r.id === SEED_RECIPE_IDS.curry)!.favorite
+    expect(await fav(a)).toBe(true)
+    expect(await fav(b)).toBeFalsy()
+  })
+
+  it('übernimmt die alten Herzen dieses Geräts für die Person, die ihren Namen einträgt', async () => {
+    const { setPersonName, listHouseholdNames } = await import('./person')
+    const { LEGACY_FAVORITES_KEY } = await import('./database')
+    const { listRecipes } = await import('./repositories')
+    await a.meta.put({ key: LEGACY_FAVORITES_KEY, value: [SEED_RECIPE_IDS.falafel] })
+    await setPersonName(' Markus ', a)
+    expect((await listRecipes(a)).filter((r) => r.favorite).map((r) => r.id)).toEqual([SEED_RECIPE_IDS.falafel])
+    expect(await a.meta.get(LEGACY_FAVORITES_KEY)).toBeUndefined()
+    await both()
+    expect(await listHouseholdNames(b)).toEqual(['Markus'])
+  })
+})
+
+describe('Update auf das Bewegungsbuch (Dexie v5)', () => {
+  it('übernimmt Entnahmen und Herzen bestehender Datenbanken', async () => {
+    const Dexie = (await import('dexie')).default
+    const { LEGACY_FAVORITES_KEY } = await import('./database')
+    const name = `old-${crypto.randomUUID()}`
+    const old = new Dexie(name)
+    old.version(3).stores({
+      prepItems: 'id, name, category, frozenDate, updatedAt',
+      recipes: 'id, name, baseDiet, updatedAt',
+      plannedMeals: 'id, date, [date+slot], recipeId, updatedAt',
+      shoppingChecks: 'id, updatedAt',
+      meta: 'key',
+      stockBatches: 'id, itemId, location, expiresOn, updatedAt',
+      savedCombos: 'id, name, updatedAt',
+    })
+    const batch = (await a.stockBatches.get(curryBatch))!
+    await old.table('stockBatches').put({ ...batch, quantity: 1 })
+    await old.table('recipes').put({ ...(await a.recipes.get(SEED_RECIPE_IDS.curry))!, favorite: true })
+    old.close()
+
+    const upgraded = new MealMatrixDB(name)
+    expect(await upgraded.stockMovements.get(`mig-${curryBatch}`)).toMatchObject({ delta: -3 })
+    expect((await upgraded.meta.get(LEGACY_FAVORITES_KEY))!.value).toEqual([SEED_RECIPE_IDS.curry])
+    await upgraded.delete()
+  })
+})
