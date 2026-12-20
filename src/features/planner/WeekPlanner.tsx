@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
 import { MEAL_SLOT_LABELS, MEAL_SLOTS, type MealSlot, type PlannedMeal } from '../../types'
@@ -10,6 +10,7 @@ import { newId } from '../../lib/ids'
 import { allocatePrep } from '../../lib/planning'
 import { minutesSavedWithPrepBases } from '../../lib/schedule'
 import { navigate } from '../../lib/useHashRoute'
+import { useSwipe } from '../../lib/useSwipe'
 import { formatDay, formatRange, formatWeekday, isoWeekNumber, startOfWeek, weekDates } from '../../lib/week'
 import { MealEditor } from './MealEditor'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
@@ -26,6 +27,16 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const allMeals = useLiveQuery(() => listAllMeals(), [])
   const defaultServings = useDefaultServingsOr()
   const [editing, setEditing] = useState<{ draft: Omit<PlannedMeal, 'updatedAt'>; isNew: boolean } | null>(null)
+  // Richtung des letzten Wochenwechsels – steuert die Einblend-Animation der neuen Woche.
+  const [enterFrom, setEnterFrom] = useState<'left' | 'right' | null>(null)
+  const daysRef = useRef<HTMLDivElement>(null)
+
+  const goWeek = (delta: number) => {
+    setEnterFrom(delta > 0 ? 'right' : 'left')
+    navigate('planner', toISODate(addDays(monday, delta * 7)))
+  }
+  // Nach links wischen = nächste Woche, nach rechts = vorherige (wie beim Blättern).
+  const swipe = useSwipe({ onSwipe: (dir) => goWeek(dir === 'left' ? 1 : -1), dragTarget: daysRef, enabled: !editing })
 
   const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
   const prepItems = useMemo(() => new Map((prepList ?? []).map((p) => [p.id, p])), [prepList])
@@ -35,7 +46,6 @@ export function WeekPlanner({ params }: { params: string[] }) {
 
   const mealAt = (date: string, slot: MealSlot) => allMeals.find((m) => m.date === date && m.slot === slot)
   const weekMeals = allMeals.filter((m) => m.date >= from && m.date <= to)
-  const goWeek = (delta: number) => navigate('planner', toISODate(addDays(monday, delta * 7)))
 
   const openNew = (date: string, slot: MealSlot) =>
     setEditing({
@@ -44,7 +54,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
     })
 
   return (
-    <section>
+    <section {...swipe} className="touch-pan-y">
       <div className="mb-4 flex items-center gap-2">
         <IconButton label="Vorherige Woche" onClick={() => goWeek(-1)} className="bg-white ring-1 ring-stone-300">
           <ChevronLeft className="size-5" />
@@ -68,7 +78,13 @@ export function WeekPlanner({ params }: { params: string[] }) {
         </Button>
       </div>
 
-      <div className="space-y-3">
+      <div className="overflow-x-clip">
+      <div
+        key={from}
+        ref={daysRef}
+        data-testid="week-days"
+        className={`space-y-3 ${enterFrom === 'right' ? 'motion-safe:animate-week-from-right' : enterFrom === 'left' ? 'motion-safe:animate-week-from-left' : ''}`}
+      >
         {days.map((date) => (
           <div key={date} className={`rounded-2xl border bg-white p-3 ${date === today ? 'border-green-700 ring-2 ring-green-700/15' : 'border-stone-200'}`}>
             <p className="mb-2 text-sm font-semibold">
@@ -149,6 +165,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
             </div>
           </div>
         ))}
+      </div>
       </div>
 
       {editing && (

@@ -61,4 +61,24 @@ describe('WeekPlanner', () => {
     })
     expect(await screen.findByText('Linsen-Dal')).toBeTruthy()
   })
+
+  it('wechselt die Woche per Wischgeste und ignoriert vertikales Scrollen', async () => {
+    window.location.hash = '#/planner/2026-12-14'
+    render(<WeekPlanner params={['2026-12-14']} />)
+    const days = await screen.findByTestId('week-days')
+    const swipe = (from: [number, number], to: [number, number]) => {
+      fireEvent.touchStart(days, { touches: [{ clientX: from[0], clientY: from[1] }] })
+      fireEvent.touchMove(days, { touches: [{ clientX: to[0], clientY: to[1] }] })
+      fireEvent.touchEnd(days, { changedTouches: [{ clientX: to[0], clientY: to[1] }] })
+    }
+
+    swipe([300, 200], [100, 210]) // nach links → nächste Woche
+    expect(window.location.hash).toBe('#/planner/2026-12-21')
+
+    swipe([100, 200], [300, 190]) // nach rechts → vorherige Woche
+    expect(window.location.hash).toBe('#/planner/2026-12-07')
+
+    swipe([200, 100], [150, 400]) // vertikal scrollen → nichts
+    expect(window.location.hash).toBe('#/planner/2026-12-07')
+  })
 })
