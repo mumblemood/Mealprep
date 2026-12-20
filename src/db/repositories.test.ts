@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
 import { seedIfNeeded } from './seed'
-import { adjustPrepPortions, deletePrepItem, deleteRecipe, listPrepItems, listRecipes } from './repositories'
+import { adjustPrepPortions, deletePrepItem, deleteRecipe, importRecipes, listPrepItems, listRecipes } from './repositories'
 import { SEED_PREP_IDS, SEED_RECIPE_IDS } from '../seed/initialData'
 
 let db: MealMatrixDB
@@ -83,5 +83,20 @@ describe('Einlagerungen', () => {
   it('löscht beim Entfernen eines Lebensmittels auch seine Einlagerungen weich', async () => {
     await deletePrepItem(SEED_PREP_IDS.curry, db)
     expect((await db.stockBatches.where('itemId').equals(SEED_PREP_IDS.curry).first())!.deletedAt).toBeTruthy()
+  })
+})
+
+describe('Rezept-Import', () => {
+  it('überspringt Dubletten und ergänzt Bilder vorhandener Rezepte', async () => {
+    const [existing] = await listRecipes(db)
+    const plan = await importRecipes(
+      [{ ...existing!, id: 'andere-id' }],
+      db,
+      { [existing!.id]: 'https://quelle.example/bild.jpg' },
+    )
+    expect(plan.skipped).toEqual([existing!.name])
+    expect(plan.imagesAdded).toBe(1)
+    expect((await db.recipes.get(existing!.id))!.imageUrl).toBe('https://quelle.example/bild.jpg')
+    expect(await db.recipes.get('andere-id')).toBeUndefined()
   })
 })

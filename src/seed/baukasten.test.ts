@@ -17,7 +17,7 @@ describe('Baukasten-Seed', () => {
     for (const x of [...items, ...recipes]) expect(initial.has(x.id)).toBe(false)
   })
 
-  it('Bausteine starten leer und sind als Pre-Prep markiert', () => {
+  it('Bausteine starten leer und sind als Baukasten markiert', () => {
     for (const i of items) expect([i.portionsAvailable, i.kind]).toEqual([0, 'prep'])
   })
 

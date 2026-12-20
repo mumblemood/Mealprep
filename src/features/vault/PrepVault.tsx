@@ -95,7 +95,7 @@ export function PrepVault() {
     <section>
       <PageHeader
         title="Vorrat"
-        subtitle={`${formatQty(prepPortions)} Pre-Prep-Portionen · ${frozenCount} Einlagerungen im Gefrierschrank`}
+        subtitle={`${formatQty(prepPortions)} Baukasten-Portionen · ${frozenCount} Einlagerungen im Gefrierschrank`}
         actions={
           <>
             <Button variant="secondary" onClick={() => setEditing({ type: 'intake' })}>
@@ -153,7 +153,7 @@ export function PrepVault() {
         onChange={setKind}
         options={[
           { id: 'all', label: 'Alles' },
-          { id: 'prep', label: 'Pre-Prep' },
+          { id: 'prep', label: 'Baukasten' },
           { id: 'product', label: 'Produkte' },
         ]}
       />

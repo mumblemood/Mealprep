@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChefHat, Clock, Download, Plus, Search, Snowflake, Upload } from 'lucide-react'
+import { Blocks, Clock, Copy, Download, Plus, Search, Upload } from 'lucide-react'
 import type { BaseDiet } from '../../types'
 import { Button } from '../../components/ui/Button'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -9,7 +9,9 @@ import { downloadJson } from '../../lib/download'
 import { nominalDuration, parseRecipeImport } from '../../lib/recipeValidation'
 import { navigate } from '../../lib/useHashRoute'
 import { toISODate } from '../../lib/dates'
+import { findDuplicateRecipes } from '../../lib/recipeDuplicates'
 import { DietBadge } from './DietBadge'
+import { RecipeImage } from './RecipeImage'
 
 type DietFilter = 'all' | BaseDiet
 
@@ -28,18 +30,20 @@ export function RecipeList() {
         (!q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.toLowerCase().includes(q))),
     )
   }, [recipes, query, diet])
+  const duplicates = useMemo(() => findDuplicateRecipes(recipes ?? []), [recipes])
 
   const onImport = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const { recipes: parsed, errors } = parseRecipeImport(await file.text())
-    if (parsed.length) await importRecipes(parsed)
-    setMessage(
-      errors.length
-        ? { kind: 'error', text: `${parsed.length} importiert, ${errors.length} übersprungen: ${errors.join(' | ')}` }
-        : { kind: 'ok', text: `${parsed.length} ${parsed.length === 1 ? 'Rezept' : 'Rezepte'} importiert.` },
-    )
+    const { recipes: parsed, errors, images } = parseRecipeImport(await file.text())
+    const plan = await importRecipes(parsed, undefined, images)
+    const imported = plan.save.length - plan.imagesAdded
+    const parts = [`${imported} ${imported === 1 ? 'Rezept' : 'Rezepte'} importiert.`]
+    if (plan.imagesAdded) parts.push(`${plan.imagesAdded} vorhandene Rezepte haben ein Bild bekommen.`)
+    if (plan.skipped.length) parts.push(`${plan.skipped.length} Dubletten übersprungen: ${plan.skipped.join(', ')}.`)
+    if (errors.length) parts.push(`${errors.length} fehlerhaft: ${errors.join(' | ')}`)
+    setMessage({ kind: errors.length ? 'error' : 'ok', text: parts.join(' ') })
   }
 
   const onExport = () => {
@@ -75,6 +79,29 @@ export function RecipeList() {
         >
           {message.text}
         </p>
+      )}
+
+      {duplicates.length > 0 && (
+        <div role="note" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="flex items-center gap-1.5 font-medium">
+            <Copy className="size-4" aria-hidden /> {duplicates.length === 1 ? 'Ein Rezept ist' : `${duplicates.length} Rezepte sind`} doppelt vorhanden:
+          </p>
+          <ul className="mt-1 space-y-0.5">
+            {duplicates.map((group) => (
+              <li key={group[0]?.id}>
+                {group[0]?.name} ({group.length}×) –{' '}
+                {group.map((r, n) => (
+                  <span key={r.id}>
+                    {n > 0 && ', '}
+                    <button type="button" className="underline underline-offset-2" onClick={() => navigate('recipes', r.id)}>
+                      {n + 1}. öffnen
+                    </button>
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -115,12 +142,11 @@ export function RecipeList() {
               <button
                 type="button"
                 onClick={() => navigate('recipes', r.id)}
-                className="flex h-full w-full flex-col gap-2 rounded-2xl border border-stone-200 bg-white p-4 text-left shadow-sm hover:border-green-700"
+                className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-sm hover:border-green-700"
               >
-                <div className="flex items-start gap-2">
-                  <ChefHat className="mt-0.5 size-5 shrink-0 text-green-800" aria-hidden />
-                  <h3 className="font-semibold leading-snug">{r.name}</h3>
-                </div>
+                <RecipeImage recipe={r} decorative className="aspect-[2/1] w-full" />
+                <div className="flex flex-1 flex-col gap-2 p-4">
+                <h3 className="font-semibold leading-snug">{r.name}</h3>
                 <p className="line-clamp-2 text-sm text-stone-600">{r.description}</p>
                 <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-stone-600">
                   <DietBadge diet={r.baseDiet} />
@@ -129,10 +155,11 @@ export function RecipeList() {
                   </span>
                   {r.usablePrepBases.length > 0 && (
                     <span className="inline-flex items-center gap-1 text-sky-700">
-                      <Snowflake className="size-3.5" aria-hidden /> Pre-Prep
+                      <Blocks className="size-3.5" aria-hidden /> Baukasten
                     </span>
                   )}
                   {r.optionalAddons.length > 0 && <span>+ {r.optionalAddons.map((a) => a.name).join(', ')}</span>}
+                </div>
                 </div>
               </button>
             </li>

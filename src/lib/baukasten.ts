@@ -1,6 +1,6 @@
 import type { Recipe } from '../types'
 
-/** Aktive Rezepte je Pre-Prep-Baustein (Rückwärts-Index von `usablePrepBases`). */
+/** Aktive Rezepte je Baukasten-Baustein (Rückwärts-Index von `usablePrepBases`). */
 export function recipesByPrepItem(recipes: readonly Recipe[]): Map<string, Recipe[]> {
   const result = new Map<string, Recipe[]>()
   for (const r of recipes) {

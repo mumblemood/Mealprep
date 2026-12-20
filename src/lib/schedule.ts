@@ -1,7 +1,7 @@
 import type { Recipe, RecipeStep } from '../types'
 
 export interface ScheduleOptions {
-  /** Pre-Prep-Basen, die aktiv verwendet werden (deren Schritte entfallen). */
+  /** Baukasten-Basen, die aktiv verwendet werden (deren Schritte entfallen). */
   activePrepBaseIds: ReadonlySet<string>
   /** Add-on-Schritte einblenden. Optional auf bestimmte Add-ons beschränkt. */
   showAddons: boolean
@@ -22,7 +22,7 @@ export interface Schedule {
   steps: ScheduledStep[]
   /** Gesamtdauer mit den gewählten Optionen. */
   totalMinutes: number
-  /** Gesamtdauer ohne Pre-Prep-Abkürzungen (gleiche Add-on-Wahl). */
+  /** Gesamtdauer ohne Baukasten-Abkürzungen (gleiche Add-on-Wahl). */
   nominalMinutes: number
   savedMinutes: number
 }

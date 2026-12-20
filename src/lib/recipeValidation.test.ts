@@ -56,3 +56,21 @@ describe('nominalDuration', () => {
     expect(nominalDuration(spaetzle!)).toBe(41)
   })
 })
+
+describe('Rezeptbilder im Import', () => {
+  it('übernimmt gültige Bild-URLs und verwirft ungültige', () => {
+    expect(normalizeRecipe({ name: 'A', imageUrl: 'https://x.y/a.jpg' }).imageUrl).toBe('https://x.y/a.jpg')
+    expect(normalizeRecipe({ name: 'A', imageUrl: 'javascript:alert(1)' }).imageUrl).toBeUndefined()
+  })
+
+  it('liest eine Bilder-Zuordnung für vorhandene Rezepte', () => {
+    const res = parseRecipeImport(JSON.stringify({ app: 'mealmatrix', recipes: [], images: { 'recipe-x': 'https://x.y/a.jpg', bad: 'ftp://nope' } }))
+    expect(res.errors).toEqual([])
+    expect(res.images).toEqual({ 'recipe-x': 'https://x.y/a.jpg' })
+  })
+
+  it('meldet eine ungültige Bild-URL im Editor', () => {
+    const r = { ...normalizeRecipe({ name: 'A', servings: 2 }), imageUrl: 'kein link' }
+    expect(validateRecipe(r).some((e) => e.includes('Bild-URL'))).toBe(true)
+  })
+})

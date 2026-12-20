@@ -54,7 +54,7 @@ export function QuickRecipeForm({ initialName, onCreated, onCancel }: Props) {
         <p className="text-sm font-medium text-stone-600">Zutaten (optional, für die Einkaufsliste)</p>
         <IngredientRows value={recipe.ingredients} onChange={(ingredients) => update({ ingredients })} />
       </div>
-      <p className="text-xs text-stone-500">Arbeitsschritte, Add-ons und Pre-Prep-Basen kannst du später unter „Rezepte“ ergänzen.</p>
+      <p className="text-xs text-stone-500">Arbeitsschritte, Add-ons und Baukasten-Basen kannst du später unter „Rezepte“ ergänzen.</p>
       {showErrors && errors.length > 0 && (
         <ul role="alert" className="list-inside list-disc rounded-xl bg-red-50 p-2 text-sm text-red-800">
           {errors.map((e) => (

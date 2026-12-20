@@ -16,7 +16,7 @@ export const SEED_RECIPE_IDS = {
   falafel: 'recipe-airfryer-falafel',
 } as const
 
-/** Pre-Prep-Basen. Datumswerte relativ zu `today`, damit die Ampel sinnvoll aussieht. */
+/** Baukasten-Basen. Datumswerte relativ zu `today`, damit die Ampel sinnvoll aussieht. */
 export function createInitialPrepItems(today: Date = new Date()): PrepItem[] {
   const now = today.toISOString()
   const daysAgo = (n: number) => toISODate(addDays(today, -n))

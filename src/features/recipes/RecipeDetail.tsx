@@ -11,6 +11,7 @@ import { newId } from '../../lib/ids'
 import { nominalDuration } from '../../lib/recipeValidation'
 import { navigate } from '../../lib/useHashRoute'
 import { DietBadge } from './DietBadge'
+import { RecipeImage } from './RecipeImage'
 import { formatAmount } from './listUtils'
 import { StepTimelinePreview } from './StepTimelinePreview'
 
@@ -61,6 +62,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
       </div>
 
       <header>
+        <RecipeImage recipe={recipe} className="mb-4 aspect-video w-full rounded-2xl" />
         <h2 className="text-2xl font-semibold leading-tight tracking-tight">{recipe.name}</h2>
         <p className="mt-1 text-stone-600">{recipe.description}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-stone-600">
@@ -79,7 +81,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
 
       {recipe.usablePrepBases.length > 0 && (
         <section className="rounded-2xl bg-sky-50 p-4 text-sm text-sky-950">
-          <h3 className="mb-1 flex items-center gap-1.5 font-semibold"><Snowflake className="size-4" aria-hidden /> Pre-Prep-Basen</h3>
+          <h3 className="mb-1 flex items-center gap-1.5 font-semibold"><Snowflake className="size-4" aria-hidden /> Baukasten-Basen</h3>
           <ul className="space-y-0.5">
             {recipe.usablePrepBases.map((b) => {
               const item = prepById.get(b.prepItemId)

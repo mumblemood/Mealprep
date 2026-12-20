@@ -12,7 +12,7 @@ beforeEach(async () => {
 afterEach(cleanup)
 
 describe('WeekPlanner', () => {
-  it('plant eine Mahlzeit mit Pre-Prep-Basis und Add-on ein', async () => {
+  it('plant eine Mahlzeit mit Baukasten-Basis und Add-on ein', async () => {
     render(<WeekPlanner params={['2026-12-14']} />)
     expect(await screen.findByText('KW 51')).toBeTruthy()
     fireEvent.click(screen.getAllByRole('button', { name: 'Abend' })[0]!)
@@ -22,7 +22,7 @@ describe('WeekPlanner', () => {
     const results = within(dialog).getByRole('list', { name: 'Suchergebnisse' })
     expect(within(results).getAllByRole('button')).toHaveLength(1)
     fireEvent.click(within(results).getByRole('button', { name: /Kokos-Gemüse-Curry/ }))
-    const toggle = within(dialog).getByRole('switch', { name: /Vorhandene Pre-Prep-Basis verwenden \(spart 6 Min\.\)/ })
+    const toggle = within(dialog).getByRole('switch', { name: /Vorhandene Baukasten-Basis verwenden \(spart 6 Min\.\)/ })
     fireEvent.click(toggle)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Gebratenes Hähnchen erhöhen' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Einplanen' }))

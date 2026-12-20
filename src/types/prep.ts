@@ -17,7 +17,7 @@ export type PrepCategory = (typeof PREP_CATEGORIES)[number]
 /** Selbst vorgekochte Basis oder Lebensmittel/Produkt (z. B. aus Foodsharing). */
 export type StockKind = 'prep' | 'product'
 export const STOCK_KIND_LABELS: Record<StockKind, string> = {
-  prep: 'Pre-Prep',
+  prep: 'Baukasten',
   product: 'Produkt',
 }
 

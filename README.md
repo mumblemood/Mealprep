@@ -1,6 +1,6 @@
 # MealMatrix
 
-Flexitarischer Essensplaner mit **Pre-Prep-Tresor**, **smarter Einkaufsliste** und einem **Swimlane-Kochmodus**, der parallele Arbeitsschritte zeitlich darstellt. Läuft komplett offline (IndexedDB) und kann optional über Supabase zwischen Geräten synchronisieren.
+Flexitarischer Essensplaner mit **Baukasten-Tresor**, **smarter Einkaufsliste** und einem **Swimlane-Kochmodus**, der parallele Arbeitsschritte zeitlich darstellt. Läuft komplett offline (IndexedDB) und kann optional über Supabase zwischen Geräten synchronisieren.
 
 ## Schnellstart
 
@@ -11,14 +11,14 @@ npm test           # Unit-Tests
 npm run build      # Typecheck + Produktions-Build
 ```
 
-Beim ersten Start werden Beispieldaten geladen: 3 Pre-Prep-Basen (Curry-Würfel, Pilz-Matsch, Kürbiscreme) und 4 Rezepte mit vollständigen Swimlane-Schritten.
+Beim ersten Start werden Beispieldaten geladen: 3 Baukasten-Basen (Curry-Würfel, Pilz-Matsch, Kürbiscreme) und 4 Rezepte mit vollständigen Swimlane-Schritten.
 
 ## Features (Roadmap)
 
 | Phase | Inhalt | Status |
 |---|---|---|
 | 1 | Fundament: Vite/React/TS/Tailwind, Typen, Dexie, Seed-Daten, CI | ✅ |
-| 2 | Pre-Prep-Tresor & Rezept-Editor inkl. JSON-Import/-Export | ✅ |
+| 2 | Baukasten-Tresor & Rezept-Editor inkl. JSON-Import/-Export | ✅ |
 | 3 | Swimlane-Kochmodus mit Live-Timern | ✅ |
 | 4 | Wochenplaner & smarte Einkaufsliste | ✅ |
 | 5 | Supabase-Sync & PWA-Feinschliff | ✅ |

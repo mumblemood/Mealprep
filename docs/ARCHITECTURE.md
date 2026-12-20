@@ -64,13 +64,13 @@ Jede Entität trägt `updatedAt` (und optional `deletedAt` für Soft-Deletes). Z
 
 ## Zeitplan im Kochmodus (`src/lib/schedule.ts`)
 
-Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezepts. Sobald Schritte entfallen (aktive Pre-Prep-Basis) oder Add-on-Schritte ein-/ausgeblendet werden, wird neu gerechnet:
+Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezepts. Sobald Schritte entfallen (aktive Baukasten-Basis) oder Add-on-Schritte ein-/ausgeblendet werden, wird neu gerechnet:
 
 1. **Graph:** Kanten aus `dependsOn` plus Reihenfolge in der Spur *Vorbereitung* (nur zwei Hände). Herd, Ofen und Finish dürfen parallel laufen. Entfallene Schritte werden herausgenommen, ihre Vorgänger direkt mit ihren Nachfolgern verbunden.
 2. **Gesamtdauer** = kritischer Pfad (frühester Start ohne Puffer).
 3. **Layout:** Jeder Schritt startet so spät, wie es die vom Autor gesetzten Abstände zu seinen Nachfolgern verlangen (`Gesamtdauer − Rest bis Ende`), aber nie vor seinen Vorgängern. So landen z. B. die Spätzle weiterhin kurz vor dem Anrichten.
 
-`savedMinutes` = Dauer ohne Basen − Dauer mit Basen; das nutzt später auch der Wochenplaner („spart X Min.“). Route: `#/recipes/:id/cook[/p1-a0]` (Voreinstellungen Pre-Prep/Add-ons).
+`savedMinutes` = Dauer ohne Basen − Dauer mit Basen; das nutzt später auch der Wochenplaner („spart X Min.“). Route: `#/recipes/:id/cook[/p1-a0]` (Voreinstellungen Baukasten/Add-ons).
 
 ## Vorrat & Einlagerungen
 
@@ -79,9 +79,9 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 - **Migration (Dexie v2):** Bestand > 0 wird zu einer Gefrierschrank-Charge mit deterministischer ID `batch-<itemId>`, damit mehrere Geräte beim Upgrade dieselbe Charge erzeugen.
 - **Schnellerfassung** (`bulkIntake`): gemeinsame Angaben (Datum, Ort, Fach, Herkunft) + Zeilen; gleichnamige Lebensmittel mit gleicher Einheit werden ergänzt, andere neu angelegt.
 
-## Pre-Prep im Wochenplan (`src/lib/planning.ts`)
+## Baukasten im Wochenplan (`src/lib/planning.ts`)
 
-`allocatePrep` verteilt den Tresor-Bestand chronologisch (Datum, Mittag vor Abend) auf alle noch nicht gekochten Mahlzeiten ab heute, die „Vorhandene Pre-Prep-Basis verwenden“ aktiv haben. Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt. Erst beim Klick auf **Gekocht** wird tatsächlich abgebucht (`markMealCooked`); die abgebuchten Mengen werden in `consumedPrep` gemerkt, damit **Rückgängig** sie zurückbuchen kann.
+`allocatePrep` verteilt den Tresor-Bestand chronologisch (Datum, Mittag vor Abend) auf alle noch nicht gekochten Mahlzeiten ab heute, die „Vorhandene Baukasten-Basis verwenden“ aktiv haben. Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt. Erst beim Klick auf **Gekocht** wird tatsächlich abgebucht (`markMealCooked`); die abgebuchten Mengen werden in `consumedPrep` gemerkt, damit **Rückgängig** sie zurückbuchen kann.
 
 ## Einkaufsliste (`src/lib/shoppingList.ts`)
 
@@ -94,6 +94,12 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 ## Rezept-Import/-Export
 
 `parseRecipeImport` (`src/lib/recipeValidation.ts`) akzeptiert ein einzelnes Rezept, ein Array, `{ recipes: [...] }` oder einen kompletten Snapshot. Jedes Rezept wird normalisiert (fehlende Felder bekommen Defaults) und fachlich geprüft (Namen, Dauern, unbekannte Abhängigkeiten, Zyklen, Add-on-Verweise). Ungültige Rezepte werden übersprungen und gemeldet.
+
+`importRecipes` plant den Import mit `planRecipeImport` (`src/lib/recipeDuplicates.ts`): gleiche ID aktualisiert das Rezept, ein schon vorhandenes Bild bleibt dabei erhalten; ein anderes Rezept mit gleichem Namen (Vergleich ohne Groß-/Kleinschreibung, Umlaute, Satzzeichen und Klammerzusätze) gilt als Dublette und wird übersprungen. Ein optionales `images: { [rezeptId]: url }` in der Importdatei ergänzt Bilder vorhandener Rezepte (z. B. der eingebauten), die noch keins haben. Die Rezeptliste weist auf bereits vorhandene Dubletten hin.
+
+### Rezeptbilder
+
+`Recipe.imageUrl` (optional) ist eine http(s)-URL – beim Import das Bild der Quelle – oder ein eigenes Foto als `data:image/jpeg`-URL, das `imageFileToDataUrl` beim Auswählen auf max. 1024 px verkleinert. Ohne Bild oder wenn das Bild nicht lädt, zeigt `RecipeImage` einen aus dem Namen erzeugten SVG-Platzhalter (`src/lib/recipeImages.ts`). Das Feld liegt im JSONB-Datensatz, Schema und Dexie-Version bleiben unverändert.
 
 ## Routing
 

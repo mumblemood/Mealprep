@@ -95,7 +95,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
           <Switch
             checked={usePrep}
             onChange={setUsePrep}
-            label={`Pre-Prep-Basen aktiv${savedWithPrep ? ` (spart ${savedWithPrep} Min.)` : ''}`}
+            label={`Baukasten-Basen aktiv${savedWithPrep ? ` (spart ${savedWithPrep} Min.)` : ''}`}
             hint={bases
               .map((b) =>
                 b.item
@@ -187,7 +187,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
       {skipped.length > 0 && (
         <section className="rounded-2xl border border-dashed border-sky-300 bg-sky-50/60 p-3">
           <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-sky-900">
-            <Snowflake className="size-4" aria-hidden /> Entfällt dank Pre-Prep
+            <Snowflake className="size-4" aria-hidden /> Entfällt dank Baukasten
           </h3>
           <ul className="space-y-0.5 text-sm text-stone-500">
             {skipped.map((s) => (
