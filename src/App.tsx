@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { db, seedIfNeeded } from './db'
+import { db, seedBaukastenIfNeeded, seedIfNeeded } from './db'
 import { AppShell } from './components/AppShell'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { initSync } from './db/sync'
@@ -16,6 +16,7 @@ export default function App() {
 
   useEffect(() => {
     seedIfNeeded(db)
+      .then(() => seedBaukastenIfNeeded(db))
       .catch((err: unknown) => console.error('Seed fehlgeschlagen', err))
       .finally(() => {
         setReady(true)

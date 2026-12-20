@@ -14,12 +14,14 @@ interface Props {
   item: PrepItem
   /** Aktive Einlagerungen dieses Lebensmittels. */
   batches: StockBatch[]
+  /** Rezepte, in denen dieser Baustein verwendet werden kann. */
+  recipeNames?: string[]
   onEdit: () => void
   onStore: () => void
   onOpenBatch: (batch: StockBatch) => void
 }
 
-export function PrepItemCard({ item, batches, onEdit, onStore, onOpenBatch }: Props) {
+export function PrepItemCard({ item, batches, recipeNames, onEdit, onStore, onOpenBatch }: Props) {
   const [expanded, setExpanded] = useState(false)
   const sorted = [...batches].sort(compareBatchesFifo)
   const first = sorted[0]
@@ -53,6 +55,12 @@ export function PrepItemCard({ item, batches, onEdit, onStore, onOpenBatch }: Pr
       </div>
 
       {item.notes && <p className="mt-2 line-clamp-2 text-sm text-stone-600">{item.notes}</p>}
+
+      {recipeNames && recipeNames.length > 0 && (
+        <p className="mt-1 line-clamp-2 text-xs text-stone-500">
+          <span className="font-medium text-stone-700">Für:</span> {recipeNames.join(' · ')}
+        </p>
+      )}
 
       {sorted.length > 0 && (
         <ul className="-mx-2 mt-2 divide-y divide-stone-100" aria-label={`Einlagerungen von ${item.name}`}>

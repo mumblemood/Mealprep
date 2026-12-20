@@ -13,7 +13,8 @@ import {
 import { Button } from '../../components/ui/Button'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Sheet } from '../../components/ui/Sheet'
-import { listPrepItems, listStockBatches } from '../../db/repositories'
+import { listPrepItems, listRecipes, listStockBatches } from '../../db/repositories'
+import { recipesByPrepItem } from '../../lib/baukasten'
 import { compareBatchesFifo, getBatchShelfInfo, isBatchActive, urgentBatches } from '../../lib/stock'
 import { BatchForm } from './BatchForm'
 import { BatchRow } from './BatchRow'
@@ -36,6 +37,8 @@ const URGENCY: Record<StatusFilter, number> = { expired: 0, useSoon: 1, fresh: 2
 export function PrepVault() {
   const items = useLiveQuery(() => listPrepItems(), [])
   const batches = useLiveQuery(() => listStockBatches(), [])
+  const recipes = useLiveQuery(() => listRecipes(), [])
+  const usedIn = useMemo(() => recipesByPrepItem(recipes ?? []), [recipes])
   const [view, setView] = useState<View>('items')
   const [kind, setKind] = useState<KindFilter>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -195,6 +198,7 @@ export function PrepVault() {
               key={item.id}
               item={item}
               batches={list}
+              recipeNames={usedIn.get(item.id)?.map((r) => r.name)}
               onEdit={() => setEditing({ type: 'item', item, isNew: false })}
               onStore={() => setEditing({ type: 'batch', itemId: item.id })}
               onOpenBatch={(b) => setEditing({ type: 'batch', batch: b })}
