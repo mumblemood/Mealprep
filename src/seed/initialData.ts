@@ -1,12 +1,6 @@
-import type {
-  Ingredient,
-  Lane,
-  PrepItem,
-  Recipe,
-  RecipeStep,
-  ShoppingCategory,
-} from '../types'
+import type { PrepItem, Recipe } from '../types'
 import { addDays, toISODate } from '../lib/dates'
+import { ing, step } from './builders'
 
 /** Stabile IDs, damit Rezepte & Tests auf die Seed-Basen verweisen können. */
 export const SEED_PREP_IDS = {
@@ -21,32 +15,6 @@ export const SEED_RECIPE_IDS = {
   soja: 'recipe-soja-pilzrahm',
   falafel: 'recipe-airfryer-falafel',
 } as const
-
-function ing(
-  id: string,
-  name: string,
-  amount: number,
-  unit: string,
-  category: ShoppingCategory,
-  coveredByPrepBaseId?: string,
-): Ingredient {
-  return coveredByPrepBaseId
-    ? { id, name, amount, unit, category, coveredByPrepBaseId }
-    : { id, name, amount, unit, category }
-}
-
-function step(
-  id: string,
-  lane: Lane,
-  startMinute: number,
-  durationMinutes: number,
-  title: string,
-  description: string,
-  dependsOn: string[] = [],
-  extra: Pick<RecipeStep, 'skippableWithPrepBaseId' | 'isAddonStep' | 'addonId'> = {},
-): RecipeStep {
-  return { id, lane, startMinute, durationMinutes, title, description, dependsOn, ...extra }
-}
 
 /** Pre-Prep-Basen. Datumswerte relativ zu `today`, damit die Ampel sinnvoll aussieht. */
 export function createInitialPrepItems(today: Date = new Date()): PrepItem[] {

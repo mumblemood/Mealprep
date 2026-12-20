@@ -20,7 +20,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 |---|---|
 | `src/types/` | Domänen-Typen (PrepItem, Recipe, RecipeStep, PlannedMeal, ShoppingCheck, Sync) |
 | `src/db/database.ts` | Dexie-Schema `MealMatrixDB` |
-| `src/db/seed.ts` | Einmaliges Seeding beim ersten Start (Marker in `meta`) |
+| `src/db/seed.ts` | Einmaliges Seeding beim ersten Start (Marker in `meta`); `seedBaukastenIfNeeded` ergänzt das Baukasten-Paket einmalig auch in bestehenden Datenbanken (eigener Marker, vorhandene IDs bleiben unangetastet) |
 | `src/db/snapshot.ts` | Snapshot-Export, Validierung, Last-Write-Wins-Merge |
 | `src/db/syncAdapter.ts` | Sync-Adapter: Local-Fallback + Supabase (PostgREST per `fetch`, ohne SDK) |
 | `src/db/syncEngine.ts` | Ein Abgleich: Push seit letztem Push, Pull seit Server-Cursor, LWW-Merge; Konfiguration |
@@ -28,6 +28,8 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `supabase/schema.sql` | Tabellen, RLS pro Sync-Raum, LWW-Trigger |
 | `src/db/repositories.ts` | Schreib-/Lesefunktionen (Soft-Delete, Bestands-Anpassung, Rezept-Import) |
 | `src/seed/initialData.ts` | Beispiel-Basen & -Rezepte |
+| `src/seed/baukasten.ts` | Baukasten nach Ethan Chlebowski: 10 Bausteine (Reis, Bohnen, Saucen, Pickles …, ohne Bestand) + 9 Rezepte inkl. Prep-Session; stabile IDs `BAUKASTEN_PREP_IDS`/`BAUKASTEN_RECIPE_IDS` |
+| `src/lib/baukasten.ts` | Rückwärts-Index Baustein → Rezepte („Passt auch zu“ im Rezept, „Für:“ im Vorrat) |
 | `src/lib/` | Pure Fachlogik (Datum, Haltbarkeits-Ampel, später Zeitplan & Einkaufsliste) |
 | `src/components/` | Wiederverwendbare UI-Bausteine |
 | `src/features/cook/` | Swimlane-Kochmodus: Zeitstrahl, Fokus-Ansicht, parallele Timer (Ton, Vibration, Wake-Lock) |

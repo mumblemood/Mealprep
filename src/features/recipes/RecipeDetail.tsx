@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, ChefHat, Clock, Copy, Download, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
+import { ArrowLeft, ChefHat, Clock, Copy, Download, Blocks, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
 import { LANE_LABELS, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { db } from '../../db'
-import { saveRecipe } from '../../db/repositories'
+import { listRecipes, saveRecipe } from '../../db/repositories'
+import { sharedBaseRecipes } from '../../lib/baukasten'
 import { downloadJson, slugify } from '../../lib/download'
 import { newId } from '../../lib/ids'
 import { nominalDuration } from '../../lib/recipeValidation'
@@ -16,6 +17,7 @@ import { StepTimelinePreview } from './StepTimelinePreview'
 export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const recipe = useLiveQuery(() => db.recipes.get(recipeId), [recipeId])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
+  const allRecipes = useLiveQuery(() => listRecipes(), [])
   const [servings, setServings] = useState<number | null>(null)
 
   if (recipe === undefined) return <p className="text-stone-500">Lade …</p>
@@ -31,6 +33,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const factor = current / recipe.servings
   const prepById = new Map((prepItems ?? []).map((p) => [p.id, p]))
   const stepTitle = new Map(recipe.steps.map((s) => [s.id, s.title]))
+  const shared = sharedBaseRecipes(recipe, allRecipes ?? [])
 
   const duplicate = async () => {
     const copy: Recipe = { ...structuredClone(recipe), id: newId(), name: `${recipe.name} (Kopie)` }
@@ -88,6 +91,28 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
                 </li>
               )
             })}
+          </ul>
+        </section>
+      )}
+
+      {shared.length > 0 && (
+        <section className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950" aria-label="Passt auch zu">
+          <h3 className="mb-1 flex items-center gap-1.5 font-semibold"><Blocks className="size-4" aria-hidden /> Passt auch zu</h3>
+          <p className="mb-2 text-amber-900/80">Dieselben Bausteine ergeben auch diese Gerichte:</p>
+          <ul className="space-y-1.5">
+            {shared.map((s) => (
+              <li key={s.prepItemId}>
+                <span className="font-medium">{prepById.get(s.prepItemId)?.name ?? 'Baustein'}:</span>{' '}
+                {s.recipes.map((r, n) => (
+                  <span key={r.id}>
+                    {n > 0 && ', '}
+                    <button type="button" className="underline decoration-amber-400 underline-offset-2 hover:text-amber-700" onClick={() => navigate('recipes', r.id)}>
+                      {r.name}
+                    </button>
+                  </span>
+                ))}
+              </li>
+            ))}
           </ul>
         </section>
       )}

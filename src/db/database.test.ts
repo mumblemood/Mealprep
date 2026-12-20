@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
-import { seedIfNeeded } from './seed'
+import { seedBaukastenIfNeeded, seedIfNeeded } from './seed'
+import { BAUKASTEN_PREP_IDS, BAUKASTEN_RECIPE_IDS, createBaukastenRecipes } from '../seed/baukasten'
 import { createSnapshot, isSnapshot, mergeTables } from './snapshot'
 import { SEED_PREP_IDS } from '../seed/initialData'
 
@@ -26,6 +27,27 @@ describe('seedIfNeeded', () => {
     await db.prepItems.delete(SEED_PREP_IDS.curry)
     expect(await seedIfNeeded(db)).toBe(false)
     expect(await db.prepItems.count()).toBe(2)
+  })
+})
+
+describe('seedBaukastenIfNeeded', () => {
+  it('ergänzt das Baukasten-Paket auch in bestehenden Datenbanken – genau einmal', async () => {
+    await seedIfNeeded(db)
+    const added = await seedBaukastenIfNeeded(db)
+    expect(added).toBe(Object.keys(BAUKASTEN_PREP_IDS).length + Object.keys(BAUKASTEN_RECIPE_IDS).length)
+    expect(await db.recipes.count()).toBe(4 + Object.keys(BAUKASTEN_RECIPE_IDS).length)
+    expect((await db.prepItems.get(BAUKASTEN_PREP_IDS.jasminreis))!.portionsAvailable).toBe(0)
+    expect(await db.stockBatches.where('itemId').equals(BAUKASTEN_PREP_IDS.jasminreis).count()).toBe(0)
+    await db.recipes.delete(BAUKASTEN_RECIPE_IDS.tacos)
+    expect(await seedBaukastenIfNeeded(db)).toBe(0)
+    expect(await db.recipes.get(BAUKASTEN_RECIPE_IDS.tacos)).toBeUndefined()
+  })
+
+  it('überschreibt keine vorhandenen (z. B. per Sync angekommenen oder bearbeiteten) Einträge', async () => {
+    await db.recipes.put({ ...createBaukastenRecipes()[0]!, name: 'Meine Version', updatedAt: '2030-01-01T00:00:00Z' })
+    const added = await seedBaukastenIfNeeded(db)
+    expect(added).toBe(Object.keys(BAUKASTEN_PREP_IDS).length + Object.keys(BAUKASTEN_RECIPE_IDS).length - 1)
+    expect((await db.recipes.get(BAUKASTEN_RECIPE_IDS.teriyaki))!.name).toBe('Meine Version')
   })
 })
 
