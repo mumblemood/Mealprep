@@ -5,7 +5,7 @@ import { usePwa } from '../features/settings/usePwa'
 import type { Route } from '../lib/useHashRoute'
 
 const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
-  { route: 'vault', label: 'Tresor', icon: Archive },
+  { route: 'vault', label: 'Vorrat', icon: Archive },
   { route: 'recipes', label: 'Rezepte', icon: BookOpen },
   { route: 'planner', label: 'Planer', icon: CalendarDays },
   { route: 'shopping', label: 'Einkauf', icon: ShoppingCart },

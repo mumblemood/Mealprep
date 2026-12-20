@@ -17,13 +17,17 @@ export function getShelfInfo(
   item: Pick<PrepItem, 'frozenDate' | 'shelfLifeDays'>,
   today: Date = new Date(),
 ): ShelfInfo {
-  const frozen = parseISODate(item.frozenDate)
-  const expires = addDays(frozen, item.shelfLifeDays)
-  const daysLeft = daysBetween(today, expires)
+  const expires = addDays(parseISODate(item.frozenDate), item.shelfLifeDays)
+  return getExpiryInfo(toISODate(expires), item.shelfLifeDays, today)
+}
+
+/** Ampel anhand eines festen Ablaufdatums; `shelfLifeDays` steuert die Schwelle „bald verbrauchen“. */
+export function getExpiryInfo(expiresOn: string, shelfLifeDays: number, today: Date = new Date()): ShelfInfo {
+  const daysLeft = daysBetween(today, parseISODate(expiresOn))
   let status: ShelfStatus = 'fresh'
   if (daysLeft < 0) status = 'expired'
-  else if (daysLeft <= useSoonThreshold(item.shelfLifeDays)) status = 'useSoon'
-  return { status, daysLeft, expiresOn: toISODate(expires) }
+  else if (daysLeft <= useSoonThreshold(shelfLifeDays)) status = 'useSoon'
+  return { status, daysLeft, expiresOn }
 }
 
 export const SHELF_STATUS_LABELS: Record<ShelfStatus, string> = {

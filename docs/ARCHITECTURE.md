@@ -35,12 +35,15 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `src/features/shopping/` | Einkaufsliste mit Zeitraumwahl, Kategorien, Abhaken |
 | `src/features/settings/` | Sync-Konfiguration & -Status, JSON-Backup, PWA-Installation |
 | `src/components/ui/` | Button, Field, Sheet, PageHeader |
-| `src/features/vault/` | Pre-Prep-Tresor: Ampel, Filter, +/- Bestand, Formular |
+| `src/features/vault/` | Vorrat: Lebensmittel-Karten mit Einlagerungen, Lagerort-/Gefrierübersicht, „Zuerst verbrauchen“, Einlagern, Schnellerfassung (Foodsharing) |
+| `src/lib/stock.ts` | Pure Vorratslogik: Haltbarkeits-Richtwerte, FIFO-Entnahme, Lagerort-Übersicht, Etiketten-Code |
+| `src/db/stockAggregate.ts` | Leitet Bestand/Datum der Lebensmittel aus den Einlagerungen ab |
 | `src/features/recipes/` | Rezeptliste (Suche, Filter, JSON-Import/-Export), Detail mit Swimlane-Vorschau, Editor |
 
 ## Datenmodell
 
-- **PrepItem** – vorgekochte Basis mit `portionsAvailable`, `frozenDate`, `shelfLifeDays`. Ampel: `fresh` / `useSoon` (≤ max(7 Tage, 20 % der Haltbarkeit)) / `expired`.
+- **PrepItem** – Lebensmittel im Vorrat: vorgekochte Basis (`kind: 'prep'`) oder Produkt (`'product'`, z. B. aus Foodsharing). `shelfLifeDays` ist die Standard-Haltbarkeit gefroren. `portionsAvailable` und `frozenDate` sind **abgeleitet** (Summe bzw. ältestes Datum der aktiven Einlagerungen), damit Planer, Einkaufsliste und Kochmodus unverändert lesen können.
+- **StockBatch** – eine Einlagerung (Charge): `quantity`/`initialQuantity`, `storedDate`, `expiresOn` (berechnet oder MHD), `location` (Gefrierschrank/Kühlschrank/Vorratsschrank), optional `compartment`, `source` (selbst gekocht, Foodsharing, gekauft …). Menge 0 = aufgebraucht (bleibt für „Rückgängig“ erhalten). Ampel je Einlagerung: `fresh` / `useSoon` (≤ max(7 Tage, 20 % der Haltbarkeit)) / `expired`.
 - **Recipe** – vegetarische/vegane Basis (`baseDiet`), `ingredients` für `servings` Portionen, `optionalAddons` (Zutaten pro Add-on-Portion), `usablePrepBases` (Verbrauch pro Portion), `steps`.
 - **RecipeStep** – Swimlane-Schritt mit `lane`, `startMinute`, `durationMinutes`, `dependsOn`. `skippableWithPrepBaseId` lässt den Schritt bei aktiver Basis entfallen; `isAddonStep` + `addonId` blendet ihn mit dem Add-on ein/aus.
 - **Ingredient.coveredByPrepBaseId** – Zutat steckt bereits in der Basis und fällt bei aktiver Basis aus der Einkaufsliste.
@@ -67,6 +70,13 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 
 `savedMinutes` = Dauer ohne Basen − Dauer mit Basen; das nutzt später auch der Wochenplaner („spart X Min.“). Route: `#/recipes/:id/cook[/p1-a0]` (Voreinstellungen Pre-Prep/Add-ons).
 
+## Vorrat & Einlagerungen
+
+- **Entnahme** (`consumeItem`, „Gekocht“ im Planer) nimmt immer zuerst, was zuerst abläuft (`planConsumption`, FIFO). `PrepConsumption.batches` merkt sich die Chargen, damit **Rückgängig** genau dorthin zurückbucht.
+- **Ableitung:** Jede Schreibfunktion in `repositories.ts` ruft `recomputeStock` in derselben Transaktion auf. Nach `mergeTables` (Sync/Import) wird ohne neuen Zeitstempel nachgerechnet – jedes Gerät kommt aus denselben Chargen zum selben Ergebnis. Gleichzeitig auf zwei Geräten eingelagerte Chargen bleiben so beide erhalten (vorher hätte LWW auf dem Zähler eine überschrieben).
+- **Migration (Dexie v2):** Bestand > 0 wird zu einer Gefrierschrank-Charge mit deterministischer ID `batch-<itemId>`, damit mehrere Geräte beim Upgrade dieselbe Charge erzeugen.
+- **Schnellerfassung** (`bulkIntake`): gemeinsame Angaben (Datum, Ort, Fach, Herkunft) + Zeilen; gleichnamige Lebensmittel mit gleicher Einheit werden ergänzt, andere neu angelegt.
+
 ## Pre-Prep im Wochenplan (`src/lib/planning.ts`)
 
 `allocatePrep` verteilt den Tresor-Bestand chronologisch (Datum, Mittag vor Abend) auf alle noch nicht gekochten Mahlzeiten ab heute, die „Vorhandene Pre-Prep-Basis verwenden“ aktiv haben. Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt. Erst beim Klick auf **Gekocht** wird tatsächlich abgebucht (`markMealCooked`); die abgebuchten Mengen werden in `consumedPrep` gemerkt, damit **Rückgängig** sie zurückbuchen kann.
@@ -85,4 +95,4 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 
 ## Routing
 
-Hash-basiert (`#/planner/:montag`, `#/shopping/:von/:bis`, `#/vault`, `#/recipes`, `#/recipes/new`, `#/recipes/:id`, `#/recipes/:id/edit`, …) – ohne Server-Rewrites, ideal für statisches Hosting und PWA.
+Hash-basiert (`#/planner/:montag`, `#/shopping/:von/:bis`, `#/vault` (Vorrat), `#/recipes`, `#/recipes/new`, `#/recipes/:id`, `#/recipes/:id/edit`, …) – ohne Server-Rewrites, ideal für statisches Hosting und PWA.

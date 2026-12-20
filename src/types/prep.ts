@@ -5,22 +5,77 @@ export const PREP_CATEGORIES = [
   'Proteine',
   'Gemüse',
   'Getreide & Beilagen',
+  'Obst',
+  'Brot & Backwaren',
+  'Milchprodukte & Käse',
+  'Tofu & Fleischersatz',
+  'Fertiggerichte',
   'Sonstiges',
 ] as const
 export type PrepCategory = (typeof PREP_CATEGORIES)[number]
 
-/** Eine vorgekochte und meist eingefrorene Basis im Pre-Prep-Tresor. */
+/** Selbst vorgekochte Basis oder Lebensmittel/Produkt (z. B. aus Foodsharing). */
+export type StockKind = 'prep' | 'product'
+export const STOCK_KIND_LABELS: Record<StockKind, string> = {
+  prep: 'Pre-Prep',
+  product: 'Produkt',
+}
+
+export type StorageLocation = 'freezer' | 'fridge' | 'pantry'
+export const STORAGE_LOCATIONS: StorageLocation[] = ['freezer', 'fridge', 'pantry']
+export const STORAGE_LOCATION_LABELS: Record<StorageLocation, string> = {
+  freezer: 'Gefrierschrank',
+  fridge: 'Kühlschrank',
+  pantry: 'Vorratsschrank',
+}
+
+export type StockSource = 'selfmade' | 'foodsharing' | 'bought' | 'other'
+export const STOCK_SOURCES: StockSource[] = ['selfmade', 'foodsharing', 'bought', 'other']
+export const STOCK_SOURCE_LABELS: Record<StockSource, string> = {
+  selfmade: 'Selbst gekocht',
+  foodsharing: 'Foodsharing',
+  bought: 'Gekauft',
+  other: 'Sonstiges',
+}
+
+/**
+ * Ein Lebensmittel im Vorrat: vorgekochte Basis oder Produkt.
+ * Der Bestand steckt in den Einlagerungen (`StockBatch`); `portionsAvailable`
+ * und `frozenDate` werden daraus abgeleitet und nur als Kurzinfo mitgeführt
+ * (Wochenplaner, Einkaufsliste und Kochmodus lesen sie direkt).
+ */
 export interface PrepItem extends SyncMeta {
   id: ID
   name: string
+  /** Summe aller aktiven Einlagerungen (abgeleitet). */
   portionsAvailable: number
   /** Anzeigeeinheit, z. B. "Portionen" oder "Würfel". */
   unit: string
-  /** Datum, an dem die Basis eingefroren/hergestellt wurde. */
+  /** Datum der ältesten noch vorhandenen Einlagerung (abgeleitet). */
   frozenDate: ISODate
-  /** Haltbarkeit in Tagen ab `frozenDate`. */
+  /** Standard-Haltbarkeit in Tagen für neue Einlagerungen. */
   shelfLifeDays: number
   category: PrepCategory
+  /** Fehlt bei Altdaten → `prep`. */
+  kind?: StockKind
+  notes?: string
+}
+
+/** Eine Einlagerung (Charge): Menge, die zu einem Zeitpunkt an einem Ort eingelagert wurde. */
+export interface StockBatch extends SyncMeta {
+  id: ID
+  itemId: ID
+  /** Noch vorhandene Menge; 0 = aufgebraucht. */
+  quantity: number
+  /** Ursprünglich eingelagerte Menge. */
+  initialQuantity: number
+  storedDate: ISODate
+  /** Haltbar bis (aus Haltbarkeit berechnet oder MHD übernommen). */
+  expiresOn: ISODate
+  location: StorageLocation
+  /** Fach/Schublade, z. B. "Schublade 2". */
+  compartment?: string
+  source: StockSource
   notes?: string
 }
 

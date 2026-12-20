@@ -43,11 +43,45 @@ describe('Wochenplan-Repository', () => {
       db,
     )
     const consumed = await markMealCooked('m1', db)
-    expect(consumed).toEqual([{ prepItemId: SEED_PREP_IDS.curry, units: 2 }])
+    expect(consumed).toEqual([{ prepItemId: SEED_PREP_IDS.curry, units: 2, batches: [{ batchId: 'batch-prep-curry-wuerfel', units: 2 }] }])
     expect((await db.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(2)
     expect(await markMealCooked('m1', db)).toEqual([]) // nicht doppelt abbuchen
     await unmarkMealCooked('m1', db)
     expect((await db.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(4)
     expect((await db.plannedMeals.get('m1'))!.cookedAt).toBeUndefined()
+  })
+})
+
+describe('Einlagerungen', () => {
+  it('lagert zu verschiedenen Zeitpunkten ein und entnimmt das Älteste zuerst', async () => {
+    const { storeBatch, consumeItem, listStockBatches } = await import('./repositories')
+    const id = SEED_PREP_IDS.kuerbis // Start: 2 Portionen von vor 10 Tagen
+    await storeBatch({ itemId: id, quantity: 4, storedDate: '2026-12-20', expiresOn: '2027-06-18', location: 'freezer', compartment: ' Fach 1 ', source: 'selfmade' }, db)
+    expect((await db.prepItems.get(id))!.portionsAvailable).toBe(6)
+    const takes = await consumeItem(id, 3, db)
+    expect(takes.map((t) => t.units)).toEqual([2, 1])
+    const batches = (await listStockBatches(db)).filter((b) => b.itemId === id)
+    expect(batches.map((b) => b.quantity).sort()).toEqual([0, 3])
+    expect(batches.find((b) => b.quantity === 3)!.compartment).toBe('Fach 1')
+    expect((await db.prepItems.get(id))!.portionsAvailable).toBe(3)
+    expect((await db.prepItems.get(id))!.frozenDate).toBe('2026-12-20')
+  })
+
+  it('erfasst eine Foodsharing-Abholung und ergänzt vorhandene Lebensmittel', async () => {
+    const { bulkIntake } = await import('./repositories')
+    const common = { storedDate: '2026-12-20', location: 'freezer', source: 'foodsharing' } as const
+    const row = { unit: 'Stück', category: 'Brot & Backwaren', kind: 'product', expiresOn: '2027-03-20', shelfLifeDays: 90 } as const
+    const first = await bulkIntake([{ ...row, name: 'Brötchen', quantity: 12 }, { ...row, name: ' ', quantity: 1 }], common, db)
+    expect(first).toEqual({ createdItems: 1, batches: 1 })
+    const second = await bulkIntake([{ ...row, name: 'brötchen ', quantity: 6 }], common, db)
+    expect(second).toEqual({ createdItems: 0, batches: 1 })
+    const items = (await listPrepItems(db)).filter((i) => i.name === 'Brötchen')
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ portionsAvailable: 18, kind: 'product' })
+  })
+
+  it('löscht beim Entfernen eines Lebensmittels auch seine Einlagerungen weich', async () => {
+    await deletePrepItem(SEED_PREP_IDS.curry, db)
+    expect((await db.stockBatches.where('itemId').equals(SEED_PREP_IDS.curry).first())!.deletedAt).toBeTruthy()
   })
 })

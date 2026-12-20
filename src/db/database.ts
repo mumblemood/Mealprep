@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { MetaEntry, PlannedMeal, PrepItem, Recipe, ShoppingCheck } from '../types'
+import type { MetaEntry, PlannedMeal, PrepItem, Recipe, ShoppingCheck, StockBatch } from '../types'
+import { initialBatchFor } from './stockMigration'
 
 export const DB_NAME = 'mealmatrix'
 
@@ -14,6 +15,7 @@ export class MealMatrixDB extends Dexie {
   plannedMeals!: EntityTable<PlannedMeal, 'id'>
   shoppingChecks!: EntityTable<ShoppingCheck, 'id'>
   meta!: EntityTable<MetaEntry, 'key'>
+  stockBatches!: EntityTable<StockBatch, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -24,6 +26,21 @@ export class MealMatrixDB extends Dexie {
       shoppingChecks: 'id, updatedAt',
       meta: 'key',
     })
+    // v2: Einlagerungen (Chargen). Bestehender Bestand wird zu je einer Einlagerung
+    // mit deterministischer ID, damit mehrere Geräte beim Upgrade dieselbe Charge erzeugen.
+    this.version(2)
+      .stores({ stockBatches: 'id, itemId, location, expiresOn, updatedAt' })
+      .upgrade(async (tx) => {
+        const items = (await tx.table('prepItems').toArray()) as PrepItem[]
+        const batches = items.filter((i) => !i.deletedAt && i.portionsAvailable > 0).map(initialBatchFor)
+        await tx.table('stockBatches').bulkPut(batches)
+        await tx
+          .table('prepItems')
+          .toCollection()
+          .modify((item: PrepItem) => {
+            item.kind ??= 'prep'
+          })
+      })
   }
 }
 

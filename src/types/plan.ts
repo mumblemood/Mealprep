@@ -32,6 +32,13 @@ export interface PlannedMeal extends SyncMeta {
 export interface PrepConsumption {
   prepItemId: ID
   units: number
+  /** Aus welchen Einlagerungen abgebucht wurde (für „Rückgängig“). */
+  batches?: BatchConsumption[]
+}
+
+export interface BatchConsumption {
+  batchId: ID
+  units: number
 }
 
 export const MEAL_SLOTS: MealSlot[] = ['lunch', 'dinner']
