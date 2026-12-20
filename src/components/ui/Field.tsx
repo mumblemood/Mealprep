@@ -1,11 +1,11 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 
 const INPUT =
-  'w-full min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-base outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700/20'
+  'w-full min-w-0 min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-base outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700/20'
 
 export function Field({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <label className={`flex flex-col gap-1 text-sm ${className}`}>
+    <label className={`flex min-w-0 flex-col gap-1 text-sm ${className}`}>
       <span className="font-medium text-stone-600">{label}</span>
       {children}
     </label>

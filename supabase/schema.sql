@@ -29,7 +29,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['prep_items', 'recipes', 'planned_meals', 'shopping_checks'] loop
+  foreach t in array array['prep_items', 'recipes', 'planned_meals', 'shopping_checks', 'stock_batches'] loop
     execute format($f$
       create table if not exists public.%1$I (
         space_id          text        not null check (char_length(space_id) >= 16),

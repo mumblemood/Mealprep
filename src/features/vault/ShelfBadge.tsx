@@ -16,3 +16,7 @@ export function ShelfBadge({ status }: { status: ShelfStatus }) {
     </span>
   )
 }
+
+export function ShelfDot({ status }: { status: ShelfStatus }) {
+  return <span className={`size-2.5 shrink-0 rounded-full ${DOT[status]}`} title={SHELF_STATUS_LABELS[status]} aria-hidden />
+}

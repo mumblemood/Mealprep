@@ -41,11 +41,38 @@ describe('snapshot & merge', () => {
   it('übernimmt nur neuere Datensätze (Last-Write-Wins)', async () => {
     await seedIfNeeded(db)
     const current = (await db.prepItems.get(SEED_PREP_IDS.curry))!
-    const older = { ...current, portionsAvailable: 99, updatedAt: '2000-01-01T00:00:00.000Z' }
-    const newer = { ...current, id: SEED_PREP_IDS.pilz, portionsAvailable: 7, updatedAt: '2999-01-01T00:00:00.000Z' }
+    const older = { ...current, name: 'Alt', updatedAt: '2000-01-01T00:00:00.000Z' }
+    const newer = { ...current, id: SEED_PREP_IDS.pilz, name: 'Neu', updatedAt: '2999-01-01T00:00:00.000Z' }
     const written = await mergeTables(db, { prepItems: [older, newer] })
     expect(written).toBe(1)
-    expect((await db.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(4)
-    expect((await db.prepItems.get(SEED_PREP_IDS.pilz))!.portionsAvailable).toBe(7)
+    expect((await db.prepItems.get(SEED_PREP_IDS.curry))!.name).toBe('Curry-Würfel')
+    expect((await db.prepItems.get(SEED_PREP_IDS.pilz))!.name).toBe('Neu')
+    // Bestand bleibt aus den lokalen Einlagerungen abgeleitet (Pilz: 3)
+    expect((await db.prepItems.get(SEED_PREP_IDS.pilz))!.portionsAvailable).toBe(3)
+  })
+
+  it('importiert ältere Sicherungen ohne Einlagerungen', async () => {
+    await seedIfNeeded(db)
+    const snap = await createSnapshot(db)
+    const { stockBatches: _s, ...legacy } = snap
+    expect(isSnapshot({ ...legacy, schemaVersion: 1 })).toBe(true)
+  })
+
+  it('migriert den Bestand aus Version 1 in Einlagerungen', async () => {
+    const name = `migrate-${crypto.randomUUID()}`
+    const { default: Dexie } = await import('dexie')
+    const v1 = new Dexie(name)
+    v1.version(1).stores({ prepItems: 'id, name, category, frozenDate, updatedAt', recipes: 'id', plannedMeals: 'id', shoppingChecks: 'id', meta: 'key' })
+    await v1.table('prepItems').bulkPut([
+      { id: 'p1', name: 'Linsen', portionsAvailable: 5, unit: 'Portionen', frozenDate: '2026-12-01', shelfLifeDays: 90, category: 'Proteine', updatedAt: '2026-12-01T00:00:00.000Z' },
+      { id: 'p2', name: 'Leer', portionsAvailable: 0, unit: 'Portionen', frozenDate: '2026-12-01', shelfLifeDays: 90, category: 'Proteine', updatedAt: '2026-12-01T00:00:00.000Z' },
+    ])
+    v1.close()
+    const migrated = new MealMatrixDB(name)
+    const batches = await migrated.stockBatches.toArray()
+    expect(batches).toHaveLength(1)
+    expect(batches[0]).toMatchObject({ id: 'batch-p1', itemId: 'p1', quantity: 5, expiresOn: '2027-03-01', location: 'freezer' })
+    expect((await migrated.prepItems.get('p1'))!.kind).toBe('prep')
+    await migrated.delete()
   })
 })

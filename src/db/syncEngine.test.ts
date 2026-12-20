@@ -5,6 +5,8 @@ import { seedIfNeeded } from './seed'
 import { createSyncAdapter, emptyTables, LocalSyncAdapter, SupabaseSyncAdapter } from './syncAdapter'
 import { generateSpaceId, loadSyncConfig, META, runSync, saveSyncConfig } from './syncEngine'
 import { SEED_PREP_IDS } from '../seed/initialData'
+import { initialBatchId } from './stockMigration'
+import { storeBatch } from './repositories'
 
 /** In-Memory-„Server“ mit Last-Write-Wins und Server-Cursor. */
 class FakeRemote implements SyncAdapter {
@@ -48,19 +50,37 @@ describe('runSync', () => {
     const remote = new FakeRemote()
     await seedIfNeeded(a)
     const first = await runSync(a, remote)
-    expect(first.pushed).toBe(7)
+    expect(first.pushed).toBe(10) // 3 Basen, 4 Rezepte, 3 Einlagerungen
 
     await runSync(b, remote)
     expect(await b.recipes.count()).toBe(4)
     expect((await b.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(4)
 
-    // Gerät B ändert später → gewinnt
-    await b.prepItems.update(SEED_PREP_IDS.curry, { portionsAvailable: 1, updatedAt: '2999-01-01T00:00:00.000Z' })
+    // Gerät B ändert dieselbe Einlagerung später → gewinnt
+    const batchId = initialBatchId(SEED_PREP_IDS.curry)
+    await b.stockBatches.update(batchId, { quantity: 1, updatedAt: '2999-01-01T00:00:00.000Z' })
     // Gerät A ändert früher → verliert
-    await a.prepItems.update(SEED_PREP_IDS.curry, { portionsAvailable: 9, updatedAt: '2998-01-01T00:00:00.000Z' })
+    await a.stockBatches.update(batchId, { quantity: 9, updatedAt: '2998-01-01T00:00:00.000Z' })
     await runSync(b, remote)
     await runSync(a, remote)
+    expect((await a.stockBatches.get(batchId))!.quantity).toBe(1)
+    // Bestand des Lebensmittels wird aus den Einlagerungen neu berechnet
     expect((await a.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(1)
+  })
+
+  it('behält Einlagerungen, die auf zwei Geräten gleichzeitig angelegt wurden', async () => {
+    const remote = new FakeRemote()
+    await seedIfNeeded(a)
+    await runSync(a, remote)
+    await runSync(b, remote)
+    const base = { itemId: SEED_PREP_IDS.curry, storedDate: '2026-12-20', expiresOn: '2027-03-20', location: 'freezer', source: 'selfmade' } as const
+    await storeBatch({ ...base, quantity: 2 }, a)
+    await storeBatch({ ...base, quantity: 3 }, b)
+    await runSync(a, remote)
+    await runSync(b, remote)
+    await runSync(a, remote)
+    expect((await a.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(9)
+    expect((await b.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(9)
   })
 
   it('pusht beim zweiten Lauf nur Änderungen', async () => {
