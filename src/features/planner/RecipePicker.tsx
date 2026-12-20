@@ -1,0 +1,139 @@
+import { useMemo, useState } from 'react'
+import { Check, Clock, History, Plus, Search, Snowflake, X } from 'lucide-react'
+import type { BaseDiet, Recipe } from '../../types'
+import { nominalDuration } from '../../lib/recipeValidation'
+import { recentlyPlanned, searchRecipes } from '../../lib/recipeSearch'
+import { DietBadge } from '../recipes/DietBadge'
+
+type DietFilter = 'all' | BaseDiet
+
+interface Props {
+  recipes: Recipe[]
+  lastPlanned: Map<string, string>
+  selectedId: string
+  onSelect: (recipe: Recipe) => void
+  onCreate: (name: string) => void
+}
+
+function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected: boolean; onSelect: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${
+          selected ? 'border-green-700 bg-green-50' : 'border-stone-200 bg-white hover:border-green-700'
+        }`}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium leading-snug">{recipe.name}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-600">
+            <DietBadge diet={recipe.baseDiet} />
+            {recipe.steps.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="size-3.5" aria-hidden /> {nominalDuration(recipe)} Min.
+              </span>
+            )}
+            {recipe.usablePrepBases.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-sky-700">
+                <Snowflake className="size-3.5" aria-hidden /> Pre-Prep
+              </span>
+            )}
+          </span>
+        </span>
+        {selected && <Check className="size-5 shrink-0 text-green-800" aria-hidden />}
+      </button>
+    </li>
+  )
+}
+
+/** Durchsuchbare Rezeptauswahl für den Planer, mit „Zuletzt geplant“ und Schnell-Anlage. */
+export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCreate }: Props) {
+  const [query, setQuery] = useState('')
+  const [diet, setDiet] = useState<DietFilter>('all')
+
+  const pool = useMemo(() => recipes.filter((r) => diet === 'all' || r.baseDiet === diet), [recipes, diet])
+  const results = useMemo(() => searchRecipes(pool, query, lastPlanned), [pool, query, lastPlanned])
+  const searching = query.trim() !== ''
+  const recent = searching ? [] : recentlyPlanned(pool, lastPlanned)
+  const rest = searching ? results : [...pool].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <label className="relative min-w-48 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Name, Zutat oder Tag"
+            aria-label="Rezept suchen"
+            className="min-h-11 w-full rounded-xl border border-stone-300 bg-white pl-9 pr-10 outline-none focus:border-green-700 [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Suche leeren"
+              onClick={() => setQuery('')}
+              className="absolute right-0 top-0 inline-flex size-11 items-center justify-center text-stone-500"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </label>
+        <div className="flex rounded-xl bg-stone-200 p-1 text-sm" role="group" aria-label="Basis filtern">
+          {(['all', 'vegetarian', 'vegan'] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={diet === d}
+              onClick={() => setDiet(d)}
+              className={`rounded-lg px-3 py-1.5 font-medium ${diet === d ? 'bg-white shadow-sm' : 'text-stone-600'}`}
+            >
+              {d === 'all' ? 'Alle' : d === 'vegan' ? 'Vegan' : 'Vegetarisch'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => onCreate(query)}
+        className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-dashed border-green-700/50 px-3 text-left text-sm font-medium text-green-800 hover:bg-green-50"
+      >
+        <Plus className="size-4 shrink-0" />
+        {searching ? <span>Neues Rezept „{query.trim()}“ anlegen</span> : <span>Neues Rezept anlegen</span>}
+      </button>
+
+      {recent.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-stone-500">
+            <History className="size-3.5" aria-hidden /> Zuletzt geplant
+          </p>
+          <ul className="space-y-1.5" aria-label="Zuletzt geplant">
+            {recent.map((r) => (
+              <RecipeOption key={r.id} recipe={r} selected={r.id === selectedId} onSelect={() => onSelect(r)} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        {!searching && recent.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Alle Rezepte</p>}
+        {rest.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500">
+            {searching ? 'Kein Rezept gefunden.' : 'Noch keine Rezepte.'}
+          </p>
+        ) : (
+          <ul className="space-y-1.5" aria-label={searching ? 'Suchergebnisse' : 'Alle Rezepte'}>
+            {rest.map((r) => (
+              <RecipeOption key={r.id} recipe={r} selected={r.id === selectedId} onSelect={() => onSelect(r)} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}

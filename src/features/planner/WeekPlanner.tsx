@@ -38,7 +38,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const openNew = (date: string, slot: MealSlot) =>
     setEditing({
       isNew: true,
-      draft: { id: newId(), date, slot, recipeId: recipes[0]?.id ?? '', servings: recipes[0]?.servings ?? 2, addonSelections: [], usePrepBase: false },
+      draft: { id: newId(), date, slot, recipeId: '', servings: 2, addonSelections: [], usePrepBase: false },
     })
 
   return (
