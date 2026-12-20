@@ -1,0 +1,38 @@
+name: Supabase-Schema einspielen
+
+# Spielt supabase/schema.sql automatisch ein, sobald es sich auf main ändert
+# (oder per Hand über "Run workflow"). Das Skript ist idempotent.
+# Benötigt das Repository-Secret SUPABASE_DB_URL: Postgres-Connection-String des
+# "Session pooler" aus Supabase (Project Settings → Database → Connect), z. B.
+# postgresql://postgres.<ref>:<passwort>@aws-0-<region>.pooler.supabase.com:5432/postgres
+# Ohne Secret wird der Lauf übersprungen statt rot zu werden.
+
+on:
+  push:
+    branches: [main]
+    paths: [supabase/schema.sql]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-schema
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Schema anwenden
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::warning::Secret SUPABASE_DB_URL fehlt – Schema wurde nicht eingespielt."
+            exit 0
+          fi
+          psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --single-transaction --file supabase/schema.sql
+          echo "Schema eingespielt. Tabellen:"
+          psql "$SUPABASE_DB_URL" --no-psqlrc -At -c "select table_name from information_schema.tables where table_schema = 'public' order by 1"

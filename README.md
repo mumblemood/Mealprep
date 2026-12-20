@@ -38,6 +38,7 @@ Ohne Konfiguration läuft MealMatrix im **Local-Modus**: alles bleibt in Indexed
 Für automatischen Sync über Supabase:
 
 1. Supabase-Projekt anlegen und `supabase/schema.sql` im **SQL-Editor** ausführen (idempotent, kann erneut laufen).
+   Automatisch: Repository-Secret `SUPABASE_DB_URL` (Connection-String des *Session pooler*, Project Settings → Database → Connect) anlegen. Dann spielt `.github/workflows/supabase-schema.yml` das Schema bei jeder Änderung auf `main` ein; einmalig von Hand über Actions → „Supabase-Schema einspielen“ → *Run workflow*.
 2. Projekt-URL und **anon public key** unter *Project Settings → API* kopieren.
 3. In der App unter **Sync** URL und Key eintragen (oder per `.env.local` als `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` vorbelegen), eine **Sync-Raum-ID** erzeugen, „Sync aktivieren“ und speichern.
 4. Auf jedem weiteren Gerät dieselben Werte inkl. Sync-Raum-ID eintragen.
