@@ -1,0 +1,74 @@
+import { useEffect } from 'react'
+import { BookHeart, Blocks, Refrigerator, type LucideIcon } from 'lucide-react'
+import { db } from '../../db'
+import { BUILDING_BLOCKS } from '../../seed/modules'
+import { decodeCombo } from '../../lib/comboShare'
+import { navigate } from '../../lib/useHashRoute'
+import { BuilderView } from './BuilderView'
+import { ComboBook } from './ComboBook'
+import { ComboCookView } from './ComboCookView'
+import { FridgeRadar } from './FridgeRadar'
+import { useComboDraft } from './useComboDraft'
+
+const TABS: { id: '' | 'radar' | 'book'; label: string; icon: LucideIcon }[] = [
+  { id: '', label: 'Baukasten', icon: Blocks },
+  { id: 'radar', label: 'Kühlschrank', icon: Refrigerator },
+  { id: 'book', label: 'Rezeptbuch', icon: BookHeart },
+]
+
+/**
+ * Bauküche-Startscreen. Routen:
+ * `#/build` Baukasten · `#/build/c/<code>[/<savedId>]` Kombi laden (Teilen-Link) ·
+ * `#/build/cook/<code>` Koch-Modus · `#/build/radar` · `#/build/book`.
+ */
+export function BuilderPage({ params }: { params: string[] }) {
+  const [draft, setDraft] = useComboDraft()
+  const [view = '', code, savedId] = params
+
+  // Teilen-Link / Rezeptbuch → in den Entwurf übernehmen
+  useEffect(() => {
+    if (view !== 'c' || !code) return
+    const state = decodeCombo(code, BUILDING_BLOCKS)
+    if (state) setDraft({ ...state, savedId: undefined, savedName: undefined })
+    if (state && savedId)
+      void db.savedCombos.get(savedId).then((c) => c && !c.deletedAt && setDraft({ savedId: c.id, savedName: c.name }))
+    navigate('build')
+  }, [view, code, savedId, setDraft])
+
+  if (view === 'cook' && code) {
+    const state = decodeCombo(code, BUILDING_BLOCKS)
+    if (state) return <ComboCookView state={state} />
+  }
+
+  const active = view === 'radar' || view === 'book' ? view : ''
+  return (
+    <div className="space-y-5">
+      <nav aria-label="Bauküche" className="grid grid-cols-3 gap-1 rounded-full bg-chalk-200 p-1">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id || 'build'}
+            type="button"
+            aria-current={active === id ? 'page' : undefined}
+            onClick={() => (id ? navigate('build', id) : navigate('build'))}
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-colors ${
+              active === id ? 'bg-white text-olive shadow-sm' : 'text-olive-500'
+            }`}
+          >
+            <Icon className="size-4" aria-hidden /> {label}
+          </button>
+        ))}
+      </nav>
+      {active === '' && <BuilderView draft={draft} setDraft={setDraft} />}
+      {active === 'radar' && (
+        <FridgeRadar
+          draft={draft}
+          onUse={(picks) => {
+            setDraft({ picks, savedId: undefined, savedName: undefined })
+            navigate('build')
+          }}
+        />
+      )}
+      {active === 'book' && <ComboBook />}
+    </div>
+  )
+}

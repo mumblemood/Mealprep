@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { MetaEntry, PlannedMeal, PrepItem, Recipe, ShoppingCheck, StockBatch } from '../types'
+import type { MetaEntry, PlannedMeal, PrepItem, Recipe, SavedCombo, ShoppingCheck, StockBatch } from '../types'
 import { initialBatchFor } from './stockMigration'
 
 export const DB_NAME = 'mealmatrix'
@@ -16,6 +16,7 @@ export class MealMatrixDB extends Dexie {
   shoppingChecks!: EntityTable<ShoppingCheck, 'id'>
   meta!: EntityTable<MetaEntry, 'key'>
   stockBatches!: EntityTable<StockBatch, 'id'>
+  savedCombos!: EntityTable<SavedCombo, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -41,6 +42,8 @@ export class MealMatrixDB extends Dexie {
             item.kind ??= 'prep'
           })
       })
+    // v3: Bauküche – gespeicherte Baustein-Kombinationen (Rezeptbuch).
+    this.version(3).stores({ savedCombos: 'id, name, updatedAt' })
   }
 }
 

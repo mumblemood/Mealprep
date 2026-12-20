@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export const ROUTES = ['vault', 'recipes', 'planner', 'shopping', 'settings'] as const
+export const ROUTES = ['build', 'vault', 'recipes', 'planner', 'shopping', 'settings'] as const
 export type Route = (typeof ROUTES)[number]
 
 export interface Location {
@@ -11,7 +11,7 @@ export interface Location {
 
 export function parseHash(hash: string): Location {
   const [name = '', ...params] = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
-  const route = (ROUTES as readonly string[]).includes(name) ? (name as Route) : 'vault'
+  const route = (ROUTES as readonly string[]).includes(name) ? (name as Route) : 'build'
   return { route, params: route === name ? params : [] }
 }
 

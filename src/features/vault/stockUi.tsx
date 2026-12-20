@@ -1,6 +1,7 @@
 import { Package, Refrigerator, Snowflake, type LucideIcon } from 'lucide-react'
 import type { StorageLocation } from '../../types'
 import { parseISODate } from '../../lib/dates'
+import { chipClass } from '../../components/ui/Chip'
 
 export const LOCATION_ICONS: Record<StorageLocation, LucideIcon> = {
   freezer: Snowflake,
@@ -43,9 +44,7 @@ export function ChipRow<T extends string>({
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-medium ${
-            value === o.id ? 'bg-green-800 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-300'
-          }`}
+          className={chipClass(value === o.id)}
         >
           {o.label} {o.count !== undefined && <span className="opacity-70">{o.count}</span>}
         </button>

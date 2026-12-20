@@ -1,0 +1,126 @@
+import { ArrowLeftRight, Leaf, Package } from 'lucide-react'
+import { SLOT_LABELS, type BuildingBlock, type Slot } from '../../types'
+import { scaledPortion } from '../../lib/combo'
+
+export interface CarouselCard {
+  block: BuildingBlock
+  /** Match-Score, wenn dieser Baustein gewählt würde. */
+  score: number
+  /** Bester Baustein für den gewählten Fokus. */
+  top: boolean
+  inStock: boolean
+}
+
+interface Props {
+  slot: Slot
+  cards: CarouselCard[]
+  selectedId?: string
+  servings: number
+  optional?: boolean
+  onSelect: (id: string | undefined) => void
+  onSwap: () => void
+}
+
+const METHOD_HINT: Record<BuildingBlock['method'], string> = {
+  raw: 'roh',
+  boil: 'kochen',
+  steep: 'quellen',
+  pan: 'Pfanne',
+  oven: 'Ofen',
+}
+
+/** Horizontales Slot-Karussell: wischen, antippen, einrasten. */
+export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSelect, onSwap }: Props) {
+  const selected = cards.find((c) => c.block.id === selectedId)?.block
+  return (
+    <section aria-label={SLOT_LABELS[slot]} className="animate-rise">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="flex items-baseline gap-2">
+          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-olive-500">{SLOT_LABELS[slot]}</span>
+          {selected ? (
+            <span className="font-display text-lg leading-none">{selected.name}</span>
+          ) : (
+            <span className="text-sm text-olive-500">{optional ? 'optional' : 'noch wählen'}</span>
+          )}
+        </h3>
+        {selected && (
+          <button
+            type="button"
+            onClick={onSwap}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-terra-600 hover:bg-terra-50"
+          >
+            <ArrowLeftRight className="size-4" aria-hidden /> Tauschen
+          </button>
+        )}
+      </div>
+      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 pt-1" role="listbox" aria-label={`${SLOT_LABELS[slot]} wählen`}>
+        {optional && (
+          <button
+            type="button"
+            role="option"
+            aria-selected={!selectedId}
+            onClick={() => onSelect(undefined)}
+            className={`flex w-24 shrink-0 snap-start flex-col items-center justify-center rounded-2xl p-3 text-sm ${
+              !selectedId ? 'bg-white ring-2 ring-inset ring-terra' : 'bg-chalk-200/60 text-olive-500 ring-1 ring-inset ring-chalk-300'
+            }`}
+          >
+            Ohne
+          </button>
+        )}
+        {cards.map(({ block, score, top, inStock }) => {
+          const active = block.id === selectedId
+          return (
+            <button
+              key={block.id}
+              type="button"
+              role="option"
+              aria-selected={active}
+              onClick={() => onSelect(block.id)}
+              className={`group relative flex w-40 shrink-0 snap-start flex-col rounded-2xl bg-white p-3 text-left transition-transform active:scale-[0.97] ${
+                active ? 'shadow-[0_6px_20px_-8px_rgba(224,109,83,.55)] ring-2 ring-inset ring-terra' : 'ring-1 ring-inset ring-chalk-300'
+              }`}
+            >
+              <span className="flex items-start justify-between">
+                <span
+                  aria-hidden
+                  className="size-11 rounded-full shadow-[inset_-4px_-6px_10px_rgba(0,0,0,.12),0_4px_8px_-4px_rgba(36,59,46,.4)]"
+                  style={{ background: `radial-gradient(circle at 35% 30%, #fff8, transparent 55%), ${block.color}` }}
+                />
+                {!active && score > 0 && (
+                  <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${score >= 80 ? 'bg-citrus/70' : score >= 60 ? 'bg-citrus-50' : 'bg-terra-50 text-terra-600'}`}>
+                    {score} %
+                  </span>
+                )}
+              </span>
+              <span className="mt-2 font-display text-[17px] leading-tight">{block.name}</span>
+              <span className="mt-0.5 line-clamp-2 text-xs text-olive-500">{block.tagline}</span>
+              <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-2 text-[11px] tabular-nums text-olive-700">
+                <span>{block.nutrition.kcal} kcal</span>
+                <span>{block.nutrition.protein} g P</span>
+                <span>{block.costPerPortion.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}</span>
+              </span>
+              <span className="mt-1 flex flex-wrap gap-1 text-[10px] font-medium">
+                {active && <span className="rounded bg-chalk-200 px-1.5 py-0.5">{scaledPortion(block, servings)}</span>}
+                <span className="rounded bg-chalk-200 px-1.5 py-0.5">
+                  {METHOD_HINT[block.method]}
+                  {block.cookMinutes > 0 ? ` · ${block.cookMinutes} Min.` : ''}
+                </span>
+                {block.diet === 'vegan' && (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-[#E7F0E3] px-1.5 py-0.5 text-[#2F6B3A]">
+                    <Leaf className="size-3" aria-hidden /> vegan
+                  </span>
+                )}
+                {top && <span className="rounded bg-citrus px-1.5 py-0.5">Top-Fokus</span>}
+                {inStock && (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-olive px-1.5 py-0.5 text-chalk">
+                    <Package className="size-3" aria-hidden /> Vorrat
+                  </span>
+                )}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}

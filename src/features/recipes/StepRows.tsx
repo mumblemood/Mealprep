@@ -4,6 +4,7 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Field, NumberInput, Select, TextArea, TextInput } from '../../components/ui/Field'
 import { newId } from '../../lib/ids'
 import { move, removeAt, updateAt } from './listUtils'
+import { chipClass } from '../../components/ui/Chip'
 
 interface Props {
   value: RecipeStep[]
@@ -123,7 +124,7 @@ export function StepRows({ value, onChange, prepBases, addons }: Props) {
                             }),
                           )
                         }
-                        className={`rounded-full px-2.5 py-1 text-xs ${active ? 'bg-green-800 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-300'}`}
+                        className={chipClass(active, 'sm')}
                       >
                         {other.title || 'Ohne Titel'}
                       </button>

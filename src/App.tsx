@@ -3,6 +3,7 @@ import { db, seedBaukastenIfNeeded, seedIfNeeded } from './db'
 import { AppShell } from './components/AppShell'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { initSync } from './db/sync'
+import { BuilderPage } from './features/builder/BuilderPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { PrepVault } from './features/vault/PrepVault'
 import { RecipesPage } from './features/recipes/RecipesPage'
@@ -24,10 +25,11 @@ export default function App() {
       })
   }, [])
 
-  if (!ready) return <p className="p-6 text-stone-500">Lade Daten …</p>
+  if (!ready) return <p className="p-6 text-olive-500">Lade Daten …</p>
 
   return (
     <AppShell route={route} onNavigate={(r) => navigate(r)}>
+      {route === 'build' && <BuilderPage params={params} />}
       {route === 'vault' && <PrepVault />}
       {route === 'recipes' && <RecipesPage params={params} />}
       {route === 'planner' && <WeekPlanner params={params} />}

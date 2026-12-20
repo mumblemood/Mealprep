@@ -1,8 +1,47 @@
 @import "tailwindcss";
 
+/* Bauküche: Kreideweiß als Fläche, Olivgrün für Typografie, Terrakotta für Aktionen, Zitrus für Match-Badges. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
+
+  --color-chalk: #FAF8F5;
+  --color-chalk-200: #F1ECE4;
+  --color-chalk-300: #E5DED3;
+  --color-olive: #243B2E;
+  --color-olive-700: #3A5444;
+  --color-olive-500: #6B7F71;
+  --color-terra: #E06D53;
+  --color-terra-600: #C9573F;
+  --color-terra-50: #FCEEE9;
+  --color-citrus: #E9C46A;
+  --color-citrus-50: #FBF3DC;
+
+  --animate-snap: snap 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-rise: rise 260ms ease-out;
+
+  @keyframes snap {
+    0% { transform: scale(1.35) translateY(-10px); opacity: 0; }
+    70% { transform: scale(0.96); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+  @keyframes rise {
+    from { transform: translateY(6px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
 }
 
 html, body, #root { min-height: 100%; }
-body { padding-bottom: env(safe-area-inset-bottom); }
+body {
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-chalk);
+  color: var(--color-olive);
+}
+
+/* Horizontale Karussells ohne sichtbare Scrollleiste */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

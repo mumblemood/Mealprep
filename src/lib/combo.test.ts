@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest'
+import { BUILDING_BLOCKS, DEFAULT_PICKS } from '../seed/modules'
+import { SLOTS } from '../types'
+import {
+  batchSplit,
+  comboCost,
+  comboNutrition,
+  flavorMatch,
+  fridgeSuggestions,
+  isComplete,
+  matchForPicks,
+  matchesFridge,
+  pickedBlocks,
+  rankForFocus,
+  swapOptions,
+  tagsFromStock,
+} from './combo'
+
+const C = BUILDING_BLOCKS
+const blocks = (...ids: string[]) => ids.map((id) => C.find((b) => b.id === id)!)
+
+describe('Katalog', () => {
+  it('hat eindeutige IDs und jeden Slot mehrfach besetzt', () => {
+    expect(new Set(C.map((b) => b.id)).size).toBe(C.length)
+    for (const slot of SLOTS) expect(C.filter((b) => b.slot === slot).length).toBeGreaterThanOrEqual(5)
+    for (const b of C) expect(b.fridgeTags.length).toBeGreaterThan(0)
+  })
+  it('Standard-Kombi ist vollständig', () => {
+    expect(isComplete(DEFAULT_PICKS, C)).toBe(true)
+  })
+})
+
+describe('flavorMatch', () => {
+  it('bewertet eine stimmige mediterran-orientalische Bowl hoch', () => {
+    const m = matchForPicks(DEFAULT_PICKS, C)
+    expect(m.score).toBeGreaterThanOrEqual(85)
+    expect(m.label).toMatch(/Orientalisch|Mediterran/)
+    expect(m.warnings.filter((w) => w.severity === 'conflict')).toHaveLength(0)
+  })
+
+  it('warnt vor Kimchi + Sahne und senkt den Score', () => {
+    const good = flavorMatch(blocks('b-jasminreis', 'p-tofu', 'v-kimchi', 's-erdnuss', 'f-sesam'))
+    const bad = flavorMatch(blocks('b-jasminreis', 'p-tofu', 'v-kimchi', 's-sahne', 'f-sesam'))
+    expect(bad.warnings.some((w) => w.severity === 'conflict' && w.text.includes('Kimchi'))).toBe(true)
+    expect(bad.score).toBeLessThan(good.score - 15)
+  })
+
+  it('warnt bei doppelter Schärfe erst ab Schärfegrad 2', () => {
+    const b = blocks('b-jasminreis', 'p-tofu', 'v-kimchi', 's-gochujang')
+    expect(flavorMatch(b, 1).warnings.some((w) => w.text.startsWith('Sehr scharf'))).toBe(false)
+    expect(flavorMatch(b, 3).warnings.some((w) => w.text.startsWith('Sehr scharf'))).toBe(true)
+  })
+
+  it('benennt Fusionen', () => {
+    const m = flavorMatch(blocks('b-wrap', 'p-bohnen', 'v-mais', 's-pico'))
+    expect(m.label).toBe('Mexikanisch')
+  })
+
+  it('ist ohne Auswahl offen', () => {
+    expect(flavorMatch([]).score).toBe(0)
+  })
+})
+
+describe('Nährwerte & Fokus', () => {
+  it('High Protein erhöht den Proteinanteil', () => {
+    const b = pickedBlocks(DEFAULT_PICKS, C)
+    const normal = comboNutrition(b)
+    const hp = comboNutrition(b, 'protein')
+    expect(hp.protein).toBeGreaterThan(normal.protein)
+    expect(hp.protein / hp.kcal).toBeGreaterThan(normal.protein / normal.kcal)
+    expect(comboCost(b)).toBeGreaterThan(0)
+  })
+
+  it('Budget sortiert billige Proteine nach vorn', () => {
+    const ranked = rankForFocus(C.filter((b) => b.slot === 'protein'), 'budget')
+    expect(ranked[0]!.costPerPortion).toBeLessThanOrEqual(ranked[ranked.length - 1]!.costPerPortion)
+    expect(ranked.at(-1)!.id).toBe('p-lachs')
+  })
+})
+
+describe('swapOptions', () => {
+  const picks = { base: 'b-jasminreis', protein: 'p-lachs', veg: 'v-gurke', sauce: 's-teriyaki' }
+  it('liefert vegane Alternativen ohne den aktuellen Baustein', () => {
+    const opts = swapOptions(picks, 'protein', 'vegan', C)
+    expect(opts.length).toBeGreaterThan(0)
+    expect(opts.every((o) => o.block.diet === 'vegan' && o.block.id !== 'p-lachs')).toBe(true)
+  })
+  it('günstiger sortiert nach Ersparnis', () => {
+    const opts = swapOptions(picks, 'protein', 'cheaper', C)
+    expect(opts.every((o) => o.costDelta < 0)).toBe(true)
+    expect(opts[0]!.costDelta).toBeLessThanOrEqual(opts.at(-1)!.costDelta)
+  })
+  it('allergenfrei filtert Allergene', () => {
+    expect(swapOptions(picks, 'sauce', 'allergenFree', C).every((o) => o.block.allergens.length === 0)).toBe(true)
+  })
+})
+
+describe('Kühlschrank-Radar', () => {
+  it('erkennt Stichworte unscharf', () => {
+    expect(matchesFridge(blocks('p-haehnchen')[0]!, ['Hähnchen'])).toBe(true)
+    expect(matchesFridge(blocks('v-paprika')[0]!, ['spinat'])).toBe(false)
+  })
+
+  it('verbraucht vorhandene Zutaten und nennt Ergänzungen', () => {
+    const s = fridgeSuggestions(['spinat', 'feta', 'kichererbsen'], C)
+    expect(s).toHaveLength(3)
+    const first = s[0]!
+    expect(first.used.length).toBeGreaterThanOrEqual(2)
+    expect(first.missing.every((b) => !['v-spinat', 'p-feta', 'p-kichererbsen'].includes(b.id))).toBe(true)
+    expect(isComplete(first.picks, C)).toBe(true)
+  })
+
+  it('übernimmt Stichworte aus dem Vorrat', () => {
+    expect(tagsFromStock(['Tofu natur', 'Basmati'], C)).toContain('tofu')
+  })
+})
+
+describe('batchSplit', () => {
+  it('serviert dreimal unterschiedlich', () => {
+    const days = batchSplit(DEFAULT_PICKS, C)
+    expect(days.map((d) => d.title)).toEqual(['Bowl', 'Wrap', 'Salat'])
+    expect(days[1]!.picks.protein).toBe(DEFAULT_PICKS.protein)
+    expect(days[2]!.picks.base).toBe('b-blattsalat')
+  })
+})
