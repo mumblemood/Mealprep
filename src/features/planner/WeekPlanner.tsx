@@ -12,6 +12,7 @@ import { minutesSavedWithPrepBases } from '../../lib/schedule'
 import { navigate } from '../../lib/useHashRoute'
 import { formatDay, formatRange, formatWeekday, isoWeekNumber, startOfWeek, weekDates } from '../../lib/week'
 import { MealEditor } from './MealEditor'
+import { useDefaultServingsOr } from '../settings/useDefaultServings'
 
 export function WeekPlanner({ params }: { params: string[] }) {
   const today = toISODate(new Date())
@@ -23,6 +24,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const recipes = useLiveQuery(() => listRecipes(), [])
   const prepList = useLiveQuery(() => listPrepItems(), [])
   const allMeals = useLiveQuery(() => listAllMeals(), [])
+  const defaultServings = useDefaultServingsOr()
   const [editing, setEditing] = useState<{ draft: Omit<PlannedMeal, 'updatedAt'>; isNew: boolean } | null>(null)
 
   const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
@@ -38,7 +40,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const openNew = (date: string, slot: MealSlot) =>
     setEditing({
       isNew: true,
-      draft: { id: newId(), date, slot, recipeId: '', servings: 2, addonSelections: [], usePrepBase: false },
+      draft: { id: newId(), date, slot, recipeId: '', servings: defaultServings, addonSelections: [], usePrepBase: false },
     })
 
   return (

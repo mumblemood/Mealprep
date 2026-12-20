@@ -9,6 +9,7 @@ import { ComboBook } from './ComboBook'
 import { ComboCookView } from './ComboCookView'
 import { FridgeRadar } from './FridgeRadar'
 import { useComboDraft } from './useComboDraft'
+import { useDefaultServings } from '../settings/useDefaultServings'
 
 const TABS: { id: '' | 'radar' | 'book'; label: string; icon: LucideIcon }[] = [
   { id: '', label: 'Baukasten', icon: Blocks },
@@ -24,6 +25,12 @@ const TABS: { id: '' | 'radar' | 'book'; label: string; icon: LucideIcon }[] = [
 export function BuilderPage({ params }: { params: string[] }) {
   const [draft, setDraft] = useComboDraft()
   const [view = '', code, savedId] = params
+  const defaultServings = useDefaultServings()
+
+  // Neue Standard-Portionen aus den Einstellungen übernehmen (einmal je geändertem Wert)
+  useEffect(() => {
+    if (defaultServings !== undefined && draft.baseServings !== defaultServings) setDraft({ servings: defaultServings, baseServings: defaultServings })
+  }, [defaultServings, draft.baseServings, setDraft])
 
   // Teilen-Link / Rezeptbuch → in den Entwurf übernehmen
   useEffect(() => {

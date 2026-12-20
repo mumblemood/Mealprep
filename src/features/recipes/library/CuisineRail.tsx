@@ -4,6 +4,7 @@ import type { Recipe } from '../../../types'
 import type { Facet } from '../../../lib/recipeFilter'
 import { CUISINES } from '../../../lib/recipeTags'
 import { recipeImageSrc } from '../../../lib/recipeImages'
+import { SCROLL_ROW, useDragScroll } from '../../../components/ui/useDragScroll'
 
 const TINT = new Map(CUISINES.map((c) => [`tag:${c.tag}`, c.tint]))
 
@@ -26,17 +27,18 @@ export function CuisineRail({
   onToggle: (key: string) => void
   onClear: () => void
 }) {
+  const railUl = useDragScroll<HTMLUListElement>()
   const anyActive = cuisines.some((c) => active.includes(c.key))
   return (
     <nav aria-label="Küchen" className="-mx-4 mb-3">
-      <ul className="no-scrollbar flex snap-x gap-1 overflow-x-auto px-4 pb-1 pt-1">
-        <li className="snap-start">
+      <ul ref={railUl} className={`${SCROLL_ROW} flex gap-1 px-4 pb-1 pt-1`}>
+        <li>
           <Tile label="Alle" sub="Küchen" active={!anyActive} onClick={onClear}>
             <span className="grid size-full place-items-center bg-olive text-2xl" aria-hidden>🍽️</span>
           </Tile>
         </li>
         {cuisines.map((c) => (
-          <li key={c.key} className="snap-start">
+          <li key={c.key}>
             <CuisineTile facet={c} preview={previews.get(c.key)} count={counts.get(c.key) ?? 0} active={active.includes(c.key)} onToggle={() => onToggle(c.key)} />
           </li>
         ))}

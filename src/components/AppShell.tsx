@@ -10,7 +10,7 @@ const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: 'recipes', label: 'Rezepte', icon: BookOpen },
   { route: 'planner', label: 'Planer', icon: CalendarDays },
   { route: 'shopping', label: 'Einkauf', icon: ShoppingCart },
-  { route: 'settings', label: 'Sync', icon: Settings },
+  { route: 'settings', label: 'Optionen', icon: Settings },
 ]
 
 interface Props {

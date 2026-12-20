@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { db } from '../../db'
+import { setDefaultServings } from '../../db/preferences'
 import { BuilderPage } from './BuilderPage'
 
 beforeEach(() => localStorage.clear())
@@ -27,5 +29,22 @@ describe('BuilderPage', () => {
     render(<BuilderPage params={['cook', 'b-jasminreis~p-tofu~v-gurke~s-erdnuss~f-sesam~2~1~balanced']} />)
     expect(screen.getByText('Während der Reis quillt:')).toBeTruthy()
     expect(screen.getByText(/Anrichten als Bowl/)).toBeTruthy()
+  })
+
+  it('würfelt per Zufallsknopf einen neuen, vollständigen Teller', () => {
+    render(<BuilderPage params={[]} />)
+    const before = JSON.parse(localStorage.getItem('baukueche.draft') ?? '{}').picks
+    fireEvent.click(screen.getByRole('button', { name: /Zufallsteller/ }))
+    const after = JSON.parse(localStorage.getItem('baukueche.draft') ?? '{}').picks
+    expect(after).not.toEqual(before)
+    expect(screen.getByRole('button', { name: /Kochen/ }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('übernimmt die Standard-Portionen aus den Einstellungen', async () => {
+    await db.open()
+    await setDefaultServings(4)
+    render(<BuilderPage params={[]} />)
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('baukueche.draft') ?? '{}').servings).toBe(4))
+    await db.meta.delete('pref.defaultServings')
   })
 })

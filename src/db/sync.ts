@@ -70,7 +70,7 @@ let hooksInstalled = false
 function installHooks() {
   if (hooksInstalled) return
   hooksInstalled = true
-  for (const table of [db.prepItems, db.recipes, db.plannedMeals, db.shoppingChecks, db.stockBatches, db.savedCombos]) {
+  for (const table of [db.prepItems, db.recipes, db.plannedMeals, db.shoppingChecks, db.stockBatches, db.savedCombos, db.shoppingExtras]) {
     table.hook('creating', () => {
       if (!syncing) requestSync()
     })

@@ -13,10 +13,13 @@ import { navigate } from '../../lib/useHashRoute'
 import { chipClass } from '../../components/ui/Chip'
 import { formatRange, startOfWeek, weekDates } from '../../lib/week'
 import { formatAmount } from '../recipes/listUtils'
+import { ShoppingExtras } from './ShoppingExtras'
+import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 
 export function ShoppingList({ params }: { params: string[] }) {
+  const presetRow = useDragScroll<HTMLDivElement>()
   const now = new Date()
   const today = toISODate(now)
   const thisWeek = weekDates(startOfWeek(now))
@@ -75,7 +78,7 @@ export function ShoppingList({ params }: { params: string[] }) {
         }
       />
 
-      <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div ref={presetRow} className={`${SCROLL_ROW} -mx-4 mb-3 flex gap-2 px-4 pb-1`}>
         {presets.map((p) => {
           const active = p.from === from && p.to === to
           return (
@@ -103,9 +106,11 @@ export function ShoppingList({ params }: { params: string[] }) {
         </div>
       </details>
 
+      <ShoppingExtras />
+
       {list.items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-500">
-          <p>Für diesen Zeitraum ist nichts einzukaufen.</p>
+          <p>Aus dem Wochenplan ist für diesen Zeitraum nichts einzukaufen.</p>
           <Button variant="secondary" className="mt-3" onClick={() => navigate('planner', from)}>
             Zum Wochenplaner
           </Button>
