@@ -3,6 +3,7 @@ import { LANE_LABELS } from '../../types'
 import type { ScheduledStep } from '../../lib/schedule'
 import { LANE_STYLE } from './laneStyles'
 import { StepTimerControl } from './StepTimerControl'
+import { LinkifiedText } from '../../components/ui/LinkifiedText'
 import type { CookSession } from './useCookSession'
 
 interface Props {
@@ -43,7 +44,7 @@ export function StepCard({ item, session, addonName, focus = false }: Props) {
             {addonName && <span className="rounded bg-amber-100 px-1.5 text-amber-800">Add-on: {addonName}</span>}
           </div>
           <h4 className={`mt-0.5 font-semibold leading-snug ${focus ? 'text-lg' : ''} ${done ? 'line-through' : ''}`}>{step.title}</h4>
-          {step.description && <p className={`mt-1 text-stone-600 ${focus ? 'text-base' : 'text-sm'}`}>{step.description}</p>}
+          {step.description && <p className={`mt-1 text-stone-600 ${focus ? 'text-base' : 'text-sm'}`}><LinkifiedText text={step.description} /></p>}
         </div>
       </div>
       {!done && (
