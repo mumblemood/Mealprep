@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react'
-import { Minus, Plus, Snowflake } from 'lucide-react'
+import { Minus, Pencil, Plus, Snowflake } from 'lucide-react'
 import { MEAL_SLOT_LABELS, type PlannedMeal, type PrepItem, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
-import { Field, Select } from '../../components/ui/Field'
 import { Switch } from '../../components/ui/Switch'
 import { deletePlannedMeal, savePlannedMeal } from '../../db/repositories'
 import { allocatePrep } from '../../lib/planning'
+import { lastPlannedDates } from '../../lib/recipeSearch'
 import { minutesSavedWithPrepBases } from '../../lib/schedule'
 import { formatLongDay } from '../../lib/week'
+import { DietBadge } from '../recipes/DietBadge'
 import { formatAmount } from '../recipes/listUtils'
+import { QuickRecipeForm } from './QuickRecipeForm'
+import { RecipePicker } from './RecipePicker'
 
 function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
   return (
@@ -36,8 +39,17 @@ interface Props {
 
 export function MealEditor({ draft, isNew, recipes, prepItems, allMeals, today, onDone }: Props) {
   const [meal, setMeal] = useState(draft)
-  const recipe = recipes.find((r) => r.id === meal.recipeId)
-  const recipeMap = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes])
+  // Frisch angelegtes Rezept, bis die Live-Query es nachliefert
+  const [created, setCreated] = useState<Recipe | null>(null)
+  const knownRecipes = useMemo(
+    () => (created && !recipes.some((r) => r.id === created.id) ? [...recipes, created] : recipes),
+    [recipes, created],
+  )
+  const recipe = knownRecipes.find((r) => r.id === meal.recipeId)
+  const [mode, setMode] = useState<'pick' | 'create' | 'details'>(recipe ? 'details' : 'pick')
+  const [newName, setNewName] = useState('')
+  const recipeMap = useMemo(() => new Map(knownRecipes.map((r) => [r.id, r])), [knownRecipes])
+  const lastPlanned = useMemo(() => lastPlannedDates(allMeals.filter((m) => m.id !== meal.id)), [allMeals, meal.id])
 
   // Bestand prüfen, als ob diese Mahlzeit die Basis verwenden würde
   const allocation = useMemo(() => {
@@ -49,9 +61,11 @@ export function MealEditor({ draft, isNew, recipes, prepItems, allMeals, today, 
   const available = allocation.length > 0 && allocation.every((a) => a.covered)
   const saved = recipe ? minutesSavedWithPrepBases(recipe, recipe.usablePrepBases.map((b) => b.prepItemId)) : 0
 
-  const changeRecipe = (id: string) => {
-    const next = recipes.find((r) => r.id === id)
-    setMeal((m) => ({ ...m, recipeId: id, servings: next?.servings ?? m.servings, addonSelections: [], usePrepBase: false }))
+  const chooseRecipe = (next: Recipe) => {
+    if (next.id !== meal.recipeId) {
+      setMeal((m) => ({ ...m, recipeId: next.id, servings: next.servings, addonSelections: [], usePrepBase: false }))
+    }
+    setMode('details')
   }
 
   const setAddon = (addonId: string, servings: number) =>
@@ -75,20 +89,55 @@ export function MealEditor({ draft, isNew, recipes, prepItems, allMeals, today, 
       <p className="text-sm text-stone-500">
         {formatLongDay(meal.date)} · {MEAL_SLOT_LABELS[meal.slot]}
       </p>
-      <Field label="Rezept">
-        <Select value={meal.recipeId} onChange={(e) => changeRecipe(e.target.value)}>
-          <option value="" disabled>
-            Rezept wählen …
-          </option>
-          {recipes.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {mode === 'create' && (
+        <QuickRecipeForm
+          initialName={newName}
+          onCancel={() => setMode('pick')}
+          onCreated={(r) => {
+            setCreated(r)
+            chooseRecipe(r)
+          }}
+        />
+      )}
 
-      {recipe && (
+      {mode === 'pick' && (
+        <>
+          <RecipePicker
+            recipes={knownRecipes}
+            lastPlanned={lastPlanned}
+            selectedId={meal.recipeId}
+            onSelect={chooseRecipe}
+            onCreate={(name) => {
+              setNewName(name)
+              setMode('create')
+            }}
+          />
+          {recipe && (
+            <div className="flex justify-end">
+              <Button variant="ghost" onClick={() => setMode('details')}>
+                Auswahl behalten
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      {mode === 'details' && recipe && (
+        <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-stone-500">Rezept</p>
+            <p className="font-semibold leading-snug">{recipe.name}</p>
+            <div className="mt-1">
+              <DietBadge diet={recipe.baseDiet} />
+            </div>
+          </div>
+          <Button variant="secondary" onClick={() => setMode('pick')}>
+            <Pencil className="size-4" /> Ändern
+          </Button>
+        </div>
+      )}
+
+      {mode === 'details' && recipe && (
         <>
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-stone-600">Portionen</span>
@@ -136,23 +185,25 @@ export function MealEditor({ draft, isNew, recipes, prepItems, allMeals, today, 
         </>
       )}
 
-      <div className="flex justify-between gap-2 pt-2">
-        {!isNew ? (
-          <Button
-            variant="danger"
-            onClick={() => {
-              void deletePlannedMeal(meal.id).then(onDone)
-            }}
-          >
-            Entfernen
+      {(mode === 'details' || (!isNew && mode === 'pick')) && (
+        <div className="flex justify-between gap-2 pt-2">
+          {!isNew ? (
+            <Button
+              variant="danger"
+              onClick={() => {
+                void deletePlannedMeal(meal.id).then(onDone)
+              }}
+            >
+              Entfernen
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button onClick={() => void save()} disabled={!recipe || mode !== 'details'}>
+            {isNew ? 'Einplanen' : 'Speichern'}
           </Button>
-        ) : (
-          <span />
-        )}
-        <Button onClick={() => void save()} disabled={!recipe}>
-          {isNew ? 'Einplanen' : 'Speichern'}
-        </Button>
-      </div>
+        </div>
+      )}
     </div>
   )
 }

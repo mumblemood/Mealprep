@@ -18,7 +18,10 @@ describe('WeekPlanner', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Abend' })[0]!)
 
     const dialog = await screen.findByRole('dialog')
-    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: SEED_RECIPE_IDS.curry } })
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Rezept suchen' }), { target: { value: 'kokos' } })
+    const results = within(dialog).getByRole('list', { name: 'Suchergebnisse' })
+    expect(within(results).getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(within(results).getByRole('button', { name: /Kokos-Gemüse-Curry/ }))
     const toggle = within(dialog).getByRole('switch', { name: /Vorhandene Pre-Prep-Basis verwenden \(spart 6 Min\.\)/ })
     fireEvent.click(toggle)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Gebratenes Hähnchen erhöhen' }))
@@ -27,8 +30,35 @@ describe('WeekPlanner', () => {
     await waitFor(async () => {
       const meals = await db.plannedMeals.toArray()
       expect(meals).toHaveLength(1)
-      expect(meals[0]).toMatchObject({ date: '2026-12-14', slot: 'dinner', usePrepBase: true, addonSelections: [{ addonId: 'cu-addon-haehnchen', servings: 1 }] })
+      expect(meals[0]).toMatchObject({ date: '2026-12-14', slot: 'dinner', recipeId: SEED_RECIPE_IDS.curry, usePrepBase: true, addonSelections: [{ addonId: 'cu-addon-haehnchen', servings: 1 }] })
     })
     expect(await screen.findByText(/Basis · spart 6 Min\./)).toBeTruthy()
+  })
+
+  it('legt im Planer ein neues Rezept an und plant es direkt ein', async () => {
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Mittag' }))[1]!)
+
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Rezept suchen' }), { target: { value: 'Linsen-Dal' } })
+    expect(within(dialog).getByText('Kein Rezept gefunden.')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Neues Rezept „Linsen-Dal“ anlegen' }))
+
+    const form = within(dialog).getByRole('form', { name: 'Neues Rezept anlegen' })
+    expect((within(form).getByPlaceholderText('z. B. Linsen-Dal') as HTMLInputElement).value).toBe('Linsen-Dal')
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Basis' }), { target: { value: 'vegan' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Zutat' }))
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Zutat' }), { target: { value: 'Rote Linsen' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Zutat' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'Anlegen & auswählen' }))
+
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Einplanen' }))
+    await waitFor(async () => {
+      const recipe = (await db.recipes.toArray()).find((r) => r.name === 'Linsen-Dal')
+      expect(recipe).toMatchObject({ baseDiet: 'vegan', ingredients: [{ name: 'Rote Linsen' }] })
+      const meals = await db.plannedMeals.toArray()
+      expect(meals).toEqual([expect.objectContaining({ date: '2026-12-15', slot: 'lunch', recipeId: recipe!.id, servings: 2 })])
+    })
+    expect(await screen.findByText('Linsen-Dal')).toBeTruthy()
   })
 })
