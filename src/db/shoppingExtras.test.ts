@@ -42,3 +42,16 @@ describe('eigene Einkaufslisten-Einträge', () => {
     expect(stored?.photo).toBeUndefined()
   })
 })
+
+describe('Standard-Portionen (Haushalt)', () => {
+  it('speichert synchronisiert mit updatedAt und begrenzt den Wert', async () => {
+    const { getDefaultServings, setDefaultServings } = await import('./preferences')
+    expect(await getDefaultServings(db)).toBe(2)
+    expect(await setDefaultServings(40, db)).toBe(12)
+    const row = await db.settings.get('household')
+    expect(row).toMatchObject({ id: 'household', defaultServings: 12 })
+    expect(row?.updatedAt).toBeTruthy()
+    const { SYNC_TABLES } = await import('./syncAdapter')
+    expect(SYNC_TABLES).toContain('settings')
+  })
+})

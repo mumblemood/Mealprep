@@ -3,7 +3,7 @@ import { IconButton } from '../../components/ui/Button'
 import { MAX_SERVINGS, setDefaultServings } from '../../db/preferences'
 import { useDefaultServings } from './useDefaultServings'
 
-/** Ein gemeinsamer Standardwert für Bauküche, Planer, Rezeptansicht und neue Rezepte. */
+/** Ein gemeinsamer, synchronisierter Standardwert für Bauküche, Planer, Rezeptansicht und neue Rezepte. */
 export function DefaultServingsCard() {
   const value = useDefaultServings()
   if (value === undefined) return null
@@ -27,7 +27,7 @@ export function DefaultServingsCard() {
         </div>
       </div>
       <p className="text-sm text-stone-500">
-        Gilt überall als Startwert: Bauküche, neue Mahlzeiten im Planer, Rezeptansicht (Gerichte und Tafeln) und neue Rezepte. Im Einzelfall kannst du die Zahl dort weiter anpassen.
+        Haushaltsgröße für alle Geräte im Sync. Gilt überall als Startwert: Bauküche, neue Mahlzeiten im Planer, Rezeptansicht (Gerichte und Tafeln) und neue Rezepte. Im Einzelfall kannst du die Zahl dort weiter anpassen.
       </p>
     </section>
   )

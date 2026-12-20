@@ -136,4 +136,4 @@ Gerichte bestehen aus fünf Slots: **Basis, Protein, Gemüse, Sauce, Finish** (F
 
 ## Standard-Portionen
 
-Ein gemeinsamer Wert im `meta`-Speicher (`pref.defaultServings`, `src/db/preferences.ts`, nur lokal pro Gerät), einstellbar unter Optionen. Startwert für Bauküche (Entwurf übernimmt neue Werte einmal je Änderung über `baseServings`), neue Mahlzeiten im Planer, Rezeptansicht von Gerichten und Tafeln (Bausteine zeigen ihre Rezeptmenge) und neue Rezepte. Lesen über `useDefaultServings`.
+Ein gemeinsamer Wert des Haushalts in der synchronisierten Tabelle `settings` (Zeile `household`, Dexie v4, remote `app_settings`; Zugriff über `src/db/preferences.ts`), einstellbar unter Optionen. Startwert für Bauküche (Entwurf übernimmt neue Werte einmal je Änderung über `baseServings`), neue Mahlzeiten im Planer, Rezeptansicht von Gerichten und Tafeln (Bausteine zeigen ihre Rezeptmenge) und neue Rezepte. Lesen über `useDefaultServings`.

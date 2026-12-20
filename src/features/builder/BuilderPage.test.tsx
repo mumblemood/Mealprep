@@ -45,6 +45,6 @@ describe('BuilderPage', () => {
     await setDefaultServings(4)
     render(<BuilderPage params={[]} />)
     await waitFor(() => expect(JSON.parse(localStorage.getItem('baukueche.draft') ?? '{}').servings).toBe(4))
-    await db.meta.delete('pref.defaultServings')
+    await db.settings.clear()
   })
 })

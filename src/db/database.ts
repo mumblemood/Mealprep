@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { MetaEntry, PlannedMeal, PrepItem, Recipe, SavedCombo, ShoppingCheck, ShoppingExtra, StockBatch } from '../types'
+import type { AppSettings, MetaEntry, PlannedMeal, PrepItem, Recipe, SavedCombo, ShoppingCheck, ShoppingExtra, StockBatch } from '../types'
 import { initialBatchFor } from './stockMigration'
 
 export const DB_NAME = 'mealmatrix'
@@ -18,6 +18,7 @@ export class MealMatrixDB extends Dexie {
   stockBatches!: EntityTable<StockBatch, 'id'>
   savedCombos!: EntityTable<SavedCombo, 'id'>
   shoppingExtras!: EntityTable<ShoppingExtra, 'id'>
+  settings!: EntityTable<AppSettings, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -45,8 +46,8 @@ export class MealMatrixDB extends Dexie {
       })
     // v3: Bauküche – gespeicherte Baustein-Kombinationen (Rezeptbuch).
     this.version(3).stores({ savedCombos: 'id, name, updatedAt' })
-    // v4: eigene Einträge und Fotos auf der Einkaufsliste.
-    this.version(4).stores({ shoppingExtras: 'id, createdAt, updatedAt' })
+    // v4: eigene Einträge und Fotos auf der Einkaufsliste; gemeinsame Haushalts-Einstellungen.
+    this.version(4).stores({ shoppingExtras: 'id, createdAt, updatedAt', settings: 'id, updatedAt' })
   }
 }
 
