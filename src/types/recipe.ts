@@ -2,6 +2,17 @@ import type { ID, ShoppingCategory, SyncMeta } from './common'
 
 export type BaseDiet = 'vegetarian' | 'vegan'
 
+/**
+ * Gericht = vollständige Mahlzeit (Standard). Baustein = Komponente nach dem
+ * Baukasten-Prinzip (Sauce, Grundrezept, Beilage, Brot …), die in Gerichten steckt.
+ */
+export type RecipeKind = 'dish' | 'component'
+
+export const RECIPE_KIND_LABELS: Record<RecipeKind, string> = {
+  dish: 'Gericht',
+  component: 'Baustein',
+}
+
 /** Parallele Bahnen im Swimlane-Kochmodus. */
 export const LANES = ['prep', 'stove', 'oven', 'finish'] as const
 export type Lane = (typeof LANES)[number]
@@ -78,6 +89,8 @@ export interface Recipe extends SyncMeta {
    * `data:image/…`-URL. Fehlt es, zeigt die App ein generiertes Platzhalterbild.
    */
   imageUrl?: string
+  /** Gericht oder Baustein; fehlt es, gilt das Rezept als Gericht. */
+  kind?: RecipeKind
   /** Favorit in der Rezeptbibliothek (Herz). */
   favorite?: boolean
 }

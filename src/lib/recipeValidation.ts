@@ -77,6 +77,7 @@ export function normalizeRecipe(v: unknown): Recipe {
     steps: arr(o.steps).map(normalizeStep),
     ...(isRecipeImageUrl(o.imageUrl) ? { imageUrl: o.imageUrl.trim() } : {}),
     ...(o.favorite === true ? { favorite: true } : {}),
+    ...(o.kind === 'dish' || o.kind === 'component' ? { kind: o.kind } : {}),
     updatedAt: str(o.updatedAt) || new Date().toISOString(),
   }
 }

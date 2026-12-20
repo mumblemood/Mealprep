@@ -1,4 +1,5 @@
 import type { Recipe } from '../types'
+import { guessRecipeKind } from './recipeKind'
 import { normalizeSearch } from './recipeSearch'
 
 /**
@@ -36,6 +37,8 @@ export interface ImportPlan {
  * Plant einen Import gegen den vorhandenen Bestand:
  * - Gleiche ID → Aktualisierung. Ein vorhandenes Bild und der Favoriten-Status
  *   bleiben erhalten, damit Änderungen in der App nicht überschrieben werden.
+ *   Der Rezepttyp kommt aus der Datei, sonst bleibt der vorhandene, sonst wird
+ *   er aus den Tags geschätzt.
  * - Anderer Datensatz mit gleichem Namen (aktiv oder weiter oben in der Datei)
  *   → Dublette, wird übersprungen.
  * - `images` ergänzt Bilder vorhandener Rezepte, die noch keins haben.
@@ -58,8 +61,9 @@ export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images:
     const prev = byId.get(r.id)
     const imageUrl = prev?.imageUrl ?? r.imageUrl ?? images[r.id]
     const favorite = prev?.favorite ?? r.favorite
-    const { imageUrl: _drop, favorite: _fav, ...rest } = r
-    save.push({ ...rest, ...(imageUrl ? { imageUrl } : {}), ...(favorite ? { favorite } : {}) })
+    const kind = r.kind ?? prev?.kind ?? guessRecipeKind(r)
+    const { imageUrl: _drop, favorite: _fav, kind: _kind, ...rest } = r
+    save.push({ ...rest, kind, ...(imageUrl ? { imageUrl } : {}), ...(favorite ? { favorite } : {}) })
     saved.add(r.id)
     nameOwner.set(key, r.id)
   }

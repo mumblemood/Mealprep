@@ -461,6 +461,7 @@ export function createBaukastenRecipes(today: Date = new Date()): Recipe[] {
         'Einmal in der Woche die Bausteine vorkochen: Jasminreis, gewürzte schwarze Bohnen, Fajita-Gemüse, Teriyaki- und Gochujang-Sauce, Sriracha-Mayo und eingelegte Möhren – je 4 Portionen. Danach im Vorrat einlagern und unter der Woche in wenigen Minuten kombinieren. Ansatz nach Ethan Chlebowski.',
       baseDiet: 'vegan',
       servings: 4,
+      kind: 'component',
       tags: tags('Meal-Prep'),
       usablePrepBases: [],
       ingredients: [

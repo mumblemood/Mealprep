@@ -1,4 +1,5 @@
 import { sameTags, tidyRecipeTags } from '../lib/recipeTags'
+import { guessRecipeKind } from '../lib/recipeKind'
 import { createInitialPrepItems, createInitialRecipes } from '../seed/initialData'
 import { createBaukastenPrepItems, createBaukastenRecipes } from '../seed/baukasten'
 import type { MealMatrixDB } from './database'
@@ -69,5 +70,24 @@ export async function tidyRecipeTagsIfNeeded(db: MealMatrixDB, now: Date = new D
     await db.recipes.bulkPut(changed)
     await db.meta.put({ key: TAGS_META_KEY, value: now.toISOString() })
     return changed.length
+  })
+}
+
+export const KINDS_META_KEY = 'recipeKinds-v1'
+
+/**
+ * Ordnet einmalig alle Rezepte ohne Typ als Gericht oder Baustein ein
+ * (Schätzung aus den Tags, im Editor änderbar).
+ * @returns Anzahl als Baustein eingeordneter Rezepte.
+ */
+export async function classifyRecipeKindsIfNeeded(db: MealMatrixDB, now: Date = new Date()): Promise<number> {
+  return db.transaction('rw', [db.recipes, db.meta], async () => {
+    if (await db.meta.get(KINDS_META_KEY)) return 0
+    const changed = (await db.recipes.toArray())
+      .filter((r) => !r.deletedAt && !r.kind)
+      .map((r) => ({ ...r, kind: guessRecipeKind(r), updatedAt: now.toISOString() }))
+    await db.recipes.bulkPut(changed)
+    await db.meta.put({ key: KINDS_META_KEY, value: now.toISOString() })
+    return changed.filter((r) => r.kind === 'component').length
   })
 }

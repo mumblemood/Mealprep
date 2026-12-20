@@ -60,6 +60,12 @@ describe('planRecipeImport', () => {
     expect(plan.save[0]).toMatchObject({ favorite: true, tags: ['Indisch'] })
   })
 
+  it('Rezepttyp: aus der Datei, sonst vorhanden, sonst geschätzt', () => {
+    const existing = [recipe('a', 'Raita', { kind: 'component' }), recipe('b', 'Dal', { kind: 'component' })]
+    const plan = planRecipeImport(existing, [recipe('a', 'Raita'), recipe('b', 'Dal', { kind: 'dish' }), recipe('c', 'Salsa', { tags: ['Sauce'] })])
+    expect(plan.save.map((r) => r.kind)).toEqual(['component', 'dish', 'component'])
+  })
+
   it('ergänzt Bilder vorhandener Rezepte ohne Bild', () => {
     const plan = planRecipeImport(
       [recipe('seed-1', 'Eins'), recipe('seed-2', 'Zwei', { imageUrl: 'https://eigen/2.jpg' })],
