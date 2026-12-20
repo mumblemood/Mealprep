@@ -37,6 +37,12 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const prepById = new Map((prepItems ?? []).map((p) => [p.id, p]))
   const stepTitle = new Map(recipe.steps.map((s) => [s.id, s.title]))
   const shared = sharedBaseRecipes(recipe, allRecipes ?? [])
+  const unitLabel = recipe.kind === 'platter' ? (current === 1 ? 'Person' : 'Personen') : 'Portionen'
+  const recipeById = new Map((allRecipes ?? []).map((r) => [r.id, r]))
+  const platterParts = (recipe.components ?? []).flatMap((c) => {
+    const part = recipeById.get(c.recipeId)
+    return part ? [{ part, portions: c.portionsPerServing * current }] : []
+  })
 
   const duplicate = async () => {
     const copy: Recipe = { ...structuredClone(recipe), id: newId(), name: `${recipe.name} (Kopie)` }
@@ -71,6 +77,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-stone-600">
           <DietBadge diet={recipe.baseDiet} />
           {recipe.kind === 'component' && <span className="rounded-full bg-citrus-50 px-2 py-0.5 text-xs font-medium text-olive">🧱 Baustein</span>}
+          {recipe.kind === 'platter' && <span className="rounded-full bg-terra-50 px-2 py-0.5 text-xs font-medium text-terra-600">🫕 Tafel</span>}
           <span className="inline-flex items-center gap-1"><Clock className="size-4" aria-hidden /> {nominalDuration(recipe)} Min.</span>
           {recipe.tags.map((t) => (
             <span key={t} className="rounded-full bg-chalk-200 px-2 py-0.5 text-xs text-olive">
@@ -126,14 +133,34 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
         </section>
       )}
 
+      {platterParts.length > 0 && (
+        <section aria-label="Bausteine der Tafel">
+          <h3 className="mb-1 text-lg font-semibold">Bausteine für {current} {unitLabel}</h3>
+          <p className="mb-2 text-sm text-olive-700">Vorab zubereiten – ihre Zutaten stehen mit auf der Einkaufsliste, wenn du die Tafel planst.</p>
+          <ul className="divide-y divide-chalk-300 rounded-2xl bg-white ring-1 ring-inset ring-chalk-300">
+            {platterParts.map(({ part, portions }) => (
+              <li key={part.id}>
+                <button type="button" onClick={() => navigate('recipes', part.id)} className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-chalk-200">
+                  <span>
+                    <span className="font-medium">🧱 {part.name}</span>
+                    <span className="block text-xs text-olive-700">{part.ingredients.slice(0, 4).map((i) => i.name).join(', ')}{part.ingredients.length > 4 ? ' …' : ''}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-olive-700">{formatAmount(portions)} Port.</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section>
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">Zutaten</h3>
+          <h3 className="text-lg font-semibold">{recipe.kind === 'platter' ? 'Dazu auf den Tisch' : 'Zutaten'}</h3>
           <div className="flex items-center gap-1 rounded-xl bg-stone-100 p-1">
             <IconButton label="Weniger Portionen" onClick={() => setServings(Math.max(1, current - 1))} className="size-9">
               <Minus className="size-4" />
             </IconButton>
-            <span className="min-w-24 text-center text-sm font-medium">{current} Portionen</span>
+            <span className="min-w-24 text-center text-sm font-medium">{current} {unitLabel}</span>
             <IconButton label="Mehr Portionen" onClick={() => setServings(current + 1)} className="size-9">
               <Plus className="size-4" />
             </IconButton>

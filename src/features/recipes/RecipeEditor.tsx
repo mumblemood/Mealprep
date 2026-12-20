@@ -5,11 +5,12 @@ import type { BaseDiet, Recipe, RecipeKind } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, NumberInput, Select, TextArea, TextInput } from '../../components/ui/Field'
 import { db } from '../../db'
-import { deleteRecipe, listPrepItems, saveRecipe } from '../../db/repositories'
+import { deleteRecipe, listPrepItems, listRecipes, saveRecipe } from '../../db/repositories'
 import { newId } from '../../lib/ids'
 import { nominalDuration, validateRecipe } from '../../lib/recipeValidation'
 import { navigate } from '../../lib/useHashRoute'
 import { IngredientRows } from './IngredientRows'
+import { PlatterComponentsField } from './PlatterComponentsField'
 import { removeAt, updateAt } from './listUtils'
 import { RecipeImageField } from './RecipeImageField'
 import { StepRows } from './StepRows'
@@ -58,6 +59,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
   const [showErrors, setShowErrors] = useState(false)
   const [dirty, setDirty] = useState(false)
   const allPrepItems = useLiveQuery(() => listPrepItems(), []) ?? []
+  const allRecipes = useLiveQuery(() => listRecipes(), []) ?? []
 
   const update = (patch: Partial<Recipe>) => {
     setRecipe((r) => ({ ...r, ...patch }))
@@ -87,7 +89,9 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
     setShowErrors(true)
     if (errors.length) return
     const tags = tagsText.split(',').map((t) => t.trim()).filter(Boolean)
-    await saveRecipe({ ...recipe, name: recipe.name.trim(), tags })
+    const { components, ...rest } = recipe
+    // Bausteine gibt es nur bei Tafeln
+    await saveRecipe({ ...rest, ...(recipe.kind === 'platter' && components?.length ? { components } : {}), name: recipe.name.trim(), tags })
     setDirty(false)
     navigate('recipes', recipe.id)
   }
@@ -130,6 +134,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
             <Select value={recipe.kind ?? 'dish'} onChange={(e) => update({ kind: e.target.value as RecipeKind })}>
               <option value="dish">Gericht – vollständige Mahlzeit</option>
               <option value="component">Baustein – Sauce, Grundrezept, Beilage …</option>
+              <option value="platter">Tafel – Raclette, Fondue, Tapas, Grillabend …</option>
             </Select>
           </Field>
           <Field label="Tags (kommagetrennt)" className="col-span-2">
@@ -137,6 +142,20 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
           </Field>
         </div>
       </Section>
+
+      {recipe.kind === 'platter' && (
+        <Section
+          title="Bausteine der Tafel"
+          hint={`Was kommt mit auf den Tisch? Mengen gelten pro Portion der Tafel (${recipe.servings} Portionen = ${recipe.servings} Personen). Einzelne Zutaten wie Käse oder Gemüse trägst du unten bei den Zutaten ein.`}
+        >
+          <PlatterComponentsField
+            selfId={recipe.id}
+            value={recipe.components ?? []}
+            recipes={allRecipes}
+            onChange={(components) => update({ components })}
+          />
+        </Section>
+      )}
 
       <Section title="Bild" hint="Beim Import kommt das Bild von der Quelle – hier kannst du es jederzeit ändern.">
         <RecipeImageField

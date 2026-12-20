@@ -5,12 +5,22 @@ export type BaseDiet = 'vegetarian' | 'vegan'
 /**
  * Gericht = vollständige Mahlzeit (Standard). Baustein = Komponente nach dem
  * Baukasten-Prinzip (Sauce, Grundrezept, Beilage, Brot …), die in Gerichten steckt.
+ * Tafel = gemeinsames Essen aus mehreren Bausteinen und einzelnen Zutaten
+ * (Raclette, Fondue, Tapas, Grillabend), Mengen pro Person.
  */
-export type RecipeKind = 'dish' | 'component'
+export type RecipeKind = 'dish' | 'component' | 'platter'
 
 export const RECIPE_KIND_LABELS: Record<RecipeKind, string> = {
   dish: 'Gericht',
   component: 'Baustein',
+  platter: 'Tafel',
+}
+
+/** Ein Baustein-Rezept, das zu einer Tafel gehört. */
+export interface PlatterComponent {
+  recipeId: ID
+  /** Portionen des Bausteins je Portion (Person) der Tafel. */
+  portionsPerServing: number
 }
 
 /** Parallele Bahnen im Swimlane-Kochmodus. */
@@ -89,8 +99,10 @@ export interface Recipe extends SyncMeta {
    * `data:image/…`-URL. Fehlt es, zeigt die App ein generiertes Platzhalterbild.
    */
   imageUrl?: string
-  /** Gericht oder Baustein; fehlt es, gilt das Rezept als Gericht. */
+  /** Gericht, Baustein oder Tafel; fehlt es, gilt das Rezept als Gericht. */
   kind?: RecipeKind
+  /** Nur bei Tafeln: Bausteine, die mit auf den Tisch kommen. */
+  components?: PlatterComponent[]
   /** Favorit in der Rezeptbibliothek (Herz). */
   favorite?: boolean
 }

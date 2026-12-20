@@ -58,7 +58,8 @@ interface BuildInput {
 /**
  * Smarte Einkaufsliste:
  * 1. summiert Zutaten aller Mahlzeiten im Zeitraum (skaliert auf geplante Portionen),
- * 2. addiert gebuchte Add-ons in der gewählten Portionsanzahl,
+ * 2. addiert gebuchte Add-ons in der gewählten Portionsanzahl und bei Tafeln
+ *    die Zutaten ihrer Bausteine (Portionen pro Person × Personen),
  * 3. lässt Zutaten weg, die eine verknüpfte & vorhandene Tresor-Basis abdeckt,
  * 4. gruppiert nach Supermarkt-Kategorie.
  * Bereits gekochte Mahlzeiten werden ignoriert.
@@ -93,6 +94,13 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
         continue
       }
       add(ing, ing.amount * factor, recipe.name)
+    }
+    // Tafel: Bausteine mit ihren Zutaten, skaliert auf die Personenzahl (eine Ebene tief).
+    for (const c of recipe.components ?? []) {
+      const part = recipes.get(c.recipeId)
+      if (!part || part.id === recipe.id) continue
+      const partFactor = (c.portionsPerServing * meal.servings) / (part.servings || 1)
+      for (const ing of part.ingredients) add(ing, ing.amount * partFactor, `${recipe.name} (${part.name})`)
     }
     for (const sel of meal.addonSelections) {
       const addon = recipe.optionalAddons.find((a) => a.id === sel.addonId)

@@ -77,7 +77,15 @@ export function normalizeRecipe(v: unknown): Recipe {
     steps: arr(o.steps).map(normalizeStep),
     ...(isRecipeImageUrl(o.imageUrl) ? { imageUrl: o.imageUrl.trim() } : {}),
     ...(o.favorite === true ? { favorite: true } : {}),
-    ...(o.kind === 'dish' || o.kind === 'component' ? { kind: o.kind } : {}),
+    ...(o.kind === 'dish' || o.kind === 'component' || o.kind === 'platter' ? { kind: o.kind } : {}),
+    ...(Array.isArray(o.components)
+      ? {
+          components: arr(o.components)
+            .filter(isObj)
+            .map((c) => ({ recipeId: str(c.recipeId), portionsPerServing: num(c.portionsPerServing, 1) }))
+            .filter((c) => c.recipeId !== ''),
+        }
+      : {}),
     updatedAt: str(o.updatedAt) || new Date().toISOString(),
   }
 }
@@ -118,6 +126,10 @@ export function validateRecipe(r: Recipe): string[] {
     if (!i.name.trim()) errors.push(`Zutat ${n + 1} hat keinen Namen.`)
     if (i.amount < 0) errors.push(`Zutat „${i.name}“ hat eine negative Menge.`)
   })
+  for (const c of r.components ?? []) {
+    if (c.recipeId === r.id) errors.push('Eine Tafel kann nicht sich selbst als Baustein enthalten.')
+    if (!(c.portionsPerServing > 0)) errors.push('Bausteine einer Tafel brauchen eine Menge > 0 pro Person.')
+  }
   r.optionalAddons.forEach((a, n) => {
     if (!a.name.trim()) errors.push(`Add-on ${n + 1} hat keinen Namen.`)
   })

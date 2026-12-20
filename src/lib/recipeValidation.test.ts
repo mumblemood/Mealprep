@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialRecipes } from '../seed/initialData'
+import { createTafelRecipes } from '../seed/tafel'
 import { findDependencyCycle, nominalDuration, normalizeRecipe, parseRecipeImport, validateRecipe } from './recipeValidation'
 
 const [spaetzle] = createInitialRecipes()
@@ -72,5 +73,22 @@ describe('Rezeptbilder im Import', () => {
   it('meldet eine ungültige Bild-URL im Editor', () => {
     const r = { ...normalizeRecipe({ name: 'A', servings: 2 }), imageUrl: 'kein link' }
     expect(validateRecipe(r).some((e) => e.includes('Bild-URL'))).toBe(true)
+  })
+})
+
+describe('Tafel-Validierung', () => {
+  it('Beispiel-Tafel und ihre Bausteine sind gültig', () => {
+    for (const r of createTafelRecipes()) expect(validateRecipe(r), r.name).toEqual([])
+  })
+
+  it('liest Bausteine ein und verbietet Selbstbezug', () => {
+    const { recipes, errors } = parseRecipeImport(
+      JSON.stringify([
+        { id: 't', name: 'Fondue', kind: 'platter', components: [{ recipeId: 'brot', portionsPerServing: 0.5 }, { foo: 1 }] },
+        { id: 'x', name: 'Kaputt', kind: 'platter', components: [{ recipeId: 'x', portionsPerServing: 1 }] },
+      ]),
+    )
+    expect(recipes[0]).toMatchObject({ kind: 'platter', components: [{ recipeId: 'brot', portionsPerServing: 0.5 }] })
+    expect(errors.join()).toContain('nicht sich selbst')
   })
 })

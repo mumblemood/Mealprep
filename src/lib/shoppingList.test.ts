@@ -3,6 +3,7 @@ import type { PlannedMeal } from '../types'
 import { createInitialPrepItems, createInitialRecipes, SEED_PREP_IDS, SEED_RECIPE_IDS } from '../seed/initialData'
 import { allocatePrep } from './planning'
 import { buildShoppingList, displayQuantity, itemKey } from './shoppingList'
+import { createTafelRecipes, TAFEL_RECIPE_IDS } from '../seed/tafel'
 
 const recipes = new Map(createInitialRecipes().map((r) => [r.id, r]))
 const prepItems = new Map(createInitialPrepItems().map((p) => [p.id, p]))
@@ -65,6 +66,21 @@ describe('buildShoppingList', () => {
       meal({ id: 'm2', recipeId: SEED_RECIPE_IDS.falafel, date: '2026-12-30' }),
     ]
     expect(buildShoppingList({ meals, recipes, prepItems, from: today, to: '2026-12-20', today }).items).toHaveLength(0)
+  })
+})
+
+describe('Tafel', () => {
+  it('rechnet Zutaten pro Person und die Bausteine mit', () => {
+    const tafel = new Map(createTafelRecipes().map((r) => [r.id, r]))
+    const meals = [meal({ id: 'm1', recipeId: TAFEL_RECIPE_IDS.raclette, servings: 6 })]
+    const res = buildShoppingList({ meals, recipes: tafel, prepItems, from: today, to: today, today })
+    // 200 g Käse pro Person
+    expect(find(res, 'Raclettekäse in Scheiben')?.amount).toBe(1200)
+    // Pellkartoffeln: 1 Portion pro Person, Rezept ergibt 4 → 6/4 × 1000 g
+    expect(find(res, 'Kleine festkochende Kartoffeln')?.amount).toBe(1500)
+    expect(find(res, 'Kleine festkochende Kartoffeln')?.sources).toEqual(['Raclette-Abend (Pellkartoffeln)'])
+    // Kräuterquark: 0,5 Portionen pro Person → 3/4 × 500 g
+    expect(find(res, 'Speisequark (20 %)')?.amount).toBe(375)
   })
 })
 

@@ -1,5 +1,6 @@
 import { sameTags, tidyRecipeTags } from '../lib/recipeTags'
 import { guessRecipeKind } from '../lib/recipeKind'
+import { createTafelRecipes } from '../seed/tafel'
 import { createInitialPrepItems, createInitialRecipes } from '../seed/initialData'
 import { createBaukastenPrepItems, createBaukastenRecipes } from '../seed/baukasten'
 import type { MealMatrixDB } from './database'
@@ -89,5 +90,24 @@ export async function classifyRecipeKindsIfNeeded(db: MealMatrixDB, now: Date = 
     await db.recipes.bulkPut(changed)
     await db.meta.put({ key: KINDS_META_KEY, value: now.toISOString() })
     return changed.filter((r) => r.kind === 'component').length
+  })
+}
+
+export const TAFEL_META_KEY = 'seededTafel'
+
+/**
+ * Ergänzt einmalig die Beispiel-Tafel (Raclette) samt ihrer Bausteine, auch in
+ * bestehenden Datenbanken. Vorhandene IDs bleiben unangetastet.
+ * @returns Anzahl neu angelegter Rezepte.
+ */
+export async function seedTafelIfNeeded(db: MealMatrixDB, today: Date = new Date()): Promise<number> {
+  return db.transaction('rw', [db.recipes, db.meta], async () => {
+    if (await db.meta.get(TAFEL_META_KEY)) return 0
+    const recipes = createTafelRecipes(today)
+    const existing = await db.recipes.bulkGet(recipes.map((r) => r.id))
+    const fresh = recipes.filter((_, n) => !existing[n])
+    await db.recipes.bulkAdd(fresh)
+    await db.meta.put({ key: TAFEL_META_KEY, value: today.toISOString() })
+    return fresh.length
   })
 }
