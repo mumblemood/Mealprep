@@ -2,6 +2,7 @@ import { Package, Refrigerator, Snowflake, type LucideIcon } from 'lucide-react'
 import type { StorageLocation } from '../../types'
 import { parseISODate } from '../../lib/dates'
 import { chipClass } from '../../components/ui/Chip'
+import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 
 export const LOCATION_ICONS: Record<StorageLocation, LucideIcon> = {
   freezer: Snowflake,
@@ -35,8 +36,9 @@ export function ChipRow<T extends string>({
   value: T
   onChange: (v: T) => void
 }) {
+  const row = useDragScroll<HTMLDivElement>()
   return (
-    <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label={label}>
+    <div ref={row} className={`${SCROLL_ROW} -mx-4 mb-3 flex gap-2 px-4 pb-1`} role="tablist" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.id}

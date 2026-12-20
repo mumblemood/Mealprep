@@ -12,6 +12,7 @@ import { generateSpaceId, loadSyncConfig, saveSyncConfig } from '../../db/syncEn
 import { downloadJson } from '../../lib/download'
 import { toISODate } from '../../lib/dates'
 import { decodeShareCode, encodeShareCode, ShareCodeError, wouldOverwrite } from '../../lib/shareCode'
+import { DefaultServingsCard } from './DefaultServingsCard'
 import { usePwa } from './usePwa'
 import { useSyncStatus } from './useSyncStatus'
 
@@ -132,7 +133,9 @@ export function SettingsPage() {
 
   return (
     <section className="space-y-4">
-      <PageHeader title="Sync & Einstellungen" />
+      <PageHeader title="Einstellungen & Sync" />
+
+      <DefaultServingsCard />
 
       {notice && (
         <p role="status" className={`rounded-xl p-3 text-sm ${notice.kind === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'}`}>

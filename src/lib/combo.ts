@@ -409,3 +409,35 @@ export function batchSplit(picks: ComboPicks, catalog: Catalog): BatchDay[] {
     },
   ]
 }
+
+// ---------------------------------------------------------------------------
+// Zufalls-Kombi
+
+/**
+ * Würfelt eine vollständige Kombi. Es werden `tries` zufällige Kombis gezogen
+ * und die mit dem besten Match genommen – so bleibt es überraschend, ohne
+ * dass Unpassendes (z. B. Joghurt-Dip auf Curry) herauskommt. Der Finish-Slot
+ * bleibt in etwa jedem fünften Fall leer. Optional wird eine Wiederholung der
+ * aktuellen Kombi vermieden.
+ */
+export function randomPicks(
+  catalog: Catalog,
+  spice: SpiceLevel = 1,
+  { random = Math.random, tries = 8, avoid }: { random?: () => number; tries?: number; avoid?: ComboPicks } = {},
+): ComboPicks {
+  const pick = <T,>(list: readonly T[]): T | undefined => list[Math.floor(random() * list.length)]
+  const sameAs = (a: ComboPicks, b: ComboPicks | undefined) => !!b && SLOTS.every((s) => a[s] === b[s])
+  let best: { picks: ComboPicks; score: number } | null = null
+  for (let i = 0; i < Math.max(1, tries); i++) {
+    const picks: ComboPicks = {}
+    for (const slot of SLOTS) {
+      if (slot === 'finish' && random() < 0.2) continue
+      const block = pick(blocksForSlot(catalog, slot))
+      if (block) picks[slot] = block.id
+    }
+    if (sameAs(picks, avoid)) continue
+    const score = matchForPicks(picks, catalog, spice).score
+    if (!best || score > best.score) best = { picks, score }
+  }
+  return best?.picks ?? {}
+}

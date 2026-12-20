@@ -63,7 +63,7 @@ export function MealEditor({ draft, isNew, recipes, prepItems, allMeals, today, 
 
   const chooseRecipe = (next: Recipe) => {
     if (next.id !== meal.recipeId) {
-      setMeal((m) => ({ ...m, recipeId: next.id, servings: next.servings, addonSelections: [], usePrepBase: false }))
+      setMeal((m) => ({ ...m, recipeId: next.id, addonSelections: [], usePrepBase: false }))
     }
     setMode('details')
   }

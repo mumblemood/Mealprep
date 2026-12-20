@@ -15,14 +15,15 @@ import { removeAt, updateAt } from './listUtils'
 import { RecipeImageField } from './RecipeImageField'
 import { StepRows } from './StepRows'
 import { StepTimelinePreview } from './StepTimelinePreview'
+import { useDefaultServings } from '../settings/useDefaultServings'
 
-export function emptyRecipe(): Recipe {
+export function emptyRecipe(servings = 2): Recipe {
   return {
     id: newId(),
     name: '',
     description: '',
     baseDiet: 'vegetarian',
-    servings: 2,
+    servings,
     tags: [],
     ingredients: [],
     optionalAddons: [],
@@ -47,10 +48,11 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 /** Wrapper: lädt das Rezept bzw. legt ein neues an. */
 export function RecipeEditorPage({ recipeId }: { recipeId?: string }) {
   const existing = useLiveQuery(async (): Promise<Recipe | null> => (recipeId ? ((await db.recipes.get(recipeId)) ?? null) : null), [recipeId])
-  if (recipeId && existing === undefined) return <p className="text-stone-500">Lade …</p>
+  const defaultServings = useDefaultServings()
+  if ((recipeId && existing === undefined) || (!recipeId && defaultServings === undefined)) return <p className="text-stone-500">Lade …</p>
   if (recipeId && (!existing || existing.deletedAt)) return <p>Rezept nicht gefunden.</p>
   // key sorgt dafür, dass der Formularzustand beim Wechsel des Rezepts neu initialisiert wird
-  return <RecipeEditor key={recipeId ?? 'new'} initial={existing ?? emptyRecipe()} isNew={!recipeId} />
+  return <RecipeEditor key={recipeId ?? 'new'} initial={existing ?? emptyRecipe(defaultServings)} isNew={!recipeId} />
 }
 
 export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boolean }) {

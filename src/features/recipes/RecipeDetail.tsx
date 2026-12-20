@@ -16,12 +16,15 @@ import { formatAmount } from './listUtils'
 import { StepTimelinePreview } from './StepTimelinePreview'
 import { FavoriteButton } from './library/FavoriteButton'
 import { tagDef } from '../../lib/recipeTags'
+import { useDefaultServings } from '../settings/useDefaultServings'
+import { recipeKind } from '../../lib/recipeKind'
 
 export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const recipe = useLiveQuery(() => db.recipes.get(recipeId), [recipeId])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
   const allRecipes = useLiveQuery(() => listRecipes(), [])
   const [servings, setServings] = useState<number | null>(null)
+  const defaultServings = useDefaultServings()
 
   if (recipe === undefined) return <p className="text-stone-500">Lade …</p>
   if (!recipe || recipe.deletedAt)
@@ -32,7 +35,8 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
       </div>
     )
 
-  const current = servings ?? recipe.servings
+  // Gerichte und Tafeln starten mit der Standard-Portionszahl; Bausteine mit ihrer Rezeptmenge.
+  const current = servings ?? (recipeKind(recipe) !== 'component' && defaultServings ? defaultServings : recipe.servings)
   const factor = current / recipe.servings
   const prepById = new Map((prepItems ?? []).map((p) => [p.id, p]))
   const stepTitle = new Map(recipe.steps.map((s) => [s.id, s.title]))

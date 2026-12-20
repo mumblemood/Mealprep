@@ -2,13 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { db } from '../../db'
 import { loadSyncConfig } from '../../db/syncEngine'
+import { getDefaultServings } from '../../db/preferences'
 import { SettingsPage } from './SettingsPage'
 
 beforeEach(async () => {
   await db.delete()
   await db.open()
 })
-afterEach(cleanup)
+afterEach(async () => {
+  cleanup()
+  // Laufende Live-Abfragen (z. B. Standard-Portionen) ausklingen lassen, bevor die nächste Runde die DB löscht
+  await new Promise((r) => setTimeout(r, 30))
+})
 
 describe('SettingsPage', () => {
   it('zeigt den Local-Modus und speichert eine Sync-Konfiguration', async () => {
@@ -66,5 +71,16 @@ describe('Zugang teilen', () => {
     fireEvent.change(screen.getByPlaceholderText('MEALMATRIX1:…'), { target: { value: 'quatsch' } })
     fireEvent.click(screen.getByRole('button', { name: 'Importieren' }))
     expect(screen.getByRole('status').textContent).toMatch(/kein MealMatrix-Code/)
+  })
+})
+
+describe('Standard-Portionen', () => {
+  it('stellt einen gemeinsamen Wert für alle Bereiche ein', async () => {
+    render(<SettingsPage />)
+    const output = await screen.findByRole('status', { name: 'Standard-Portionen' })
+    expect(output.textContent).toBe('2')
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr Portionen' }))
+    await waitFor(async () => expect(await getDefaultServings()).toBe(3))
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Standard-Portionen' }).textContent).toBe('3'))
   })
 })

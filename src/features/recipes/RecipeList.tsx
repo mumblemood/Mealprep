@@ -31,6 +31,7 @@ import { FavoriteButton } from './library/FavoriteButton'
 import { FilterPanel } from './library/FilterPanel'
 import { LibrarySearch } from './library/LibrarySearch'
 import { useLibraryFilter } from './library/useLibraryFilter'
+import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 
 const PAGE = 60
 
@@ -41,6 +42,7 @@ const KIND_NOUNS: Record<RecipeKind, [string, string]> = {
 }
 
 export function RecipeList() {
+  const quickRow = useDragScroll<HTMLDivElement>()
   const recipes = useLiveQuery(() => listRecipes(), [])
   const prepItems = useLiveQuery(() => listPrepItems(), [])
   const { query, active, kind, sort, seed, setQuery, toggle, pick, clear, setKind, setSort, reshuffle } = useLibraryFilter()
@@ -193,7 +195,7 @@ export function RecipeList() {
       <CuisineRail cuisines={cuisines} previews={previews} counts={counts} active={active} onToggle={onToggle} onClear={clearCuisines} />
 
       <div className="-mx-4 mb-3">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-0.5">
+        <div ref={quickRow} className={`${SCROLL_ROW} flex gap-2 px-4 py-0.5`}>
           {quick.map((f) => (
             <FacetChip key={f.key} facet={f} count={counts.get(f.key) ?? 0} active={active.includes(f.key)} onToggle={() => onToggle(f.key)} />
           ))}
