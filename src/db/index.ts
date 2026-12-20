@@ -3,3 +3,4 @@ export { classifyRecipeKindsIfNeeded, seedBaukastenIfNeeded, seedIfNeeded, seedT
 export { createSnapshot, isSnapshot, mergeTables, readAllTables } from './snapshot'
 export { createSyncAdapter, hasSupabaseConfig, LocalSyncAdapter, SupabaseSyncAdapter } from './syncAdapter'
 export { deleteCombo, listSavedCombos, saveCombo } from './combos'
+export { getPersonName, listHouseholdNames, setPersonName } from './person'

@@ -1,0 +1,72 @@
+import type { Recipe, RecipeFavorite } from '../types'
+import { nowISO } from '../lib/dates'
+import { db as defaultDb, LEGACY_FAVORITES_KEY, type MealMatrixDB } from './database'
+
+/** Gerätelokal (nicht synchronisiert): Wer nutzt dieses Gerät? */
+export const PERSON_NAME_KEY = 'personName'
+
+/** Vergleichsschlüssel eines Namens: „ Markus“ und „markus“ sind dieselbe Person. */
+export const personKey = (name: string) => name.trim().toLocaleLowerCase('de')
+
+export const favoriteId = (name: string, recipeId: string) => `${personKey(name)}:${recipeId}`
+
+export async function getPersonName(db: MealMatrixDB = defaultDb): Promise<string | undefined> {
+  const value = (await db.meta.get(PERSON_NAME_KEY))?.value
+  return typeof value === 'string' && value.trim() ? value : undefined
+}
+
+/**
+ * Setzt den Namen dieses Geräts. Beim ersten Mal nach dem Update werden die
+ * bisherigen Herzen dieses Geräts zu Favoriten dieser Person.
+ */
+export async function setPersonName(name: string, db: MealMatrixDB = defaultDb): Promise<void> {
+  const trimmed = name.trim()
+  if (!trimmed) throw new Error('Name fehlt')
+  await db.transaction('rw', [db.meta, db.favorites], async () => {
+    await db.meta.put({ key: PERSON_NAME_KEY, value: trimmed })
+    const legacy = (await db.meta.get(LEGACY_FAVORITES_KEY))?.value
+    if (!Array.isArray(legacy)) return
+    const now = nowISO()
+    const ids = legacy.filter((id): id is string => typeof id === 'string')
+    const existing = await db.favorites.bulkGet(ids.map((id) => favoriteId(trimmed, id)))
+    const fresh: RecipeFavorite[] = ids
+      .filter((_, n) => !existing[n])
+      .map((recipeId) => ({ id: favoriteId(trimmed, recipeId), person: trimmed, recipeId, favorite: true, updatedAt: now }))
+    await db.favorites.bulkPut(fresh)
+    await db.meta.delete(LEGACY_FAVORITES_KEY)
+  })
+}
+
+/** Namen, die im Haushalt schon vorkommen (aus den synchronisierten Favoriten). */
+export async function listHouseholdNames(db: MealMatrixDB = defaultDb): Promise<string[]> {
+  const byKey = new Map<string, string>()
+  for (const f of await db.favorites.toArray()) if (!f.deletedAt && f.person.trim()) byKey.set(personKey(f.person), f.person)
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'de'))
+}
+
+/** Rezept-IDs mit Herz der Person dieses Geräts. Ohne Namen: `null` (dann gilt das alte Rezeptfeld). */
+export async function myFavoriteIds(db: MealMatrixDB = defaultDb): Promise<Set<string> | null> {
+  const name = await getPersonName(db)
+  if (!name) return null
+  const key = personKey(name)
+  const rows = (await db.favorites.toArray()).filter((f) => f.favorite && !f.deletedAt && personKey(f.person) === key)
+  return new Set(rows.map((f) => f.recipeId))
+}
+
+/** Setzt `favorite` jedes Rezepts auf den Stand der Person dieses Geräts. */
+export function withFavorites<T extends Pick<Recipe, 'id' | 'favorite'>>(recipes: T[], favorites: Set<string> | null): T[] {
+  if (!favorites) return recipes
+  return recipes.map((r) => {
+    const favorite = favorites.has(r.id)
+    if (favorite === !!r.favorite) return r
+    const { favorite: _f, ...rest } = r
+    return (favorite ? { ...rest, favorite } : rest) as T
+  })
+}
+
+/** Herz der Person dieses Geräts setzen oder entfernen – das Rezept selbst bleibt unverändert. */
+export async function setMyFavorite(recipeId: string, favorite: boolean, db: MealMatrixDB = defaultDb): Promise<void> {
+  const name = await getPersonName(db)
+  if (!name) throw new Error('Bitte zuerst deinen Namen eintragen.')
+  await db.favorites.put({ id: favoriteId(name, recipeId), person: name, recipeId, favorite, updatedAt: nowISO() })
+}

@@ -61,6 +61,14 @@ Jede Entität trägt `updatedAt` (und optional `deletedAt` für Soft-Deletes). Z
 
 **Ablauf (`runSync`):** lokale Zeilen mit `updatedAt` > letzter Push → Upsert; dann Zeilen mit `server_updated_at` > Cursor holen und mergen. Angestoßen 2 s nach lokalen Änderungen, minütlich, beim Online-Werden und beim Zurückkehren in die App.
 
+**Haushalt (mehrere Personen in einem Sync-Raum):**
+- *Geteilt:* Vorrat (Lebensmittel, Einlagerungen, Bewegungen), Wochenplan, Abhak-Status der Einkaufsliste, Rezepte (auch private Importe), Kombis, Haushalts-Einstellungen.
+- *Pro Person:* Favoriten (`favorites`, ID = `<name>:<rezeptId>`); der Name liegt gerätelokal in `meta.personName` und wird beim Start abgefragt (`PersonPrompt`).
+- *Pro Gerät:* Sync-Zugang, Cursor, Seed-Marker, Bauküche-Entwurf, Kühlschrank-Radar.
+- *Bewegungsbuch:* Entnahmen, Korrekturen und „Gekocht“ sind eigene Einträge in `stockMovements`; `StockBatch.quantity` = `initialQuantity` + Summe der aktiven `delta` und wird wie `PrepItem.portionsAvailable`/`frozenDate` lokal ohne neues `updatedAt` abgeleitet (`recomputeStock`). „Gekocht“-Bewegungen haben die ID `cook-<mahlzeit>-<charge>`, doppeltes Kochen auf zwei Geräten zählt einmal; „Rückgängig“ löscht sie weich. Einlagerungen ohne Bewegungen (alte Sicherungen/App-Versionen) werden mit `mig-<charge>` übernommen.
+- *Seeds* tragen `updatedAt = 2000-01-01` (`SEED_UPDATED_AT`), damit ein neues Gerät nie Haushaltsdaten überschreibt.
+- Mehrere Mahlzeiten im selben Slot werden alle angezeigt (mit Hinweis).
+
 **Sicherheit:** Die Sync-Raum-ID ist ein geteiltes Geheimnis (24 Zeichen, ~118 Bit). Für Mehrbenutzer-Szenarien wäre Supabase Auth mit `auth.uid()`-Policies der nächste Schritt.
 
 ## Zeitplan im Kochmodus (`src/lib/schedule.ts`)

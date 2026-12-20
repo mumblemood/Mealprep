@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { classifyRecipeKindsIfNeeded, db, seedBaukastenIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './db'
 import { AppShell } from './components/AppShell'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
+import { PersonPrompt } from './features/household/PersonPrompt'
 import { initSync } from './db/sync'
 import { BuilderPage } from './features/builder/BuilderPage'
 import { SettingsPage } from './features/settings/SettingsPage'
@@ -39,6 +40,7 @@ export default function App() {
       {route === 'shopping' && <ShoppingList params={params} />}
       {route === 'settings' && <SettingsPage />}
       <PwaUpdatePrompt />
+      <PersonPrompt />
     </AppShell>
   )
 }

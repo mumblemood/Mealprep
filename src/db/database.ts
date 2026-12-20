@@ -1,8 +1,12 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { AppSettings, MetaEntry, PlannedMeal, PrepItem, Recipe, SavedCombo, ShoppingCheck, ShoppingExtra, StockBatch } from '../types'
+import type { AppSettings, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, SavedCombo, ShoppingCheck, ShoppingExtra, StockBatch, StockMovement } from '../types'
+import { legacyMovementFor } from '../lib/stock'
 import { initialBatchFor } from './stockMigration'
 
 export const DB_NAME = 'mealmatrix'
+
+/** Gerätelokal: Rezept-IDs mit Herz aus der Zeit vor den Favoriten pro Person. */
+export const LEGACY_FAVORITES_KEY = 'legacyFavorites'
 
 /**
  * Lokale IndexedDB-Datenbank – primärer Datenspeicher (local-first).
@@ -19,6 +23,8 @@ export class MealMatrixDB extends Dexie {
   savedCombos!: EntityTable<SavedCombo, 'id'>
   shoppingExtras!: EntityTable<ShoppingExtra, 'id'>
   settings!: EntityTable<AppSettings, 'id'>
+  stockMovements!: EntityTable<StockMovement, 'id'>
+  favorites!: EntityTable<RecipeFavorite, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -48,6 +54,21 @@ export class MealMatrixDB extends Dexie {
     this.version(3).stores({ savedCombos: 'id, name, updatedAt' })
     // v4: eigene Einträge und Fotos auf der Einkaufsliste; gemeinsame Haushalts-Einstellungen.
     this.version(4).stores({ shoppingExtras: 'id, createdAt, updatedAt', settings: 'id, updatedAt' })
+    // v5: Haushalts-Sync.
+    // - Bewegungsbuch: bisherige Entnahmen (Rest < Anfang) werden je Einlagerung
+    //   zu einer Korrektur mit deterministischer ID.
+    // - Favoriten pro Person: die bisherigen Herzen dieses Geräts werden gemerkt und
+    //   beim Eintragen des Namens dieser Person zugeordnet (`LEGACY_FAVORITES_KEY`).
+    this.version(5)
+      .stores({ stockMovements: 'id, batchId, itemId, mealId, updatedAt', favorites: 'id, person, recipeId, updatedAt' })
+      .upgrade(async (tx) => {
+        const batches = (await tx.table('stockBatches').toArray()) as StockBatch[]
+        const movements = batches.filter((b) => !b.deletedAt).flatMap((b) => legacyMovementFor(b) ?? [])
+        await tx.table('stockMovements').bulkPut(movements)
+        const recipes = (await tx.table('recipes').toArray()) as Recipe[]
+        const favs = recipes.filter((r) => r.favorite && !r.deletedAt).map((r) => r.id)
+        if (favs.length) await tx.table('meta').put({ key: LEGACY_FAVORITES_KEY, value: favs })
+      })
   }
 }
 

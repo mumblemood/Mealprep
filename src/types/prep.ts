@@ -79,5 +79,25 @@ export interface StockBatch extends SyncMeta {
   notes?: string
 }
 
+/** Grund einer Bestandsbewegung. */
+export type StockMovementReason = 'take' | 'cook' | 'undo' | 'correction'
+
+/**
+ * Bestandsbewegung einer Einlagerung (Bewegungsbuch). Entnahmen und Korrekturen
+ * werden als eigene Einträge gespeichert statt als neue Restmenge – so gehen
+ * gleichzeitige Entnahmen mehrerer Haushaltsmitglieder beim Sync nicht verloren.
+ * Bestand einer Einlagerung = `initialQuantity` + Summe aller aktiven `delta`.
+ */
+export interface StockMovement extends SyncMeta {
+  id: ID
+  batchId: ID
+  itemId: ID
+  /** Negativ = Entnahme, positiv = Rückbuchung/Korrektur nach oben. */
+  delta: number
+  reason: StockMovementReason
+  /** Gesetzt bei „Gekocht“: Mahlzeit, für die abgebucht wurde. */
+  mealId?: ID
+}
+
 /** Haltbarkeits-Ampel. */
 export type ShelfStatus = 'fresh' | 'useSoon' | 'expired'

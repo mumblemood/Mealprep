@@ -62,6 +62,18 @@ describe('WeekPlanner', () => {
     expect(await screen.findByText('Linsen-Dal')).toBeTruthy()
   })
 
+  it('zeigt mehrere Mahlzeiten im selben Slot (gleichzeitig im Haushalt geplant)', async () => {
+    const base = { date: '2026-12-15', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false }
+    await db.plannedMeals.bulkPut([
+      { ...base, id: 'von-a', recipeId: SEED_RECIPE_IDS.curry, updatedAt: '2026-12-14T10:00:00.000Z' },
+      { ...base, id: 'von-b', recipeId: SEED_RECIPE_IDS.falafel, updatedAt: '2026-12-14T10:00:01.000Z' },
+    ])
+    render(<WeekPlanner params={['2026-12-14']} />)
+    expect(await screen.findByText('2 Gerichte für Abend geplant')).toBeTruthy()
+    expect(screen.getByText(/Kokos-Gemüse-Curry/)).toBeTruthy()
+    expect(screen.getByText(/Falafel/)).toBeTruthy()
+  })
+
   it('wechselt die Woche per Wischgeste und ignoriert vertikales Scrollen', async () => {
     window.location.hash = '#/planner/2026-12-14'
     render(<WeekPlanner params={['2026-12-14']} />)

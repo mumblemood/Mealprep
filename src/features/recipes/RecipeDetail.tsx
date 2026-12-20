@@ -4,7 +4,7 @@ import { ArrowLeft, ChefHat, Clock, Copy, Download, Blocks, Minus, Pencil, Plus,
 import { LANE_LABELS, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { db } from '../../db'
-import { listRecipes, saveRecipe } from '../../db/repositories'
+import { getRecipe, listRecipes, saveRecipe } from '../../db/repositories'
 import { sharedBaseRecipes } from '../../lib/baukasten'
 import { downloadJson, slugify } from '../../lib/download'
 import { newId } from '../../lib/ids'
@@ -20,7 +20,7 @@ import { useDefaultServings } from '../settings/useDefaultServings'
 import { recipeKind } from '../../lib/recipeKind'
 
 export function RecipeDetail({ recipeId }: { recipeId: string }) {
-  const recipe = useLiveQuery(() => db.recipes.get(recipeId), [recipeId])
+  const recipe = useLiveQuery(() => getRecipe(recipeId), [recipeId])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
   const allRecipes = useLiveQuery(() => listRecipes(), [])
   const [servings, setServings] = useState<number | null>(null)
