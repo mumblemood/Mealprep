@@ -12,6 +12,7 @@ import { nominalDuration } from '../../lib/recipeValidation'
 import { navigate } from '../../lib/useHashRoute'
 import { DietBadge } from './DietBadge'
 import { RecipeImage } from './RecipeImage'
+import { LinkifiedText } from '../../components/ui/LinkifiedText'
 import { formatAmount } from './listUtils'
 import { StepTimelinePreview } from './StepTimelinePreview'
 import { FavoriteButton } from './library/FavoriteButton'
@@ -77,7 +78,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
       <header>
         <RecipeImage recipe={recipe} className="mb-4 aspect-video w-full rounded-2xl" />
         <h2 className="text-2xl font-semibold leading-tight tracking-tight">{recipe.name}</h2>
-        <p className="mt-1 text-stone-600">{recipe.description}</p>
+        <p className="mt-1 text-stone-600"><LinkifiedText text={recipe.description} /></p>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-stone-600">
           <DietBadge diet={recipe.baseDiet} />
           {recipe.kind === 'component' && <span className="rounded-full bg-citrus-50 px-2 py-0.5 text-xs font-medium text-olive">🧱 Baustein</span>}
@@ -211,7 +212,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
                       {LANE_LABELS[s.lane]} · Min. {s.startMinute}–{s.startMinute + s.durationMinutes}
                     </p>
                   </div>
-                  <p className="mt-1 text-sm text-stone-600">{s.description}</p>
+                  <p className="mt-1 text-sm text-stone-600"><LinkifiedText text={s.description} /></p>
                   <div className="mt-1 flex flex-wrap gap-2 text-xs">
                     {s.skippableWithPrepBaseId && (
                       <span className="text-sky-700">entfällt mit {prepById.get(s.skippableWithPrepBaseId)?.name ?? 'Basis'}</span>
