@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, Check, Loader2, Plus, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Camera, Check, ImagePlus, Loader2, Plus, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { ShoppingExtra } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { TextInput } from '../../components/ui/Field'
 import { addShoppingPhoto, addShoppingTexts, deleteShoppingExtras, listShoppingExtras, updateShoppingExtra } from '../../db/shoppingExtras'
 import { imageFileToDataUrl } from '../../lib/imageFile'
+import { usePhotoInput } from '../../components/ui/usePhotoInput'
 
 /**
  * Eigene Artikel und Fotos handgeschriebener Zettel – unabhängig vom Wochenplan.
@@ -17,7 +18,6 @@ export function ShoppingExtras() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [viewing, setViewing] = useState<ShoppingExtra | null>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
 
   const add = async (e: FormEvent) => {
     e.preventDefault()
@@ -26,8 +26,7 @@ export function ShoppingExtras() {
     setText('')
   }
 
-  const onPhoto = async (file: File | undefined) => {
-    if (!file) return
+  const onPhoto = async (file: File) => {
     setError(null)
     setBusy(true)
     try {
@@ -40,6 +39,7 @@ export function ShoppingExtras() {
     }
   }
 
+  const photo = usePhotoInput((f) => void onPhoto(f), 'Einkaufszettel')
   const items = extras ?? []
   const done = items.filter((e) => e.checked)
 
@@ -68,21 +68,14 @@ export function ShoppingExtras() {
         <IconButton label="Artikel hinzufügen" type="submit" disabled={!text.trim()} className="bg-olive text-chalk hover:bg-olive-700">
           <Plus className="size-5" />
         </IconButton>
-        <IconButton label="Foto eines Einkaufszettels aufnehmen" onClick={() => fileInput.current?.click()} disabled={busy} className="bg-white ring-1 ring-inset ring-stone-300">
+        <IconButton label="Einkaufszettel mit der Kamera fotografieren" onClick={photo.openCamera} disabled={busy} className="bg-white ring-1 ring-inset ring-stone-300">
           {busy ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
         </IconButton>
+        <IconButton label="Foto eines Einkaufszettels aus der Bibliothek wählen" onClick={photo.openLibrary} disabled={busy} className="bg-white ring-1 ring-inset ring-stone-300">
+          <ImagePlus className="size-5" />
+        </IconButton>
       </form>
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/*"
-        hidden
-        aria-label="Foto eines Einkaufszettels wählen"
-        onChange={(e) => {
-          void onPhoto(e.target.files?.[0])
-          e.target.value = ''
-        }}
-      />
+      {photo.inputs}
       {error && (
         <p role="alert" className="mb-2 text-sm text-red-700">
           {error}
