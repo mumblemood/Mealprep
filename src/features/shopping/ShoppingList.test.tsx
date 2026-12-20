@@ -33,4 +33,12 @@ describe('Einkaufsliste – eigene Artikel', () => {
     expect(screen.getByRole('dialog', { name: 'Einkaufszettel' })).toBeTruthy()
     expect(screen.getByRole('img', { name: 'Foto des Einkaufszettels' })).toBeTruthy()
   })
+
+  it('bietet Kamera und Bibliothek als Quelle für Zettel-Fotos an', async () => {
+    render(<ShoppingList params={[]} />)
+    const camera = (await screen.findByLabelText('Einkaufszettel mit der Kamera aufnehmen')) as HTMLInputElement
+    const library = screen.getByLabelText('Einkaufszettel aus der Bibliothek wählen') as HTMLInputElement
+    expect(camera.getAttribute('capture')).toBe('environment')
+    expect(library.hasAttribute('capture')).toBe(false)
+  })
 })

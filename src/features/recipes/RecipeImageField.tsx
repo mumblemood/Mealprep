@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
-import { ImagePlus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Camera, ImagePlus, Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Field, TextInput } from '../../components/ui/Field'
 import { imageFileToDataUrl } from '../../lib/imageFile'
+import { usePhotoInput } from '../../components/ui/usePhotoInput'
 import { RecipeImage } from './RecipeImage'
 
 /** Bild im Rezept-Editor: eigenes Foto wählen, Bild-URL eintragen oder entfernen. */
@@ -15,12 +16,10 @@ export function RecipeImageField({
   value: string | undefined
   onChange: (imageUrl: string | undefined) => void
 }) {
-  const fileInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const isEmbedded = value?.startsWith('data:') ?? false
 
-  const onFile = async (file: File | undefined) => {
-    if (!file) return
+  const onFile = async (file: File) => {
     setError(null)
     try {
       onChange(await imageFileToDataUrl(file))
@@ -29,12 +28,17 @@ export function RecipeImageField({
     }
   }
 
+  const photo = usePhotoInput((f) => void onFile(f), 'Rezeptfoto')
+
   return (
     <div className="space-y-2">
       <RecipeImage recipe={{ name: name || 'Neues Rezept', imageUrl: value }} className="aspect-video w-full rounded-2xl" />
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => fileInput.current?.click()}>
-          <ImagePlus className="size-4" /> Foto wählen
+        <Button variant="secondary" onClick={photo.openCamera}>
+          <Camera className="size-4" /> Kamera
+        </Button>
+        <Button variant="secondary" onClick={photo.openLibrary}>
+          <ImagePlus className="size-4" /> Aus Bibliothek
         </Button>
         {value && (
           <Button variant="ghost" className="text-red-700" onClick={() => onChange(undefined)}>
@@ -42,17 +46,7 @@ export function RecipeImageField({
           </Button>
         )}
       </div>
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/*"
-        hidden
-        aria-label="Foto für das Rezept wählen"
-        onChange={(e) => {
-          void onFile(e.target.files?.[0])
-          e.target.value = ''
-        }}
-      />
+      {photo.inputs}
       <Field label="… oder Bild-URL">
         <TextInput
           type="url"
