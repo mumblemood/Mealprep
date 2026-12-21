@@ -59,6 +59,8 @@ export interface PrepItem extends SyncMeta {
   /** Fehlt bei Altdaten → `prep`. */
   kind?: StockKind
   notes?: string
+  /** Rezept zum Selbermachen; fehlt es, sucht die App ein passendes Baustein-Rezept. */
+  recipeId?: ID
 }
 
 /** Eine Einlagerung (Charge): Menge, die zu einem Zeitpunkt an einem Ort eingelagert wurde. */
