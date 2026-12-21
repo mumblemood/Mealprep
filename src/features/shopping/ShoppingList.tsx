@@ -112,7 +112,8 @@ export function ShoppingList({ params }: { params: string[] }) {
 
       {list.items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-500">
-          <p>Aus dem Wochenplan ist für diesen Zeitraum nichts einzukaufen.</p>
+          <p>Für diesen Zeitraum ist noch nichts aus dem Wochenplan übernommen.</p>
+          <p className="mt-1 text-sm">Tippe im Planer bei einem Gericht auf den Einkaufswagen oder auf „Woche auf die Einkaufsliste“.</p>
           <Button variant="secondary" className="mt-3" onClick={() => navigate('planner', from)}>
             Zum Wochenplaner
           </Button>

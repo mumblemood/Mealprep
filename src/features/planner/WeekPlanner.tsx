@@ -4,7 +4,7 @@ import { Blocks, CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Plus, Shoppin
 import { MEAL_SLOT_LABELS, MEAL_SLOTS, type MealSlot, type PlannedMeal } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Sheet } from '../../components/ui/Sheet'
-import { listAllMeals, listPrepItems, listRecipes, markMealCooked, unmarkMealCooked } from '../../db/repositories'
+import { listAllMeals, listPrepItems, listRecipes, markMealCooked, setMealsOnShoppingList, unmarkMealCooked } from '../../db/repositories'
 import { addDays, parseISODate, toISODate } from '../../lib/dates'
 import { newId } from '../../lib/ids'
 import { encodeCombo } from '../../lib/comboShare'
@@ -47,8 +47,20 @@ export function WeekPlanner({ params }: { params: string[] }) {
 
   // Mehrere Mahlzeiten pro Slot sind möglich (z. B. zwei Personen im Haushalt planen gleichzeitig) – alle anzeigen.
   const mealsAt = (date: string, slot: MealSlot) =>
-    allMeals.filter((m) => m.date === date && m.slot === slot).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id))
+    allMeals
+      .filter((m) => m.date === date && m.slot === slot)
+      // stabil nach Name, damit Karten beim Abhaken oder Übernehmen nicht springen
+      .sort((a, b) => mealName(a).localeCompare(mealName(b), 'de') || a.id.localeCompare(b.id))
+  const mealName = (m: PlannedMeal) => m.combo?.name ?? recipeMap.get(m.recipeId)?.name ?? ''
   const weekMeals = allMeals.filter((m) => m.date >= from && m.date <= to)
+  const weekOpen = weekMeals.filter((m) => !m.cookedAt)
+  const weekPending = weekOpen.filter((m) => !m.onShoppingList)
+
+  // Nur auf Knopfdruck: offene Mahlzeiten der Woche übernehmen und zur Liste wechseln
+  const weekToShopping = async () => {
+    await setMealsOnShoppingList(weekPending.map((m) => m.id), true)
+    navigate('shopping', from, to)
+  }
 
   const openNew = (date: string, slot: MealSlot) =>
     setEditing({
@@ -76,8 +88,9 @@ export function WeekPlanner({ params }: { params: string[] }) {
             Heute
           </Button>
         )}
-        <Button variant="secondary" onClick={() => navigate('shopping', from, to)} disabled={weekMeals.length === 0}>
-          <ShoppingCart className="size-4" /> Einkaufsliste für diese Woche
+        <Button variant="secondary" onClick={() => void weekToShopping()} disabled={weekOpen.length === 0}>
+          <ShoppingCart className="size-4" />
+          {weekPending.length > 0 ? `Woche auf die Einkaufsliste (${weekPending.length})` : 'Zur Einkaufsliste'}
         </Button>
       </div>
 
@@ -111,11 +124,6 @@ export function WeekPlanner({ params }: { params: string[] }) {
                 }
                 return (
                   <div key={slot} className="space-y-2">
-                    {meals.length > 1 && (
-                      <p className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800 ring-1 ring-inset ring-amber-200">
-                        {meals.length} Gerichte für {MEAL_SLOT_LABELS[slot]} geplant
-                      </p>
-                    )}
                     {meals.map((meal) => {
                       const recipe = recipeMap.get(meal.recipeId)
                       const alloc = allocations.get(meal.id) ?? []
@@ -181,6 +189,16 @@ export function WeekPlanner({ params }: { params: string[] }) {
                                   <ChefHat className="size-4" /> Kochen
                                 </Button>
                               )}
+                              {!meal.cookedAt && (
+                                <IconButton
+                                  label={meal.onShoppingList ? 'Von der Einkaufsliste nehmen' : 'Auf die Einkaufsliste'}
+                                  aria-pressed={Boolean(meal.onShoppingList)}
+                                  onClick={() => void setMealsOnShoppingList([meal.id], !meal.onShoppingList)}
+                                  className={meal.onShoppingList ? 'bg-green-700 !text-white hover:bg-green-800' : 'bg-white ring-1 ring-inset ring-stone-300'}
+                                >
+                                  <ShoppingCart className="size-4" />
+                                </IconButton>
+                              )}
                               {meal.cookedAt ? (
                                 <Button variant="ghost" className="min-h-9 flex-1 px-2 text-xs" onClick={() => void unmarkMealCooked(meal.id)}>
                                   <Undo2 className="size-4" /> Rückgängig
@@ -195,6 +213,14 @@ export function WeekPlanner({ params }: { params: string[] }) {
                         </div>
                       )
                     })}
+                    <button
+                      type="button"
+                      onClick={() => openNew(date, slot)}
+                      aria-label={`Weiteres Gericht zu ${MEAL_SLOT_LABELS[slot]} am ${formatDay(date)}`}
+                      className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-stone-300 text-xs text-stone-500 hover:border-green-700 hover:text-green-800"
+                    >
+                      <Plus className="size-4" /> Weiteres Gericht
+                    </button>
                   </div>
                 )
               })}

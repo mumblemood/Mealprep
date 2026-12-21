@@ -12,7 +12,7 @@ const prepItems = new Map(createInitialPrepItems().map((p) => [p.id, p]))
 const today = '2026-12-14'
 
 function meal(partial: Partial<PlannedMeal> & Pick<PlannedMeal, 'id' | 'recipeId'>): PlannedMeal {
-  return { date: today, slot: 'dinner', servings: 2, addonSelections: [], usePrepBase: false, updatedAt: '', ...partial }
+  return { date: today, slot: 'dinner', servings: 2, addonSelections: [], usePrepBase: false, onShoppingList: true, updatedAt: '', ...partial }
 }
 const find = (res: ReturnType<typeof buildShoppingList>, name: string) => res.items.find((i) => i.name === name)
 
@@ -83,6 +83,15 @@ describe('Tafel', () => {
     expect(find(res, 'Kleine festkochende Kartoffeln')?.sources).toEqual(['Raclette-Abend (Pellkartoffeln)'])
     // Kräuterquark: 0,5 Portionen pro Person → 3/4 × 500 g
     expect(find(res, 'Speisequark (20 %)')?.amount).toBe(375)
+  })
+})
+
+describe('Übernahme per Knopf', () => {
+  it('ignoriert Mahlzeiten, die nicht auf die Einkaufsliste übernommen wurden', () => {
+    const meals = [meal({ id: 'm1', recipeId: SEED_RECIPE_IDS.curry, onShoppingList: false }), meal({ id: 'm2', recipeId: SEED_RECIPE_IDS.curry, onShoppingList: undefined })]
+    const res = buildShoppingList({ meals, recipes, prepItems, from: today, to: today, today })
+    expect(res.items).toHaveLength(0)
+    expect(res.mealCount).toBe(0)
   })
 })
 

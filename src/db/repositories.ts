@@ -340,6 +340,14 @@ export async function savePlannedMeal(meal: Omit<PlannedMeal, 'updatedAt'>, db: 
   await db.plannedMeals.put({ ...meal, updatedAt: nowISO() })
 }
 
+/** Mahlzeiten per Knopf auf die Einkaufsliste übernehmen oder wieder herunternehmen. */
+export async function setMealsOnShoppingList(ids: string[], on: boolean, db: MealMatrixDB = defaultDb): Promise<void> {
+  const now = nowISO()
+  await db.transaction('rw', db.plannedMeals, async () => {
+    for (const id of ids) await db.plannedMeals.update(id, { onShoppingList: on, updatedAt: now })
+  })
+}
+
 export async function deletePlannedMeal(id: string, db: MealMatrixDB = defaultDb): Promise<void> {
   const now = nowISO()
   await db.plannedMeals.update(id, { deletedAt: now, updatedAt: now })

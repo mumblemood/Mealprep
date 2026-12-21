@@ -62,6 +62,34 @@ describe('WeekPlanner', () => {
     expect(await screen.findByText('Linsen-Dal')).toBeTruthy()
   })
 
+  it('plant ein weiteres Gericht in denselben Slot', async () => {
+    const base = { date: '2026-12-15', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false }
+    await db.plannedMeals.put({ ...base, id: 'erstes', recipeId: SEED_RECIPE_IDS.curry, updatedAt: '2026-12-14T10:00:00.000Z' })
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Weiteres Gericht zu Abend/ }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Rezept suchen' }), { target: { value: 'falafel' } })
+    fireEvent.click(within(within(dialog).getByRole('list', { name: 'Suchergebnisse' })).getAllByRole('button')[0]!)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Einplanen' }))
+    await waitFor(async () => {
+      const meals = (await db.plannedMeals.toArray()).filter((m) => m.date === '2026-12-15' && m.slot === 'dinner')
+      expect(meals).toHaveLength(2)
+    })
+  })
+
+  it('übernimmt die Woche erst auf Knopfdruck in die Einkaufsliste', async () => {
+    const base = { date: '2026-12-15', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false }
+    await db.plannedMeals.bulkPut([
+      { ...base, id: 'a', recipeId: SEED_RECIPE_IDS.curry, updatedAt: '2026-12-14T10:00:00.000Z' },
+      { ...base, id: 'b', slot: 'lunch', recipeId: SEED_RECIPE_IDS.falafel, updatedAt: '2026-12-14T10:00:00.000Z' },
+    ])
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Auf die Einkaufsliste' }))[0]!)
+    await waitFor(async () => expect((await db.plannedMeals.toArray()).filter((m) => m.onShoppingList)).toHaveLength(1))
+    fireEvent.click(await screen.findByRole('button', { name: 'Woche auf die Einkaufsliste (1)' }))
+    await waitFor(async () => expect((await db.plannedMeals.toArray()).every((m) => m.onShoppingList)).toBe(true))
+  })
+
   it('zeigt mehrere Mahlzeiten im selben Slot (gleichzeitig im Haushalt geplant)', async () => {
     const base = { date: '2026-12-15', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false }
     await db.plannedMeals.bulkPut([
@@ -69,8 +97,7 @@ describe('WeekPlanner', () => {
       { ...base, id: 'von-b', recipeId: SEED_RECIPE_IDS.falafel, updatedAt: '2026-12-14T10:00:01.000Z' },
     ])
     render(<WeekPlanner params={['2026-12-14']} />)
-    expect(await screen.findByText('2 Gerichte für Abend geplant')).toBeTruthy()
-    expect(screen.getByText(/Kokos-Gemüse-Curry/)).toBeTruthy()
+    expect(await screen.findByText(/Kokos-Gemüse-Curry/)).toBeTruthy()
     expect(screen.getByText(/Falafel/)).toBeTruthy()
   })
 
