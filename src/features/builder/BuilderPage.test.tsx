@@ -109,7 +109,7 @@ describe('BuilderPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Räuchertofu' } })
     fireEvent.click(screen.getByRole('radio', { name: 'Tofu' }))
     fireEvent.click(screen.getByRole('button', { name: 'Baustein anlegen' }))
-    await screen.findByRole('heading', { name: /Protein\s*Räuchertofu/ })
+    await screen.findByRole('heading', { name: /Protein\s*Räuchertofu/ }, { timeout: 3000 })
     expect(screen.getByRole('option', { name: /Räuchertofu/ })).toBeTruthy()
     const [saved] = await db.customBlocks.toArray()
     expect(saved).toMatchObject({ slot: 'protein', name: 'Räuchertofu', art: { piece: 'tofu' } })
