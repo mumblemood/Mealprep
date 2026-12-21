@@ -6,6 +6,7 @@ import type { Recipe } from './recipe'
 import type { HouseholdMember, RecipeFavorite } from './person'
 import type { Spice } from './spice'
 import type { Menu } from './menu'
+import type { PantryItem } from './pantry'
 import type { ShoppingCheck, ShoppingExtra } from './shopping'
 import type { AppSettings } from './settings'
 
@@ -25,6 +26,7 @@ export interface SyncTables {
   spices: Spice[]
   customBlocks: CustomBlock[]
   menus: Menu[]
+  pantry: PantryItem[]
 }
 export type SyncTableName = keyof SyncTables
 

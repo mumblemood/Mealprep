@@ -26,9 +26,9 @@ describe('Funktionsschalter', () => {
   })
 
   it('blendet Reiter der Bauküche aus', async () => {
-    await setFeature('fridgeRadar', false)
     render(<BuilderPage params={[]} />)
-    await waitFor(() => expect(screen.queryByRole('button', { name: /Kühlschrank/ })).toBeNull())
-    expect(screen.getByRole('button', { name: /Rezeptbuch/ })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Rezeptbuch/ })).toBeTruthy()
+    await setFeature('comboBook', false)
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Rezeptbuch/ })).toBeNull())
   })
 })

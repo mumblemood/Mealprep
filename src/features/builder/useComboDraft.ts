@@ -12,6 +12,8 @@ export interface ComboDraft extends ComboState {
   baseServings?: number
   /** Schnellfilter vegetarisch/vegan für Karussells, Zufallsteller und Radar (nur lokal). */
   diet?: DietFilter
+  /** Schnellfilter „aus Vorrat“: Karussells und Zufallsteller nur mit Vorhandenem (nur lokal). */
+  fromStock?: boolean
 }
 
 const KEY = 'baukueche.draft'

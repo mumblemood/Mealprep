@@ -40,6 +40,21 @@ describe('PrepVault', () => {
     expect(batches.find((b) => b.quantity === 3)).toMatchObject({ compartment: 'Schublade 1', location: 'freezer' })
   })
 
+  it('markiert im Kühlschrank per Antippen, was da ist', async () => {
+    render(<PrepVault params={['fridge']} />)
+    const chip = await screen.findByRole('button', { name: 'Zucchini' })
+    expect(chip.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(chip)
+    await waitFor(async () => expect((await db.pantry.get('have:zucchini'))?.deletedAt).toBeUndefined())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Zucchini' }).getAttribute('aria-pressed')).toBe('true'))
+    fireEvent.click(screen.getByRole('button', { name: 'Zucchini' }))
+    await waitFor(async () => expect((await db.pantry.get('have:zucchini'))?.deletedAt).toBeTruthy())
+    // eigenes Lebensmittel, mehrere mit Komma
+    fireEvent.change(screen.getByLabelText('Weiteres Lebensmittel'), { target: { value: 'Quark, Rote Bete' } })
+    fireEvent.click(screen.getByRole('button', { name: /Dazu/ }))
+    await waitFor(async () => expect((await db.pantry.toArray()).filter((p) => !p.deletedAt).map((p) => p.name).sort()).toEqual(['Quark', 'Rote Bete']))
+  })
+
   it('zeigt die Gefrierschrank-Übersicht nach Lagerort', async () => {
     render(<PrepVault />)
     await screen.findByRole('heading', { name: 'Kürbiscreme' })
