@@ -11,9 +11,11 @@ interface Props {
   session: CookSession
   addonName?: string
   focus?: boolean
+  /** Einfacher Koch-Modus: Schrittnummer statt Spur und Zeitfenster. */
+  number?: number
 }
 
-export function StepCard({ item, session, addonName, focus = false }: Props) {
+export function StepCard({ item, session, addonName, focus = false, number }: Props) {
   const { step } = item
   const done = session.done.has(step.id)
   return (
@@ -38,9 +40,15 @@ export function StepCard({ item, session, addonName, focus = false }: Props) {
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500">
-            <span className={`size-2 rounded-full ${LANE_STYLE[step.lane].dot}`} aria-hidden />
-            <span>{LANE_LABELS[step.lane]}</span>
-            <span>· Min. {item.start}–{item.end}</span>
+            {number !== undefined ? (
+              <span className="font-semibold">Schritt {number} · {step.durationMinutes} Min.</span>
+            ) : (
+              <>
+                <span className={`size-2 rounded-full ${LANE_STYLE[step.lane].dot}`} aria-hidden />
+                <span>{LANE_LABELS[step.lane]}</span>
+                <span>· Min. {item.start}–{item.end}</span>
+              </>
+            )}
             {addonName && <span className="rounded bg-amber-100 px-1.5 text-amber-800">Add-on: {addonName}</span>}
           </div>
           <h4 className={`mt-0.5 font-semibold leading-snug ${focus ? 'text-lg' : ''} ${done ? 'line-through' : ''}`}>{step.title}</h4>

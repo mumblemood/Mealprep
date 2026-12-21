@@ -26,6 +26,7 @@ import { emptyPrepItem, PrepItemForm } from './PrepItemForm'
 import { StockOverview } from './StockOverview'
 import { SpiceRack } from '../spices/SpiceRack'
 import { ChipRow, formatQty } from './stockUi'
+import { useFeatures } from '../settings/useFeatures'
 
 type View = 'items' | 'locations' | 'spices'
 type KindFilter = 'all' | StockKind
@@ -48,7 +49,9 @@ export function PrepVault() {
     const r = id ? recipeById.get(id) : undefined
     return r && { id: r.id, name: r.name }
   }
-  const [view, setView] = useState<View>('items')
+  const [storedView, setView] = useState<View>('items')
+  const { useSoonHints, locations, bulkIntake, componentRecipes } = useFeatures()
+  const view: View = storedView === 'locations' && !locations ? 'items' : storedView
   const [kind, setKind] = useState<KindFilter>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [location, setLocation] = useState<StorageLocation | 'all'>('all')
@@ -104,12 +107,14 @@ export function PrepVault() {
     <section>
       <PageHeader
         title="Vorrat"
-        subtitle={`${formatQty(prepPortions)} Baukasten-Portionen · ${frozenCount} Einlagerungen im Gefrierschrank`}
+        subtitle={`${formatQty(prepPortions)} ${componentRecipes ? 'Baukasten-Portionen' : 'vorgekochte Portionen'} · ${locations ? `${frozenCount} Einlagerungen im Gefrierschrank` : `${active.length} Einlagerungen`}`}
         actions={
           <>
-            <Button variant="secondary" onClick={() => setEditing({ type: 'intake' })}>
-              <HandHeart className="size-4" /> Mehrere einlagern
-            </Button>
+            {bulkIntake && (
+              <Button variant="secondary" onClick={() => setEditing({ type: 'intake' })}>
+                <HandHeart className="size-4" /> Mehrere einlagern
+              </Button>
+            )}
             <Button onClick={() => setEditing({ type: 'item', item: emptyPrepItem(), isNew: true })}>
               <Plus className="size-4" /> Neu
             </Button>
@@ -123,7 +128,7 @@ export function PrepVault() {
         </p>
       )}
 
-      {urgent.length > 0 && (
+      {useSoonHints && urgent.length > 0 && (
         <section className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-3" aria-label="Zuerst verbrauchen">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-amber-900">
             <AlertTriangle className="size-4" aria-hidden /> Zuerst verbrauchen
@@ -136,14 +141,14 @@ export function PrepVault() {
         </section>
       )}
 
-      <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-stone-200 p-1" role="tablist" aria-label="Ansicht">
+      <div className={`mb-3 grid gap-1 rounded-xl bg-stone-200 p-1 ${locations ? 'grid-cols-3' : 'grid-cols-2'}`} role="tablist" aria-label="Ansicht">
         {(
           [
             ['items', 'Lebensmittel'],
             ['locations', 'Lagerorte'],
             ['spices', 'Gewürzregal'],
           ] as const
-        ).map(([id, label]) => (
+        ).filter(([id]) => id !== 'locations' || locations).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -167,7 +172,7 @@ export function PrepVault() {
             onChange={setKind}
             options={[
               { id: 'all', label: 'Alles' },
-              { id: 'prep', label: 'Baukasten' },
+              { id: 'prep', label: componentRecipes ? 'Baukasten' : 'Vorgekocht' },
               { id: 'product', label: 'Produkte' },
             ]}
           />
