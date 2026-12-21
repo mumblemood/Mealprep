@@ -155,6 +155,18 @@ function readNumber(s: string): number | undefined {
   return Number.isFinite(n) ? n : undefined
 }
 
+/** Menge am Ende: „Feta 200 g“, „Zwiebeln: 2“. */
+function trailingQuantity(t: string): ParsedIngredientLine | undefined {
+  const m = new RegExp(String.raw`^(.+?)[,:]?\s+(${NUM})\s*([a-zäöüß]+\.?)?$`, 'i').exec(t)
+  if (!m) return undefined
+  const amount = readNumber(m[2]!)
+  if (amount === undefined) return undefined
+  const word = m[3]?.replace(/\.$/, '')
+  const rule = word ? UNITS.find(([rx]) => rx.test(word)) : undefined
+  if (word && !rule) return undefined
+  return { name: m[1]!.trim(), amount: Math.round(amount * (rule?.[2] ?? 1) * 100) / 100, unit: rule?.[1] ?? 'Stk' }
+}
+
 export interface ParsedIngredientLine {
   name: string
   amount?: number
@@ -171,7 +183,7 @@ const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\s*[½¼¾⅓⅔⅛⅜⅝⅞⅕⅙]|
 export function parseIngredientLine(line: string): ParsedIngredientLine {
   let t = cleanText(line).replace(/\n/g, ' ').replace(/^[-•*▢□☐]\s*/, '').trim()
   const m = new RegExp(String.raw`^(${NUM})(?:\s*(?:-|–|to|bis)\s*(${NUM}))?\s*(.*)$`, 'i').exec(t)
-  if (!m) return { name: t }
+  if (!m) return trailingQuantity(t) ?? { name: t }
   const amount = readNumber(m[2] ?? m[1]!)
   t = (m[3] ?? '').trim()
   // „(14 oz)“ o. Ä. direkt hinter der Zahl ist nur eine Packungsangabe
@@ -358,7 +370,8 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions)
   const author = personName(node.author)
   const publisher = personName(node.publisher) || cleanText(page.meta['og:site_name'])
   const sourceName = author && publisher && !publisher.toLowerCase().includes(author.toLowerCase()) ? `${author} (${publisher})` : author || publisher || hostLabel(page.url)
-  const source: RecipeSource = { name: sourceName, url: page.url }
+  // Text ohne Link: Quelle nur, wenn ein Autor genannt ist
+  const source: RecipeSource | undefined = page.url ? { name: sourceName, url: page.url } : author ? { name: author } : undefined
 
   const animal = base.some((i) => ANIMAL.test(i.name) && !PLANT_BASED.test(i.name))
   const baseDiet: BaseDiet = !meat.length && !animal ? 'vegan' : 'vegetarian'
@@ -381,7 +394,7 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions)
     usablePrepBases: [],
     steps,
     kind: 'dish',
-    source,
+    ...(source ? { source } : {}),
     ...(imageUrl ? { imageUrl } : {}),
     updatedAt: opts.now ?? new Date().toISOString(),
   }
@@ -400,10 +413,183 @@ export function matchingRecipes(draft: Pick<Recipe, 'name' | 'source' | 'descrip
  * `?url=…&text=…&title=…`). Viele Apps packen den Link in `text`.
  */
 export function sharedRecipeLink(search: string): string | undefined {
+  if (sharedRecipeText(search)) return undefined
   const q = new URLSearchParams(search)
   for (const key of ['url', 'text', 'title']) {
     const link = /https?:\/\/\S+/.exec(q.get(key) ?? '')?.[0]
     if (link) return link
   }
   return undefined
+}
+
+// ---------------------------------------------------------------------------
+// Rezept als Text (Zwischenablage, geteilter Text, eigene Markdown-Listen)
+
+const INGREDIENT_HEAD = /^(zutaten|ingredients|einkaufsliste|du brauchst|you(?:'ll)? need|was du brauchst)\b\s*(?:\([^)]*\))?\s*:?\s*(.*)$/i
+const STEP_HEAD = /^(zubereitung|anleitung|instructions|directions|method|schritte|so geht'?s|so wird'?s gemacht|steps|preparation|vorgehen)\b\s*:?\s*(.*)$/i
+const YIELD_LINE = /^(?:für|for|serves|ergibt|makes|portionen|personen|servings|yield)\b[^\d]{0,20}(\d+)|^(\d+)\s*(?:portionen|personen|servings|people|stück)\b/i
+const SOURCE_LINE = /^(?:quelle|source|von|via|original)\s*:?\s*(.*)$/i
+
+/** Markdown und Aufzählungszeichen weg: „### 1. **Chili**“ → „Chili“. */
+function plainLine(line: string): string {
+  return line
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\(([^)]*)\)/g, '$1 $2')
+    .replace(/^\s*#{1,6}\s*/, '')
+    .replace(/\*\*|__/g, '')
+    .replace(/^\s*>\s*/, '')
+    .trim()
+}
+
+const BULLET = /^\s*(?:[-•*▢□☐✓▪◦·]|\[\s?[x ]?\])\s+/i
+const NUMBERED = /^\s*(?:schritt\s*|step\s*)?\d{1,2}\s*[.):]\s*/i
+
+function looksLikeIngredient(line: string): boolean {
+  const t = line.replace(BULLET, '')
+  if (t.length > 70 || /[.!?]$/.test(t) && t.split(' ').length > 6) return false
+  return new RegExp(String.raw`^(${NUM})`).test(t) || BULLET.test(line) || trailingQuantity(t) !== undefined
+}
+
+/**
+ * Liest ein Rezept aus freiem Text: Titel (erste Zeile), Portionen („Für 4
+ * Personen“), Abschnitte „Zutaten“ und „Zubereitung“ (auch englisch und als
+ * Markdown). Ohne Überschriften werden kurze Zeilen mit Mengen zu Zutaten und
+ * ganze Sätze zu Schritten.
+ */
+export function recipeNodeFromText(text: string): { node: Record<string, unknown>; url?: string } | undefined {
+  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.replace(/\s+$/, ''))
+  let mode: 'head' | 'ing' | 'step' = 'head'
+  let name = ''
+  let yieldNum: number | undefined
+  let url: string | undefined
+  let author = ''
+  const description: string[] = []
+  const ingredients: string[] = []
+  const steps: string[] = []
+  const loose: string[] = []
+  let sawHeaders = false
+  let stepsNumbered = false
+
+  const addStep = (raw: string, numbered: boolean) => {
+    const t = raw.replace(NUMBERED, '').replace(BULLET, '').trim()
+    if (!t) return
+    const last = steps.length - 1
+    // Fortsetzungszeile ohne Nummer an einen nummerierten Schritt anhängen
+    if (!numbered && last >= 0 && stepsNumbered && !/^[A-ZÄÖÜ]/.test(t)) steps[last] = `${steps[last]} ${t}`
+    else steps.push(t)
+  }
+
+  for (const rawLine of lines) {
+    const line = plainLine(rawLine)
+    if (!line) continue
+    const link = /https?:\/\/\S+/.exec(line)?.[0]?.replace(/[).,]+$/, '')
+    const src = SOURCE_LINE.exec(line.replace(BULLET, ''))
+    if (src) {
+      if (link) url ??= link
+      const who = src[1]!.replace(/https?:\/\/\S+/g, '').replace(/\b(video|link)\b/gi, '').replace(/[,:;\s]+$/, '').trim()
+      if (who) author ||= who
+      continue
+    }
+    if (link && line.replace(link, '').trim().length < 3) {
+      url ??= link
+      continue
+    }
+    const ih = INGREDIENT_HEAD.exec(line)
+    if (ih) {
+      mode = 'ing'
+      sawHeaders = true
+      if (!yieldNum) yieldNum = parseYield(line.replace(/^\D*?(?=\d)/, ''))
+      if (ih[2] && !/^\(?\s*(für|for)\b/i.test(ih[2]) && /\d|,/.test(ih[2])) ingredients.push(...ih[2].split(/\s*[,;]\s*/).filter(Boolean))
+      continue
+    }
+    const sh = STEP_HEAD.exec(line)
+    if (sh) {
+      mode = 'step'
+      sawHeaders = true
+      if (sh[2]) addStep(sh[2], false)
+      continue
+    }
+    const y = YIELD_LINE.exec(line)
+    if (y && line.length < 60 && mode !== 'step') {
+      yieldNum ??= Number(y[1] ?? y[2])
+      continue
+    }
+    if (mode === 'head') {
+      if (!name) {
+        name = line.replace(NUMBERED, '').replace(/[:]$/, '')
+        continue
+      }
+      if (looksLikeIngredient(rawLine) || NUMBERED.test(rawLine)) loose.push(rawLine)
+      else description.push(line)
+      continue
+    }
+    if (mode === 'ing') {
+      // Zwischenüberschriften wie „Für die Sauce:“
+      if (/:$/.test(line) && !/\d/.test(line)) continue
+      if (!looksLikeIngredient(rawLine) && line.length > 70) {
+        mode = 'step'
+        addStep(line, NUMBERED.test(rawLine))
+        continue
+      }
+      ingredients.push(line.replace(BULLET, ''))
+      continue
+    }
+    if (/:$/.test(line) && line.length < 40 && !NUMBERED.test(rawLine)) continue
+    const numbered = NUMBERED.test(rawLine)
+    if (numbered) stepsNumbered = true
+    addStep(line, numbered)
+  }
+
+  if (!sawHeaders) {
+    // Ohne Überschriften: Zeilen nach Form verteilen
+    for (const raw of [...loose, ...description.splice(0)]) {
+      const line = plainLine(raw)
+      if (looksLikeIngredient(raw) && !NUMBERED.test(raw)) ingredients.push(line.replace(BULLET, ''))
+      else {
+        const numbered = NUMBERED.test(raw)
+        if (numbered) stepsNumbered = true
+        addStep(line, numbered)
+      }
+    }
+  } else {
+    for (const raw of loose) {
+      if (NUMBERED.test(raw) && !looksLikeIngredient(raw)) addStep(plainLine(raw), true)
+      else ingredients.push(plainLine(raw).replace(BULLET, ''))
+    }
+  }
+  if (!name || (!ingredients.length && !steps.length)) return undefined
+  return {
+    node: {
+      '@type': 'Recipe',
+      name,
+      description: description.join(' '),
+      ...(yieldNum ? { recipeYield: String(yieldNum) } : {}),
+      ...(author ? { author: { name: author } } : {}),
+      recipeIngredient: ingredients,
+      recipeInstructions: steps,
+    },
+    ...(url ? { url } : {}),
+  }
+}
+
+/** Rezept-Entwurf aus eingefügtem Text (gleiche Regeln wie beim Link-Import). */
+export function recipeFromText(text: string, opts: LinkImportOptions): LinkImportResult | undefined {
+  const parsed = recipeNodeFromText(text)
+  if (!parsed) return undefined
+  const res = recipeFromPage({ url: parsed.url ?? '', jsonld: [parsed.node], meta: {} }, opts)
+  if (!res) return undefined
+  // Video als Quelle: Vorschaubild wie bei den eigenen Importen
+  const video = /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(parsed.url ?? '')?.[1]
+  if (!res.recipe.imageUrl && video) {
+    res.recipe.imageUrl = `https://i.ytimg.com/vi/${video}/hqdefault.jpg`
+    res.notes = res.notes.filter((n) => !n.startsWith('Kein Bild'))
+  }
+  return { ...res, notes: res.notes.map((n) => n.replace('Die Seite nennt', 'Der Text nennt').replace('Die Seite enthält', 'Der Text enthält')) }
+}
+
+/** Per „Teilen“ geschickter Rezepttext (mehrere Zeilen, nicht nur ein Link). */
+export function sharedRecipeText(search: string): string | undefined {
+  const text = new URLSearchParams(search).get('text') ?? ''
+  const withoutLinks = text.replace(/https?:\/\/\S+/g, '').trim()
+  return withoutLinks.split('\n').filter((l) => l.trim()).length >= 3 ? text : undefined
 }
