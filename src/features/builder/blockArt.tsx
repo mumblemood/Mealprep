@@ -463,11 +463,11 @@ export function pieceDensity(kind: PieceKind) {
 }
 
 /** Nudeln als Nest: Stränge im Kreis gedreht. */
-export function NoodleNest({ kind, color, cx, cy, radius, scale }: { kind: 'noodle' | 'soba'; color: string; cx: number; cy: number; radius: number; scale: number }) {
+export function NoodleNest({ kind, color, cx, cy, radius, scale, count = 16 }: { kind: 'noodle' | 'soba'; color: string; cx: number; cy: number; radius: number; scale: number; count?: number }) {
   return (
     <g>
-      {Array.from({ length: 16 }, (_, k) => (
-        <g key={k} transform={`translate(${cx} ${cy}) rotate(${k * 22.5}) translate(${(radius * (0.35 + (k % 3) * 0.3)).toFixed(1)} 0) rotate(90) scale(${scale})`}>
+      {Array.from({ length: count }, (_, k) => (
+        <g key={k} transform={`translate(${cx} ${cy}) rotate(${((k * 360) / count).toFixed(1)}) translate(${(radius * (0.35 + (k % 3) * 0.3)).toFixed(1)} 0) rotate(90) scale(${scale})`}>
           <Piece kind={kind} color={color} i={k} />
         </g>
       ))}
@@ -501,11 +501,11 @@ export function SaucePool({ color: c, kind, cx, cy, rx, ry }: { color: string; k
 }
 
 /** Sauce als Schwung über den Teller. */
-export function SauceDrizzle({ color: c, kind, d }: { color: string; kind: SauceKind; d: string }) {
+export function SauceDrizzle({ color: c, kind, d, width = 8 }: { color: string; kind: SauceKind; d: string; width?: number }) {
   return (
     <g fill="none" strokeLinecap="round">
-      <path d={d} stroke={shade(c, 0.2)} strokeWidth={9} opacity={0.35} transform="translate(1 2)" />
-      <path d={d} stroke={c} strokeWidth={8} />
+      <path d={d} stroke={shade(c, 0.2)} strokeWidth={width + 1} opacity={0.35} transform="translate(1 2)" />
+      <path d={d} stroke={c} strokeWidth={width} />
       <path d={d} stroke={kind === 'glaze' ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.35)'} strokeWidth={1.6} transform="translate(-1 -2)" />
       {kind === 'herby' && <path d={d} stroke="#3F7A3A" strokeWidth={2.4} strokeDasharray="0.1 6" />}
       {kind === 'chunky' && <path d={d} stroke="#C93C2E" strokeWidth={3.2} strokeDasharray="0.1 7" />}
