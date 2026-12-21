@@ -51,4 +51,22 @@ describe('Vorspeise im Planer', () => {
     expect(screen.queryByRole('button', { name: 'Vorspeise zu Gemüse-Lasagne hinzufügen' })).toBeNull()
     expect(await db.menus.count()).toBe(0)
   })
+
+  it('bietet die Vorspeise auch bei Einträgen ohne Rezept an, auch frei eingetragen', async () => {
+    await db.plannedMeals.put({ id: 'p2', date: '2026-12-16', slot: 'dinner', recipeId: '', custom: { name: 'Raclette', ingredients: [] }, servings: 4, addonSelections: [], usePrepBase: false, updatedAt: '2026-12-01T00:00:00.000Z' })
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Vorspeise zu Raclette hinzufügen' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Vorspeise hinzufügen' })
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Rezept suchen' }), { target: { value: 'Feldsalat' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /„Feldsalat“ nur eintragen/ }))
+    const nested = await screen.findByLabelText('Vorspeise zu Raclette')
+    expect(within(nested).getByText('Feldsalat')).toBeTruthy()
+    expect(within(nested).getByText(/Vorspeise · 4 Port\./)).toBeTruthy()
+  })
+
+  it('öffnet über „Rezept“ die Rezeptansicht statt des Kochmodus', async () => {
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Rezept öffnen: Gemüse-Lasagne' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/recipes/t-lasagne'))
+  })
 })

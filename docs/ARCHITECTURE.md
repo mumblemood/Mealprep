@@ -150,7 +150,7 @@ Ein gemeinsamer Wert des Haushalts in der synchronisierten Tabelle `settings` (Z
 
 ## Vorspeise im Planer (`src/lib/starters.ts`)
 
-Unter einem eingetragenen Gericht ergänzt „Vorspeise hinzufügen“ (eingerückt) eine Vorspeise im selben Slot. Die Vorspeise ist eine normale `PlannedMeal` mit `starterForMealId` = ID der Hauptspeise; Einkaufsliste, Vorrat, Kochen und „Gekocht“ wirken je Gericht. `groupStarters` zeigt sie eingerückt unter ihrer Hauptspeise; fehlt die Hauptspeise, steht sie für sich. Wandert die Hauptspeise an einen anderen Tag/Slot (`savePlannedMeal`), ziehen ihre Vorspeisen mit.
+Unter jedem eingetragenen Gericht (mit oder ohne Rezept, auch Bauküche-Teller) ergänzt „Vorspeise hinzufügen“ (eingerückt) eine Vorspeise im selben Slot – als Rezept oder frei nur mit Namen. Die Vorspeise ist eine normale `PlannedMeal` mit `starterForMealId` = ID der Hauptspeise; Einkaufsliste, Vorrat, Kochen und „Gekocht“ wirken je Gericht. `groupStarters` zeigt sie eingerückt unter ihrer Hauptspeise; fehlt die Hauptspeise, steht sie für sich. Wandert die Hauptspeise an einen anderen Tag/Slot (`savePlannedMeal`), ziehen ihre Vorspeisen mit.
 
 Die Auswahl filtert standardmäßig auf Vorspeisen (`classifyCourse`: zuerst `Recipe.course`, sonst Tags wie Salat, Suppe, Snack, Dip); der Filter ist abwählbar, um ein beliebiges Gericht als Vorspeise zu nehmen. `Recipe.course` lässt sich im Rezept-Editor setzen.
 

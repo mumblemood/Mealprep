@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Blocks, CheckCircle2, CornerDownRight, ChefHat, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
+import { Blocks, BookOpen, CheckCircle2, CornerDownRight, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
 import { MEAL_SLOT_LABELS, type MealSlot, type PlannedMeal } from '../../types'
 import { slotsForDay } from '../../lib/mealSlots'
 import { useMealSlots } from '../settings/useMealSlots'
@@ -132,17 +132,18 @@ export function WeekPlanner({ params }: { params: string[] }) {
         </button>
         {(recipe || meal.combo || meal.custom) && (
           <div className="mt-2 flex gap-1">
-            {!meal.cookedAt && (recipe || meal.combo) && (
+            {(recipe || meal.combo) && (
               <Button
                 variant="secondary"
                 className="min-h-9 flex-1 px-2 text-xs"
+                aria-label={`Rezept öffnen: ${mealName(meal)}`}
                 onClick={() =>
                   meal.combo
                     ? navigate('build', 'cook', encodeCombo({ ...meal.combo, servings: meal.servings }))
-                    : recipe && navigate('recipes', recipe.id, 'cook', `p${prepOk ? 1 : 0}-a${meal.addonSelections.length ? 1 : 0}`)
+                    : recipe && navigate('recipes', recipe.id)
                 }
               >
-                <ChefHat className="size-4" /> Kochen
+                <BookOpen className="size-4" aria-hidden /> Rezept
               </Button>
             )}
             {!meal.cookedAt && (
@@ -234,7 +235,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
                             {starters.map((st) => renderMeal(st, slot, true))}
                           </div>
                         )}
-                        {starters.length === 0 && canAddStarter(meal, recipeMap.get(meal.recipeId)) && (
+                        {starters.length === 0 && canAddStarter(meal) && (
                           <button
                             type="button"
                             onClick={() => setAddingStarter(meal)}
@@ -263,10 +264,10 @@ export function WeekPlanner({ params }: { params: string[] }) {
       </div>
       </div>
 
-      {addingStarter && recipeMap.get(addingStarter.recipeId) && (
+      {addingStarter && (
         <AddStarterSheet
           meal={addingStarter}
-          main={recipeMap.get(addingStarter.recipeId)!}
+          mainName={mealName(addingStarter) || 'Gericht'}
           recipes={recipes}
           allMeals={allMeals}
           onClose={() => setAddingStarter(null)}
