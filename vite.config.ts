@@ -33,6 +33,8 @@ export default defineConfig({
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
           { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Links aus dem Browser per „Teilen“ an die installierte App schicken → Rezept-Import
+        share_target: { action: base, method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
         shortcuts: [
           { name: 'Einkaufsliste', url: `${base}#/shopping`, icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
           { name: 'Wochenplaner', url: `${base}#/planner`, icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
