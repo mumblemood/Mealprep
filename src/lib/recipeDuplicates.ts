@@ -25,10 +25,22 @@ export function recipeOrigin(id: string): string {
 }
 
 /**
+ * Gleicher Quellen-Link heißt nur dann „doppelt“, wenn eins der Rezepte
+ * eingebaut oder selbst angelegt ist (z. B. das Original eines Baukasten-Rezepts
+ * oder eine Kopie). Importierte Rezepte teilen sich oft einen Link: eine Seite
+ * oder ein Video enthält mehrere verschiedene Rezepte.
+ */
+function urlDuplicatePair(a: string, b: string): boolean {
+  const oa = recipeOrigin(a)
+  const ob = recipeOrigin(b)
+  return oa !== ob && (oa === 'builtin' || oa === 'own' || ob === 'builtin' || ob === 'own')
+}
+
+/**
  * Gruppen aktiver Rezepte, die doppelt sind (nur Gruppen mit ≥ 2 Einträgen):
  * - gleicher Name (siehe `recipeNameKey`), oder
- * - gleicher Quellen-Link bei Rezepten unterschiedlicher Herkunft – z. B. das
- *   importierte Original eines eingebauten Baukasten-Rezepts oder eine Kopie.
+ * - gleicher Quellen-Link zwischen einem importierten und einem eingebauten
+ *   oder eigenen Rezept (siehe `urlDuplicatePair`).
  */
 export function findDuplicateRecipes(recipes: Recipe[]): Recipe[][] {
   const active = recipes.filter((r) => !r.deletedAt)
@@ -59,7 +71,7 @@ export function findDuplicateRecipes(recipes: Recipe[]): Recipe[][] {
       for (let b = a + 1; b < idx.length; b++) {
         const ra = active[idx[a]!]!
         const rb = active[idx[b]!]!
-        if (recipeOrigin(ra.id) !== recipeOrigin(rb.id)) union(idx[a]!, idx[b]!)
+        if (urlDuplicatePair(ra.id, rb.id)) union(idx[a]!, idx[b]!)
       }
   }
   const groups = new Map<number, Recipe[]>()
@@ -107,7 +119,7 @@ export interface ImportPlan {
  *   beim erneuten Import derselben Datei).
  * - Anderer Datensatz mit gleichem Namen (aktiv oder weiter oben in der Datei)
  *   → Dublette, wird übersprungen. Ebenso ein Rezept mit demselben Quellen-Link
- *   wie ein aktives Rezept anderer Herkunft (z. B. das Original eines
+ *   wie ein aktives eingebautes oder eigenes Rezept (z. B. das Original eines
  *   eingebauten Baukasten-Rezepts).
  * - `images` ergänzt Bilder vorhandener Rezepte, die noch keins haben.
  */
@@ -138,7 +150,7 @@ export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images:
     const key = recipeNameKey(r.name)
     const owner = nameOwner.get(key)
     const url = sourceUrlKey(r)
-    const urlClash = url !== undefined && (urlOwners.get(url) ?? []).some((id) => id !== r.id && recipeOrigin(id) !== recipeOrigin(r.id))
+    const urlClash = url !== undefined && (urlOwners.get(url) ?? []).some((id) => id !== r.id && urlDuplicatePair(id, r.id))
     if (saved.has(r.id) || (owner !== undefined && owner !== r.id) || urlClash) {
       skipped.push(r.name)
       continue

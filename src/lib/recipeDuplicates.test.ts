@@ -40,9 +40,12 @@ describe('findDuplicateRecipes', () => {
     const groups = findDuplicateRecipes([
       recipe('recipe-bk-fajita-bowl', 'Fajita-Bowl mit schwarzen Bohnen', { source: { name: 'Ethan', url } }),
       recipe('cw-chicken-fajita-bowl', 'Hähnchen-Fajita-Bowl', { description: `Bowl. Quelle: Ethan Chlebowski, ${url}` }),
-      // mehrere Rezepte einer Mike-G-Seite sind keine Dubletten
+      // mehrere Rezepte einer Seite oder eines Videos sind keine Dubletten – auch quellenübergreifend
       recipe('mg-seite-1', 'Reis', { description: 'Quelle: Life by Mike G, https://lifebymikeg.com/s' }),
       recipe('mg-seite-2', 'Salsa', { description: 'Quelle: Life by Mike G, https://lifebymikeg.com/s' }),
+      recipe('me-hummus', 'Hummus', { description: 'Quelle: Middle Eats, https://www.youtube.com/watch?v=aaa' }),
+      recipe('mg-yt-bbb-0', 'Grüne Pasta', { description: 'Quelle: Life by Mike G, https://www.youtube.com/watch?v=bbb' }),
+      recipe('mg-yt-aaa-1', 'Falafel', { description: 'Quelle: Life by Mike G, https://www.youtube.com/watch?v=aaa' }),
     ])
     expect(groups.map((g) => g.map((r) => r.id))).toEqual([['recipe-bk-fajita-bowl', 'cw-chicken-fajita-bowl']])
   })
