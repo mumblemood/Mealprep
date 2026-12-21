@@ -11,6 +11,7 @@ import { navigate } from '../../lib/useHashRoute'
 import { formatAmount } from '../recipes/listUtils'
 import { StepCard } from './StepCard'
 import { SwimlaneTimeline } from './SwimlaneTimeline'
+import { useFeatures } from '../settings/useFeatures'
 import { useCookSession } from './useCookSession'
 
 export interface CookPresets {
@@ -58,6 +59,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets, onBack, kicker = 'K
   const [usePrep, setUsePrep] = useState(presets.usePrepBase ?? allAvailable)
   const [showAddons, setShowAddons] = useState(presets.showAddons ?? false)
   const session = useCookSession()
+  const { cookTimeline } = useFeatures()
 
   const schedule = useMemo(
     () =>
@@ -75,13 +77,15 @@ export function SwimlaneRecipeView({ recipe, stock, presets, onBack, kicker = 'K
   // Fokus: laufende/überfällige offene Schritte, sonst der nächste offene
   const open = active.filter((s) => !session.done.has(s.step.id))
   const due = open.filter((s) => s.start <= session.elapsedMinutes)
-  const focus = due.length ? due : open.slice(0, 1)
+  // Einfacher Koch-Modus: immer genau ein Schritt nach dem anderen
+  const focus = cookTimeline && due.length ? due : open.slice(0, 1)
   const focusIds = new Set(focus.map((s) => s.step.id))
 
   const savedWithPrep = usePrep
     ? schedule.savedMinutes
     : computeSchedule(recipe, { activePrepBaseIds: new Set(bases.map((b) => b.prepItemId)), showAddons }).savedMinutes
 
+  const stepNumber = (id: string) => (cookTimeline ? undefined : active.findIndex((s) => s.step.id === id) + 1)
   const scrollTo = (id: string) => document.getElementById(`step-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
   return (
@@ -171,13 +175,13 @@ export function SwimlaneRecipeView({ recipe, stock, presets, onBack, kicker = 'K
 
       </div>
 
-      <SwimlaneTimeline steps={schedule.steps} totalMinutes={schedule.totalMinutes} session={session} onSelect={scrollTo} />
+      {cookTimeline && <SwimlaneTimeline steps={schedule.steps} totalMinutes={schedule.totalMinutes} session={session} onSelect={scrollTo} />}
 
       {focus.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-green-800">{session.started ? 'Jetzt dran' : 'Los geht’s mit'}</h3>
           {focus.map((s) => (
-            <StepCard key={s.step.id} item={s} session={session} addonName={addonName(s.step.addonId)} focus />
+            <StepCard key={s.step.id} item={s} session={session} addonName={addonName(s.step.addonId)} number={stepNumber(s.step.id)} focus />
           ))}
         </section>
       )}
@@ -190,7 +194,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets, onBack, kicker = 'K
         {active
           .filter((s) => !focusIds.has(s.step.id))
           .map((s) => (
-            <StepCard key={s.step.id} item={s} session={session} addonName={addonName(s.step.addonId)} />
+            <StepCard key={s.step.id} item={s} session={session} addonName={addonName(s.step.addonId)} number={stepNumber(s.step.id)} />
           ))}
       </section>
 

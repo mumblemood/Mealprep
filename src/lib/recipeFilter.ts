@@ -131,8 +131,8 @@ export function recipeFacetKeys(recipe: Recipe, ctx: FilterContext): Set<string>
 }
 
 export interface FilterOptions {
-  /** Nur Gerichte bzw. nur Bausteine; ohne Angabe alle. */
-  kind?: RecipeKind
+  /** Nur diese Rezepttypen (einer oder mehrere); ohne Angabe alle. */
+  kind?: RecipeKind | readonly RecipeKind[]
   /** Reihenfolge ohne Suchtext; mit Suchtext gehen die besten Treffer vor. */
   sort?: SortMode
   /** Mischung für `random` – gleiche Zahl, gleiche Reihenfolge. */
@@ -158,6 +158,7 @@ export function filterRecipes(
   ctx: FilterContext,
   { kind, sort = 'az', seed = 0 }: FilterOptions = {},
 ): FilterResult {
+  const kinds = kind === undefined ? undefined : typeof kind === 'string' ? [kind] : kind
   const groupOf = new Map(facets.map((f) => [f.key, f.group]))
   const activeByGroup = new Map<FacetGroupId, Set<string>>()
   for (const k of active) {
@@ -170,7 +171,7 @@ export function filterRecipes(
   const bump = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1)
 
   for (const r of recipes) {
-    if (kind && recipeKind(r) !== kind) continue
+    if (kinds && !kinds.includes(recipeKind(r))) continue
     const score = query.trim() ? recipeMatchScore(r, query) : 1
     if (score === 0) continue
     const keys = recipeFacetKeys(r, ctx)

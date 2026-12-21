@@ -34,6 +34,8 @@ import { FilterPanel } from './library/FilterPanel'
 import { LibrarySearch } from './library/LibrarySearch'
 import { useLibraryFilter } from './library/useLibraryFilter'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
+import { listedKinds, visibleRecipeKinds } from '../../lib/features'
+import { useFeatures } from '../settings/useFeatures'
 
 const PAGE = 60
 
@@ -47,7 +49,12 @@ export function RecipeList() {
   const quickRow = useDragScroll<HTMLDivElement>()
   const recipes = useLiveQuery(() => listRecipes(), [])
   const prepItems = useLiveQuery(() => listPrepItems(), [])
-  const { query, active, kind, sort, seed, setQuery, toggle, pick, clear, setKind, setSort, reshuffle } = useLibraryFilter()
+  const { query, active, kind: storedKind, sort, seed, setQuery, toggle, pick, clear, setKind, setSort, reshuffle } = useLibraryFilter()
+  const { componentRecipes, platters } = useFeatures()
+  const kindOptions = visibleRecipeKinds({ componentRecipes, platters })
+  // Ausgeblendete Rezepttypen stehen bei den Gerichten
+  const kind = kindOptions.includes(storedKind) ? storedKind : 'dish'
+  const kinds = useMemo(() => listedKinds(kind, { componentRecipes, platters }), [kind, componentRecipes, platters])
   const [panelOpen, setPanelOpen] = useState(false)
   const [dupOpen, setDupOpen] = useState(false)
   const [shown, setShown] = useState(PAGE)
@@ -62,10 +69,10 @@ export function RecipeList() {
     for (const r of all) n[recipeKind(r)]++
     return n
   }, [all])
-  const totals = useMemo(() => filterRecipes(all, facets, [], '', ctx, { kind }).counts, [all, facets, ctx, kind])
+  const totals = useMemo(() => filterRecipes(all, facets, [], '', ctx, { kind: kinds }).counts, [all, facets, ctx, kinds])
   const { recipes: visible, counts } = useMemo(
-    () => filterRecipes(all, facets, active, query, ctx, { kind, sort, seed }),
-    [all, facets, active, query, ctx, kind, sort, seed],
+    () => filterRecipes(all, facets, active, query, ctx, { kind: kinds, sort, seed }),
+    [all, facets, active, query, ctx, kinds, sort, seed],
   )
   const cuisines = useMemo(() => rankedCuisines(facets, totals).filter((f) => (totals.get(f.key) ?? 0) > 0 || active.includes(f.key)), [facets, totals, active])
   const previews = useMemo(() => cuisinePreviews(all), [all])
@@ -195,31 +202,33 @@ export function RecipeList() {
         </div>
       )}
 
-      <div role="group" aria-label="Rezepttyp" className="mb-3 grid grid-cols-3 gap-1 rounded-2xl bg-chalk-200 p-1">
-        {(
-          [
-            ['dish', '🍽️', 'Gerichte'],
-            ['component', '🧱', 'Bausteine'],
-            ['platter', '🫕', 'Tafeln'],
-          ] as const
-        ).map(([k, emoji, label]) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={kind === k}
-            onClick={() => {
-              setKind(k)
-              resetPaging()
-            }}
-            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-sm font-medium transition-colors ${
-              kind === k ? 'bg-white text-olive shadow-sm' : 'text-olive-700 hover:text-olive'
-            }`}
-          >
-            <span aria-hidden>{emoji}</span> {label}
-            <span className="text-xs tabular-nums text-olive-500">{kindTotals[k]}</span>
-          </button>
-        ))}
-      </div>
+      {kindOptions.length > 1 && (
+        <div role="group" aria-label="Rezepttyp" className="mb-3 grid gap-1 rounded-2xl bg-chalk-200 p-1" style={{ gridTemplateColumns: `repeat(${kindOptions.length}, minmax(0, 1fr))` }}>
+          {(
+            [
+              ['dish', '🍽️', 'Gerichte'],
+              ['component', '🧱', 'Bausteine'],
+              ['platter', '🫕', 'Tafeln'],
+            ] as const
+          ).filter(([k]) => kindOptions.includes(k)).map(([k, emoji, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={kind === k}
+              onClick={() => {
+                setKind(k)
+                resetPaging()
+              }}
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-sm font-medium transition-colors ${
+                kind === k ? 'bg-white text-olive shadow-sm' : 'text-olive-700 hover:text-olive'
+              }`}
+            >
+              <span aria-hidden>{emoji}</span> {label}
+              <span className="text-xs tabular-nums text-olive-500">{listedKinds(k, { componentRecipes, platters }).reduce((n, x) => n + kindTotals[x], 0)}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <LibrarySearch
         query={query}
@@ -268,7 +277,7 @@ export function RecipeList() {
       {recipes !== undefined && (
         <div className="mb-2 flex items-center justify-between gap-2 text-sm">
           <p className="text-olive-700">
-            {visible.length} {KIND_NOUNS[kind][visible.length === 1 ? 0 : 1]}
+            {visible.length} {kinds.length > 1 ? (visible.length === 1 ? 'Rezept' : 'Rezepte') : KIND_NOUNS[kind][visible.length === 1 ? 0 : 1]}
           </p>
           <div className="flex items-center gap-1">
             <label className="sr-only" htmlFor="rezept-sortierung">Sortierung</label>

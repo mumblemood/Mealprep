@@ -16,6 +16,7 @@ import { deleteBatch, storeBatch, takeFromBatch, updateBatch } from '../../db/re
 import { toISODate } from '../../lib/dates'
 import { batchLabel, computeExpiry, defaultShelfLifeDays } from '../../lib/stock'
 import { formatQty, LOCATION_ICONS } from './stockUi'
+import { useFeatures } from '../settings/useFeatures'
 
 /** Haltbarkeit für ein Lebensmittel an einem Ort: im Gefrierschrank die eigene, sonst Richtwert. */
 export function shelfLifeFor(item: Pick<PrepItem, 'shelfLifeDays' | 'category'>, location: StorageLocation): number {
@@ -60,6 +61,7 @@ interface Props {
 }
 
 export function BatchForm({ items, itemId, batch, compartments, onDone }: Props) {
+  const { locations, batchDetails } = useFeatures()
   const today = toISODate(new Date())
   const firstItem = items.find((i) => i.id === (batch?.itemId ?? itemId)) ?? items[0]
   const [selectedId, setSelectedId] = useState(firstItem?.id ?? '')
@@ -167,26 +169,30 @@ export function BatchForm({ items, itemId, batch, compartments, onDone }: Props)
         />
       </Field>
 
-      <div className="col-span-2">
-        <span className="mb-1 block text-sm font-medium text-stone-600">Lagerort</span>
-        <LocationPicker
-          value={location}
-          onChange={(l) => {
-            setLocation(l)
-            autoExpiry({ location: l })
-          }}
-        />
-      </div>
+      {locations && (
+        <div className="col-span-2">
+          <span className="mb-1 block text-sm font-medium text-stone-600">Lagerort</span>
+          <LocationPicker
+            value={location}
+            onChange={(l) => {
+              setLocation(l)
+              autoExpiry({ location: l })
+            }}
+          />
+        </div>
+      )}
 
-      <Field label="Fach / Schublade">
-        <TextInput value={compartment} onChange={(e) => setCompartment(e.target.value)} list={`compartments-${location}`} placeholder="z. B. Schublade 2" />
-        <datalist id={`compartments-${location}`}>
-          {compartments[location].map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
-      </Field>
-      <Field label="Haltbar bis / MHD">
+      {batchDetails && (
+        <Field label="Fach / Schublade">
+          <TextInput value={compartment} onChange={(e) => setCompartment(e.target.value)} list={`compartments-${location}`} placeholder="z. B. Schublade 2" />
+          <datalist id={`compartments-${location}`}>
+            {compartments[location].map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </Field>
+      )}
+      <Field label="Haltbar bis / MHD" className={batchDetails ? undefined : 'col-span-2'}>
         <TextInput
           type="date"
           value={expiresOn}
@@ -198,15 +204,17 @@ export function BatchForm({ items, itemId, batch, compartments, onDone }: Props)
         />
       </Field>
 
-      <Field label="Herkunft" className="col-span-2">
-        <Select value={source} onChange={(e) => setSource(e.target.value as StockSource)}>
-          {STOCK_SOURCES.map((s) => (
-            <option key={s} value={s}>
-              {STOCK_SOURCE_LABELS[s]}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {batchDetails && (
+        <Field label="Herkunft" className="col-span-2">
+          <Select value={source} onChange={(e) => setSource(e.target.value as StockSource)}>
+            {STOCK_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {STOCK_SOURCE_LABELS[s]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <Field label="Notiz" className="col-span-2">
         <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="z. B. ohne Salz, für Gäste" />
       </Field>

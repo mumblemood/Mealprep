@@ -16,6 +16,7 @@ import { RecipeImage } from './RecipeImage'
 import { LinkifiedText } from '../../components/ui/LinkifiedText'
 import { formatAmount } from './listUtils'
 import { StepTimelinePreview } from './StepTimelinePreview'
+import { useFeatures } from '../settings/useFeatures'
 import { FavoriteButton } from './library/FavoriteButton'
 import { tagDef } from '../../lib/recipeTags'
 import { useDefaultServings } from '../settings/useDefaultServings'
@@ -31,6 +32,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const allRecipes = useLiveQuery(() => listRecipes(), [])
   const [servings, setServings] = useState<number | null>(null)
   const [planning, setPlanning] = useState(false)
+  const { cookTimeline } = useFeatures()
   const [planned, setPlanned] = useState<{ date: string; slot: MealSlot } | null>(null)
   const defaultServings = useDefaultServings()
 
@@ -236,7 +238,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
       {recipe.steps.length > 0 && (
         <section>
           <h3 className="mb-2 text-lg font-semibold">Ablauf (ohne Abkürzungen)</h3>
-          <StepTimelinePreview steps={recipe.steps} />
+          {cookTimeline && <StepTimelinePreview steps={recipe.steps} />}
           <ol className="mt-4 space-y-2">
             {[...recipe.steps]
               .sort((a, b) => a.startMinute - b.startMinute)

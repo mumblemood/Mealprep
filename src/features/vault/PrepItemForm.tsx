@@ -8,6 +8,7 @@ import { toISODate } from '../../lib/dates'
 import { newId } from '../../lib/ids'
 import { computeExpiry, defaultShelfLifeDays } from '../../lib/stock'
 import { LocationPicker, shelfLifeFor } from './BatchForm'
+import { useFeatures } from '../settings/useFeatures'
 
 export function emptyPrepItem(kind: StockKind = 'prep'): Omit<PrepItem, 'updatedAt'> {
   const category: PrepCategory = kind === 'prep' ? 'Saucen & Basen' : 'Sonstiges'
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export function PrepItemForm({ initial, isNew, compartments, recipes = [], onDone }: Props) {
+  const { locations, batchDetails } = useFeatures()
   const [item, setItem] = useState(initial)
   const set = <K extends keyof typeof item>(key: K, value: (typeof item)[K]) => setItem((p) => ({ ...p, [key]: value }))
   // Erste Einlagerung (nur beim Anlegen)
@@ -146,17 +148,21 @@ export function PrepItemForm({ initial, isNew, compartments, recipes = [], onDon
           <Field label="Eingelagert am">
             <TextInput type="date" value={item.frozenDate} onChange={(e) => set('frozenDate', e.target.value)} required />
           </Field>
-          <div className="col-span-2">
-            <LocationPicker value={location} onChange={setLocation} />
-          </div>
-          <Field label="Fach / Schublade" className="col-span-2">
-            <TextInput value={compartment} onChange={(e) => setCompartment(e.target.value)} list="new-item-compartments" placeholder="optional" />
-            <datalist id="new-item-compartments">
-              {compartments[location].map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </Field>
+          {locations && (
+            <div className="col-span-2">
+              <LocationPicker value={location} onChange={setLocation} />
+            </div>
+          )}
+          {batchDetails && (
+            <Field label="Fach / Schublade" className="col-span-2">
+              <TextInput value={compartment} onChange={(e) => setCompartment(e.target.value)} list="new-item-compartments" placeholder="optional" />
+              <datalist id="new-item-compartments">
+                {compartments[location].map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </Field>
+          )}
         </fieldset>
       )}
 

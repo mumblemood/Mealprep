@@ -19,6 +19,7 @@ import { QuickRecipeForm } from './QuickRecipeForm'
 import { IngredientRows } from '../recipes/IngredientRows'
 import { Field, TextInput } from '../../components/ui/Field'
 import { RecipePicker } from './RecipePicker'
+import { useFeatures } from '../settings/useFeatures'
 
 function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
   return (
@@ -118,6 +119,7 @@ function CustomMealEditor({ draft, isNew, onDone, onCancel }: Pick<Props, 'draft
 
 /** Eingeplanter Baukasten-Teller: Portionen ändern, im Baukasten öffnen oder entfernen. */
 function ComboMealEditor({ draft, onDone }: Pick<Props, 'draft' | 'onDone'>) {
+  const { builder } = useFeatures()
   const [servings, setServings] = useState(draft.servings)
   const combo = draft.combo!
   const catalog = useBlockCatalog()
@@ -140,9 +142,11 @@ function ComboMealEditor({ draft, onDone }: Pick<Props, 'draft' | 'onDone'>) {
         <span className="text-sm font-medium text-stone-600">Portionen</span>
         <Stepper label="Portionen" value={servings} min={1} max={20} onChange={setServings} />
       </div>
-      <Button variant="secondary" className="w-full" onClick={() => navigate('build', 'c', encodeCombo({ ...combo, servings }))}>
-        <Blocks className="size-4" /> Im Baukasten öffnen
-      </Button>
+      {builder && (
+        <Button variant="secondary" className="w-full" onClick={() => navigate('build', 'c', encodeCombo({ ...combo, servings }))}>
+          <Blocks className="size-4" /> Im Baukasten öffnen
+        </Button>
+      )}
       <div className="flex justify-between gap-2 pt-2">
         <Button variant="danger" onClick={() => void deletePlannedMeal(draft.id).then(onDone)}>
           Entfernen

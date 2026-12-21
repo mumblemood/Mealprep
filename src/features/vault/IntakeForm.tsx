@@ -16,6 +16,7 @@ import { toISODate } from '../../lib/dates'
 import { newId } from '../../lib/ids'
 import { computeExpiry, defaultShelfLifeDays, normalizeItemName } from '../../lib/stock'
 import { LocationPicker, shelfLifeFor } from './BatchForm'
+import { useFeatures } from '../settings/useFeatures'
 
 interface Row {
   key: string
@@ -40,6 +41,7 @@ interface Props {
  * oder große Kochaktionen. Gemeinsame Angaben (Datum, Ort, Herkunft) gelten für alle Zeilen.
  */
 export function IntakeForm({ items, compartments, onDone }: Props) {
+  const { locations, batchDetails } = useFeatures()
   const today = toISODate(new Date())
   const [storedDate, setStoredDate] = useState(today)
   const [location, setLocation] = useState<StorageLocation>('freezer')
@@ -106,7 +108,7 @@ export function IntakeForm({ items, compartments, onDone }: Props) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Eingelagert am">
+        <Field label="Eingelagert am" className={batchDetails ? undefined : 'col-span-2'}>
           <TextInput
             type="date"
             value={storedDate}
@@ -117,32 +119,38 @@ export function IntakeForm({ items, compartments, onDone }: Props) {
             required
           />
         </Field>
-        <Field label="Herkunft">
-          <Select value={source} onChange={(e) => setSource(e.target.value as StockSource)}>
-            {STOCK_SOURCES.map((s) => (
-              <option key={s} value={s}>
-                {STOCK_SOURCE_LABELS[s]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <div className="col-span-2">
-          <LocationPicker
-            value={location}
-            onChange={(l) => {
-              setLocation(l)
-              setRows((list) => reExpire(list, storedDate, l))
-            }}
-          />
-        </div>
-        <Field label="Fach / Schublade (für alle)" className="col-span-2">
-          <TextInput value={compartment} onChange={(e) => setCompartment(e.target.value)} list="intake-compartments" placeholder="optional" />
-          <datalist id="intake-compartments">
-            {compartments[location].map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-        </Field>
+        {batchDetails && (
+          <Field label="Herkunft">
+            <Select value={source} onChange={(e) => setSource(e.target.value as StockSource)}>
+              {STOCK_SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {STOCK_SOURCE_LABELS[s]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {locations && (
+          <div className="col-span-2">
+            <LocationPicker
+              value={location}
+              onChange={(l) => {
+                setLocation(l)
+                setRows((list) => reExpire(list, storedDate, l))
+              }}
+            />
+          </div>
+        )}
+        {batchDetails && (
+          <Field label="Fach / Schublade (für alle)" className="col-span-2">
+            <TextInput value={compartment} onChange={(e) => setCompartment(e.target.value)} list="intake-compartments" placeholder="optional" />
+            <datalist id="intake-compartments">
+              {compartments[location].map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </Field>
+        )}
       </div>
 
       <datalist id="intake-names">
