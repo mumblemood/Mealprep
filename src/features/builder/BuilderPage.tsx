@@ -43,7 +43,7 @@ export function BuilderPage({ params }: { params: string[] }) {
     if (view !== 'c' || !code) return
     const state = decodeCombo(code, catalog)
     if (!state && !catalogReady) return
-    if (state) setDraft({ ...state, savedId: undefined, savedName: undefined })
+    if (state) setDraft({ ...state, spice: 1, savedId: undefined, savedName: undefined })
     if (state && savedId)
       void db.savedCombos.get(savedId).then((c) => c && !c.deletedAt && setDraft({ savedId: c.id, savedName: c.name }))
     navigate('build')

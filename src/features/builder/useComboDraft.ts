@@ -21,7 +21,8 @@ export const defaultDraft = (): ComboDraft => ({ picks: { ...DEFAULT_PICKS }, se
 function load(): ComboDraft {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...defaultDraft(), ...(JSON.parse(raw) as Partial<ComboDraft>) }
+    // Schärfe ist nicht mehr einstellbar: alte Werte auf den Standard zurücksetzen.
+    if (raw) return { ...defaultDraft(), ...(JSON.parse(raw) as Partial<ComboDraft>), spice: 1 }
   } catch {
     // kaputter Eintrag → Standard
   }
