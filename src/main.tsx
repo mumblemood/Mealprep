@@ -1,7 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
-import '@fontsource-variable/fraunces/index.css'
+import '@fontsource-variable/merriweather/index.css'
+import '@fontsource-variable/plus-jakarta-sans/index.css'
 import './index.css'
 
 const root = document.getElementById('root')
