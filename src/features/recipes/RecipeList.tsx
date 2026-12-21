@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Blocks, Clock, Copy, Download, Link2, Plus, Shuffle, SlidersHorizontal, AlertTriangle, Upload, X } from 'lucide-react'
+import { Blocks, Clock, Copy, Download, Plus, Shuffle, SlidersHorizontal, AlertTriangle, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -24,6 +24,7 @@ import {
 import { cuisinesOf, tagDef } from '../../lib/recipeTags'
 import { SORT_LABELS, recipeKind, type SortMode } from '../../lib/recipeKind'
 import type { RecipeKind } from '../../types'
+import { AddRecipeSheet } from './AddRecipeSheet'
 import { DietBadge } from './DietBadge'
 import { RecipeImage } from './RecipeImage'
 import { ActiveFilters } from './library/ActiveFilters'
@@ -60,6 +61,7 @@ export function RecipeList() {
   const kinds = useMemo(() => listedKinds(kind, { componentRecipes, platters }), [kind, componentRecipes, platters])
   const [panelOpen, setPanelOpen] = useState(false)
   const [dupOpen, setDupOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   const [shown, setShown] = useState(PAGE)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -141,21 +143,16 @@ export function RecipeList() {
                 {duplicates.length}
               </button>
             )}
-            <Button variant="secondary" onClick={() => navigate('recipes', 'import')}>
-              <Link2 className="size-4" /> Per Link
-            </Button>
-            <Button variant="secondary" onClick={() => fileInput.current?.click()}>
-              <Upload className="size-4" /> Import
-            </Button>
             <Button variant="secondary" onClick={onExport} disabled={!recipes?.length}>
               <Download className="size-4" /> Export
             </Button>
-            <Button onClick={() => navigate('recipes', 'new')}>
-              <Plus className="size-4" /> Rezept
+            <Button onClick={() => setAddOpen(true)} aria-label="Rezept hinzufügen" title="Rezept hinzufügen">
+              <Plus className="size-5" aria-hidden />
             </Button>
           </>
         }
       />
+      {addOpen && <AddRecipeSheet onClose={() => setAddOpen(false)} onImportFile={() => fileInput.current?.click()} />}
       <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => void onImport(e)} />
 
       {message && (
