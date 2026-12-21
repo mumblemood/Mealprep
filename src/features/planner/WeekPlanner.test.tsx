@@ -90,6 +90,32 @@ describe('WeekPlanner', () => {
     await waitFor(async () => expect((await db.plannedMeals.toArray()).every((m) => m.onShoppingList)).toBe(true))
   })
 
+  it('trägt ein Gericht ohne Rezept mit Zutaten ein und bearbeitet es', async () => {
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Abend' }))[2]!)
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Rezept suchen' }), { target: { value: 'Reste-Pfanne' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /„Reste-Pfanne“ nur eintragen/ }))
+    const form = within(dialog).getByRole('form', { name: 'Gericht ohne Rezept' })
+    fireEvent.click(within(form).getByRole('button', { name: 'Zutat' }))
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Zutat' }), { target: { value: 'Eier' } })
+    fireEvent.change(within(form).getByRole('spinbutton', { name: 'Menge' }), { target: { value: '4' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Einplanen' }))
+    await waitFor(async () => {
+      const meals = await db.plannedMeals.toArray()
+      expect(meals).toEqual([expect.objectContaining({ date: '2026-12-16', slot: 'dinner', recipeId: '', custom: expect.objectContaining({ name: 'Reste-Pfanne' }) })])
+      expect(meals[0]!.custom!.ingredients).toEqual([expect.objectContaining({ name: 'Eier', amount: 4 })])
+    })
+    expect(await db.recipes.filter((r) => r.name === 'Reste-Pfanne').count()).toBe(0)
+
+    fireEvent.click(await screen.findByText('Reste-Pfanne'))
+    const edit = within(await screen.findByRole('dialog')).getByRole('form', { name: 'Gericht ohne Rezept' })
+    fireEvent.change(within(edit).getByRole('textbox', { name: 'Gericht' }), { target: { value: 'Reste-Pfanne mit Ei' } })
+    fireEvent.click(within(edit).getByRole('checkbox', { name: 'Zutaten auf die Einkaufsliste' }))
+    fireEvent.click(within(edit).getByRole('button', { name: 'Speichern' }))
+    await waitFor(async () => expect((await db.plannedMeals.toArray())[0]).toMatchObject({ custom: { name: 'Reste-Pfanne mit Ei' }, onShoppingList: true }))
+  })
+
   it('zeigt mehrere Mahlzeiten im selben Slot (gleichzeitig im Haushalt geplant)', async () => {
     const base = { date: '2026-12-15', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false }
     await db.plannedMeals.bulkPut([

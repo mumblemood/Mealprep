@@ -51,7 +51,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
       .filter((m) => m.date === date && m.slot === slot)
       // stabil nach Name, damit Karten beim Abhaken oder Übernehmen nicht springen
       .sort((a, b) => mealName(a).localeCompare(mealName(b), 'de') || a.id.localeCompare(b.id))
-  const mealName = (m: PlannedMeal) => m.combo?.name ?? recipeMap.get(m.recipeId)?.name ?? ''
+  const mealName = (m: PlannedMeal) => m.custom?.name ?? m.combo?.name ?? recipeMap.get(m.recipeId)?.name ?? ''
   const weekMeals = allMeals.filter((m) => m.date >= from && m.date <= to)
   const weekOpen = weekMeals.filter((m) => !m.cookedAt)
   const weekPending = weekOpen.filter((m) => !m.onShoppingList)
@@ -151,9 +151,14 @@ export function WeekPlanner({ params }: { params: string[] }) {
                               {MEAL_SLOT_LABELS[slot]} · {meal.servings} Port.
                             </p>
                             <p className={`font-medium leading-snug ${meal.cookedAt ? 'text-stone-500 line-through' : ''}`}>
-                              {meal.combo?.name ?? recipe?.name ?? 'Rezept gelöscht'}
+                              {meal.custom?.name ?? meal.combo?.name ?? recipe?.name ?? 'Rezept gelöscht'}
                             </p>
                             <div className="mt-1 flex flex-wrap gap-1 text-xs">
+                              {meal.custom && (
+                                <span className="rounded-full bg-stone-200 px-2 py-0.5 text-stone-700">
+                                  ohne Rezept{meal.custom.ingredients.length > 0 && ` · ${meal.custom.ingredients.length} ${meal.custom.ingredients.length === 1 ? 'Zutat' : 'Zutaten'}`}
+                                </span>
+                              )}
                               {meal.combo && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-terra-50 px-2 py-0.5 text-terra-600">
                                   <Blocks className="size-3" aria-hidden /> Baukasten
@@ -174,9 +179,9 @@ export function WeekPlanner({ params }: { params: string[] }) {
                               ))}
                             </div>
                           </button>
-                          {(recipe || meal.combo) && (
+                          {(recipe || meal.combo || meal.custom) && (
                             <div className="mt-2 flex gap-1">
-                              {!meal.cookedAt && (
+                              {!meal.cookedAt && (recipe || meal.combo) && (
                                 <Button
                                   variant="secondary"
                                   className="min-h-9 flex-1 px-2 text-xs"

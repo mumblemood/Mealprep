@@ -95,6 +95,14 @@ describe('Übernahme per Knopf', () => {
   })
 })
 
+describe('Gericht ohne Rezept', () => {
+  it('übernimmt die Zutaten unverändert', () => {
+    const custom = { name: 'Reste-Pfanne', ingredients: [{ id: 'i1', name: 'Eier', amount: 4, unit: 'Stk', category: 'Kühlregal' as const }] }
+    const res = buildShoppingList({ meals: [meal({ id: 'f1', recipeId: '', custom, servings: 3 })], recipes, prepItems, from: today, to: today, today })
+    expect(find(res, 'Eier')).toMatchObject({ amount: 4, unit: 'Stk', sources: ['Reste-Pfanne'] })
+  })
+})
+
 describe('Baukasten-Teller im Plan', () => {
   const combo = { name: 'Reis-Bowl', picks: { base: 'b-jasminreis', protein: 'p-tofu', veg: 'v-gurke', sauce: 's-erdnuss' }, spice: 0 as const, focus: 'balanced' as const }
 
