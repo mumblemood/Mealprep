@@ -1,8 +1,9 @@
 import type { ID, SyncMeta } from './common'
 
 /**
- * Gang eines Rezepts im Menü. Fehlt `Recipe.course`, schätzt die App den Gang
- * aus Typ und Tags (`classifyCourse` in `src/lib/menu.ts`).
+ * Gang eines Rezepts. Fehlt `Recipe.course`, schätzt die App den Gang aus Typ
+ * und Tags (`classifyCourse` in `src/lib/starters.ts`) – für den Filter
+ * „Nur Vorspeisen“, wenn im Planer eine Vorspeise dazukommt.
  */
 export type Course = 'starter' | 'main'
 
@@ -49,8 +50,9 @@ export const MENU_TIMING_HINTS: Record<MenuTimingMode, string> = {
 }
 
 /**
- * Menü = Verknüpfung von Vorspeise und Hauptspeise. Eigene Entität, damit
- * Rezepte unverändert bleiben; gelöschte Rezepte machen das Menü „verwaist“.
+ * Menü = feste Verknüpfung von Vorspeise und Hauptspeise (2026-12-21 kurz
+ * eingeführt, nicht mehr in der Oberfläche). Tabelle und Sync bleiben, damit
+ * vorhandene Daten und Sicherungen erhalten bleiben.
  */
 export interface Menu extends SyncMeta {
   id: ID

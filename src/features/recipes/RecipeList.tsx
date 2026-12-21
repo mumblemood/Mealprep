@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Blocks, Clock, Copy, Download, Link2, Plus, Shuffle, SlidersHorizontal, AlertTriangle, Upload, UtensilsCrossed, X } from 'lucide-react'
+import { Blocks, Clock, Copy, Download, Link2, Plus, Shuffle, SlidersHorizontal, AlertTriangle, Upload, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -149,9 +149,6 @@ export function RecipeList() {
             </Button>
             <Button variant="secondary" onClick={onExport} disabled={!recipes?.length}>
               <Download className="size-4" /> Export
-            </Button>
-            <Button variant="secondary" onClick={() => navigate('recipes', 'menu')}>
-              <UtensilsCrossed className="size-4" /> Menüs
             </Button>
             <Button onClick={() => navigate('recipes', 'new')}>
               <Plus className="size-4" /> Rezept

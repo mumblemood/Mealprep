@@ -33,11 +33,13 @@ export interface PlannedMeal extends SyncMeta {
   /** Freies Gericht direkt im Plan – ohne gespeichertes Rezept. */
   custom?: PlannedCustomMeal
   /**
-   * Gehört zu einem Menü (Vorspeise + Hauptspeise). Beide Gänge sind eigene
-   * Mahlzeiten im selben Slot; Einkaufsliste und „Gekocht“ funktionieren je Gang.
+   * Vorspeise zu dieser Mahlzeit (ID der Hauptspeise im selben Slot). Die
+   * Vorspeise ist eine eigene Mahlzeit; der Planer zeigt sie eingerückt darunter.
    */
+  starterForMealId?: ID
+  /** Alt (Menüs vor 2026-12-21): Verknüpfung über ein Menü, wird weiter gelesen. */
   menuId?: ID
-  /** Gang innerhalb des Menüs. */
+  /** Alt: Gang innerhalb des Menüs. */
   menuCourse?: Course
   servings: number
   addonSelections: AddonSelection[]

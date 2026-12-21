@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Sheet } from '../../components/ui/Sheet'
-import { addStarterToMeal, setRecipeCourse } from '../../db/menus'
-import { isStarterCandidate } from '../../lib/menu'
+import { addStarterToMeal, setRecipeCourse } from '../../db/starters'
+import { isStarterCandidate } from '../../lib/starters'
 import { lastPlannedDates } from '../../lib/recipeSearch'
 import type { PlannedMeal, Recipe } from '../../types'
-import { QuickRecipeForm } from '../planner/QuickRecipeForm'
-import { RecipePicker } from '../planner/RecipePicker'
+import { QuickRecipeForm } from './QuickRecipeForm'
+import { RecipePicker } from './RecipePicker'
 
 interface Props {
   meal: PlannedMeal

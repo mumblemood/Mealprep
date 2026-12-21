@@ -1,0 +1,102 @@
+import type { Course, PlannedMeal, Recipe } from '../types'
+import { recipeKind } from './recipeKind'
+
+// ---------- Gang eines Rezepts ----------
+
+/** Tags, die auf eine Vorspeise hindeuten. */
+const STARTER_TAGS = new Set(['Vorspeise', 'Salat', 'Suppe', 'Snack', 'Dip', 'Sauce', 'Tapas', 'Antipasti', 'Fingerfood'])
+/** Tags, die auf eine Hauptspeise hindeuten. */
+const MAIN_TAGS = new Set([
+  'Hauptgericht', 'Pfannengericht', 'Pfanne', 'Schmorgericht', 'Pasta', 'Nudeln', 'Burger', 'Curry', 'Bowl', 'Pizza',
+  'Eintopf', 'Auflauf', 'Ofengericht', 'Reis',
+])
+
+export interface CourseGuess {
+  /** Geschätzter Gang oder `null`, wenn nichts dafür spricht. */
+  course: Course | null
+  /** `explicit` = am Rezept gesetzt, `tags` = aus Typ/Tags geschätzt. */
+  source: 'explicit' | 'tags' | 'none'
+  /** Spricht etwas für beide Gänge (z. B. Salat + Hauptgericht)? */
+  ambiguous: boolean
+}
+
+/**
+ * Gang eines Rezepts: zuerst `course`, dann Tags. Bausteine (Saucen, Grundrezepte)
+ * sind kein eigener Gang.
+ */
+export function classifyCourse(recipe: Pick<Recipe, 'course' | 'tags' | 'kind'>): CourseGuess {
+  if (recipe.course) return { course: recipe.course, source: 'explicit', ambiguous: false }
+  if (recipeKind(recipe) === 'component') return { course: null, source: 'none', ambiguous: false }
+  const starter = recipe.tags.some((t) => STARTER_TAGS.has(t))
+  const main = recipe.tags.some((t) => MAIN_TAGS.has(t)) || recipe.kind === 'platter'
+  if (starter && !main) return { course: 'starter', source: 'tags', ambiguous: false }
+  if (main && !starter) return { course: 'main', source: 'tags', ambiguous: false }
+  if (main && starter) return { course: 'main', source: 'tags', ambiguous: true }
+  return { course: null, source: 'none', ambiguous: false }
+}
+
+/** Ist das Rezept als Vorspeise erkannt? (Filter „Nur Vorspeisen“.) */
+export const isStarterCandidate = (recipe: Pick<Recipe, 'course' | 'tags' | 'kind'>) => classifyCourse(recipe).course === 'starter'
+
+// ---------- Vorspeise im Planer ----------
+
+type SlotMeal = Pick<PlannedMeal, 'id' | 'starterForMealId' | 'menuId' | 'menuCourse'>
+
+export interface MealWithStarters<M> {
+  meal: M
+  /** Vorspeisen, die zu dieser Mahlzeit gehören (eingerückt darüber/darunter). */
+  starters: M[]
+}
+
+/**
+ * Ordnet die Mahlzeiten eines Slots: Vorspeisen hängen an ihrer Hauptspeise
+ * (`starterForMealId`, bei alten Menü-Einträgen über gleiche `menuId`). Fehlt die
+ * Hauptspeise im Slot (gelöscht, verschoben), steht die Vorspeise für sich.
+ */
+export function groupStarters<M extends SlotMeal>(meals: readonly M[]): MealWithStarters<M>[] {
+  const ids = new Set(meals.map((m) => m.id))
+  const legacyMain = new Map<string, string>()
+  for (const m of meals) if (m.menuId && m.menuCourse === 'main') legacyMain.set(m.menuId, m.id)
+  const parentOf = (m: M): string | undefined => {
+    if (m.starterForMealId && ids.has(m.starterForMealId) && m.starterForMealId !== m.id) return m.starterForMealId
+    if (m.menuId && m.menuCourse === 'starter') return legacyMain.get(m.menuId)
+    return undefined
+  }
+  const starters = new Map<string, M[]>()
+  const top: M[] = []
+  for (const m of meals) {
+    const parent = parentOf(m)
+    if (parent) starters.set(parent, [...(starters.get(parent) ?? []), m])
+    else top.push(m)
+  }
+  return top.map((meal) => ({ meal, starters: starters.get(meal.id) ?? [] }))
+}
+
+/**
+ * Darf zu dieser Mahlzeit eine Vorspeise dazukommen? Bei offenen Rezept-Gerichten,
+ * die selbst keine Vorspeise oder kein Baustein sind.
+ */
+export function canAddStarter(meal: Pick<PlannedMeal, 'cookedAt' | 'combo' | 'custom'>, recipe: Recipe | undefined): boolean {
+  if (!recipe || recipe.deletedAt || meal.cookedAt || meal.combo || meal.custom) return false
+  if (recipeKind(recipe) === 'component') return false
+  return classifyCourse(recipe).course !== 'starter'
+}
+
+/** Neue Vorspeise zu einer geplanten Mahlzeit: selber Slot und gleiche Portionen. */
+export function starterMealFor(
+  main: Pick<PlannedMeal, 'id' | 'date' | 'slot' | 'servings' | 'onShoppingList'>,
+  starter: Pick<Recipe, 'id' | 'usablePrepBases'>,
+  id: string,
+): Omit<PlannedMeal, 'updatedAt'> {
+  return {
+    id,
+    date: main.date,
+    slot: main.slot,
+    recipeId: starter.id,
+    servings: main.servings,
+    addonSelections: [],
+    usePrepBase: starter.usablePrepBases.length > 0,
+    ...(main.onShoppingList ? { onShoppingList: true } : {}),
+    starterForMealId: main.id,
+  }
+}
