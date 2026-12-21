@@ -8,10 +8,13 @@ import { chipClass } from '../../components/ui/Chip'
 import { Field, TextInput } from '../../components/ui/Field'
 import { Sheet } from '../../components/ui/Sheet'
 import { BUILDING_BLOCKS } from '../../seed/modules'
-import { FOCUS_LABELS, FORMAT_LABELS, MEAL_SLOT_LABELS, SLOTS, type Focus, type Slot, type SpiceLevel } from '../../types'
+import { DIET_FILTER_LABELS, FOCUS_LABELS, FORMAT_LABELS, MEAL_SLOT_LABELS, SLOTS, type Focus, type Slot, type SpiceLevel } from '../../types'
 import {
   batchSplit,
   blocksForSlot,
+  catalogForDiet,
+  comboDiet,
+  fitsDiet,
   comboCost,
   comboNutrition,
   flavorMatch,
@@ -60,7 +63,9 @@ export function BuilderView({ draft, setDraft }: Props) {
   const blockRecipes = useBlockRecipes()
   const stockIds = useMemo(() => new Set(prepItems.filter((p) => !p.deletedAt && p.portionsAvailable > 0).map((p) => p.id)), [prepItems])
 
+  const diet = draft.diet ?? 'all'
   const blocks = pickedBlocks(draft.picks, C)
+  const plateDiet = blocks.length ? comboDiet(blocks) : 'all'
   const match = flavorMatch(blocks, draft.spice)
   const nutrition = comboNutrition(blocks, draft.focus)
   const cost = comboCost(blocks, draft.focus)
@@ -70,7 +75,9 @@ export function BuilderView({ draft, setDraft }: Props) {
   const dishName = blocks.filter((b) => b.slot !== 'finish').map((b) => b.name).join(' · ')
 
   const cards = (slot: Slot): CarouselCard[] => {
-    const ranked = rankForFocus(blocksForSlot(C, slot), draft.focus)
+    // Gewählter Baustein bleibt sichtbar, auch wenn er nicht zum Filter passt (z. B. aus dem Rezeptbuch).
+    const visible = blocksForSlot(C, slot).filter((b) => fitsDiet(b, diet) || b.id === draft.picks[slot])
+    const ranked = rankForFocus(visible, draft.focus)
     return ranked.map((block, i) => ({
       block,
       score: matchForPicks({ ...draft.picks, [slot]: block.id }, C, draft.spice).score,
@@ -92,7 +99,7 @@ export function BuilderView({ draft, setDraft }: Props) {
 
   const roll = () => {
     haptic()
-    setDraft((d) => ({ ...d, picks: randomPicks(C, d.spice, { avoid: d.picks }), savedId: undefined, savedName: undefined }))
+    setDraft((d) => ({ ...d, picks: randomPicks(catalogForDiet(C, d.diet ?? 'all'), d.spice, { avoid: d.picks }), savedId: undefined, savedName: undefined }))
     setNotice(null)
   }
 
@@ -123,6 +130,7 @@ export function BuilderView({ draft, setDraft }: Props) {
           <div className="flex w-full min-w-0 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-olive-500">
               {draft.savedName ?? 'Dein Teller'} · {FORMAT_LABELS[format]}
+              {plateDiet !== 'all' && <> · <span className="text-olive-700">{DIET_FILTER_LABELS[plateDiet]}</span></>}
             </p>
             <h2 className="font-display text-2xl leading-tight sm:text-3xl">
               {blocks.length ? dishName : 'Leerer Teller'}
@@ -281,6 +289,7 @@ export function BuilderView({ draft, setDraft }: Props) {
           picks={draft.picks}
           spice={draft.spice}
           catalog={C}
+          diet={diet}
           onClose={() => setSwapSlot(null)}
           onPick={(id) => {
             select(swapSlot, id)

@@ -7,7 +7,7 @@ import { chipClass } from '../../components/ui/Chip'
 import { TextInput } from '../../components/ui/Field'
 import { BUILDING_BLOCKS } from '../../seed/modules'
 import { SLOT_LABELS, type ComboPicks } from '../../types'
-import { fridgeSuggestions, fridgeTagOptions, normalizeTag, pickedBlocks, tagsFromStock } from '../../lib/combo'
+import { catalogForDiet, fridgeSuggestions, fridgeTagOptions, normalizeTag, pickedBlocks, tagsFromStock } from '../../lib/combo'
 import { MatchBadge } from './MatchBadge'
 import { PlatePreview } from './PlatePreview'
 import type { ComboDraft } from './useComboDraft'
@@ -40,7 +40,7 @@ export function FridgeRadar({ draft, onUse }: { draft: ComboDraft; onUse: (picks
     [prepItems],
   )
   const options = fridgeTagOptions(C)
-  const suggestions = useMemo(() => fridgeSuggestions(tags, C, draft.spice), [tags, draft.spice])
+  const suggestions = useMemo(() => fridgeSuggestions(tags, catalogForDiet(C, draft.diet ?? 'all'), draft.spice), [tags, draft.spice, draft.diet])
 
   return (
     <div className="space-y-5">
