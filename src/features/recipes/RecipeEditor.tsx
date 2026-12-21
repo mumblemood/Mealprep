@@ -18,6 +18,7 @@ import { RecipeImageField } from './RecipeImageField'
 import { StepRows } from './StepRows'
 import { StepTimelinePreview } from './StepTimelinePreview'
 import { useDefaultServings } from '../settings/useDefaultServings'
+import { useFeatures } from '../settings/useFeatures'
 
 export function emptyRecipe(servings = 2): Recipe {
   return {
@@ -62,6 +63,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
   const [tagsText, setTagsText] = useState(initial.tags.join(', '))
   const [showErrors, setShowErrors] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const features = useFeatures()
   const allPrepItems = useLiveQuery(() => listPrepItems(), []) ?? []
   const allRecipes = useLiveQuery(() => listRecipes(), []) ?? []
 
@@ -141,8 +143,8 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
           <Field label="Typ" className="col-span-2">
             <Select value={recipe.kind ?? 'dish'} onChange={(e) => update({ kind: e.target.value as RecipeKind })}>
               <option value="dish">Gericht – vollständige Mahlzeit</option>
-              <option value="component">Baustein – Sauce, Grundrezept, Beilage …</option>
-              <option value="platter">Tafel – Raclette, Fondue, Tapas, Grillabend …</option>
+              {(features.componentRecipes || recipe.kind === 'component') && <option value="component">Baustein – Sauce, Grundrezept, Beilage …</option>}
+              {(features.platters || recipe.kind === 'platter') && <option value="platter">Tafel – Raclette, Fondue, Tapas, Grillabend …</option>}
             </Select>
           </Field>
           <Field label="Tags (kommagetrennt)" className="col-span-2">
@@ -290,7 +292,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
       </Section>
 
       <Section title="Arbeitsschritte (Swimlanes)" hint={`Gesamtdauer ohne Abkürzungen: ${nominalDuration(recipe)} Min.`}>
-        {recipe.steps.length > 0 && <StepTimelinePreview steps={recipe.steps} />}
+        {features.cookTimeline && recipe.steps.length > 0 && <StepTimelinePreview steps={recipe.steps} />}
         <StepRows value={recipe.steps} onChange={(steps) => update({ steps })} prepBases={linkedBases} addons={recipe.optionalAddons} />
       </Section>
 

@@ -4,6 +4,8 @@ import { BrandMark } from './BrandMark'
 import { useSyncStatus } from '../features/settings/useSyncStatus'
 import { usePwa } from '../features/settings/usePwa'
 import type { Route } from '../lib/useHashRoute'
+import { startRoute } from '../lib/features'
+import type { FeatureFlags } from '../types'
 
 const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: 'build', label: 'Bauküche', icon: Blocks },
@@ -16,6 +18,7 @@ const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
 
 interface Props {
   route: Route
+  features: FeatureFlags
   onNavigate: (r: Route) => void
   children: ReactNode
 }
@@ -37,12 +40,14 @@ function StatusBadge({ onClick }: { onClick: () => void }) {
   )
 }
 
-export function AppShell({ route, onNavigate, children }: Props) {
+export function AppShell({ route, features, onNavigate, children }: Props) {
+  const nav = NAV.filter(({ route: r }) => (r === 'build' ? features.builder : r === 'vault' ? features.vault : true))
+  const home = startRoute(features)
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col">
       <header className="sticky top-0 z-10 border-b border-chalk-300 bg-chalk/90 px-4 py-3 text-olive backdrop-blur">
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => onNavigate('build')} className="flex min-h-11 items-center gap-2.5" aria-label="Bauküche – zur Startseite">
+          <button type="button" onClick={() => onNavigate(home)} className="flex min-h-11 items-center gap-2.5" aria-label="Bauküche – zur Startseite">
             <BrandMark className="size-9 shrink-0 drop-shadow-sm" title="" />
             <h1 className="font-display text-xl font-black uppercase tracking-[0.06em]">Bauküche</h1>
           </button>
@@ -51,8 +56,8 @@ export function AppShell({ route, onNavigate, children }: Props) {
       </header>
       <main className="flex-1 px-4 pb-24 pt-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-chalk-300 bg-chalk/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <ul className="mx-auto grid max-w-3xl grid-cols-6">
-          {NAV.map(({ route: r, label, icon: Icon }) => {
+        <ul className="mx-auto grid max-w-3xl" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
+          {nav.map(({ route: r, label, icon: Icon }) => {
             const active = r === route
             return (
               <li key={r}>

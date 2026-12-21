@@ -42,6 +42,7 @@ import { emptyBlockDraft } from '../../lib/customBlocks'
 import type { ComboDraft } from './useComboDraft'
 import { shareCombo } from './share'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
+import { useFeatures } from '../settings/useFeatures'
 
 
 interface Props {
@@ -55,6 +56,7 @@ function haptic() {
 
 export function BuilderView({ draft, setDraft }: Props) {
   const C = useBlockCatalog()
+  const { effects, comboBook } = useFeatures()
   const focusRow = useDragScroll<HTMLDivElement>()
   const [swapSlot, setSwapSlot] = useState<Slot | null>(null)
   const [editing, setEditing] = useState<BlockEditorValue | null>(null)
@@ -126,8 +128,8 @@ export function BuilderView({ draft, setDraft }: Props) {
     <div className="space-y-6">
       {/* Teller + Match */}
       <section className="relative overflow-hidden rounded-3xl bg-white p-4 ring-1 ring-inset ring-chalk-300">
-        <CuisineBackdrop match={match} />
-        <Confetti match={match} />
+        {effects && <CuisineBackdrop match={match} />}
+        {effects && <Confetti match={match} />}
         <div className="relative flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-6">
           <PlatePreview blocks={blocks} format={format} className="size-56 shrink-0 sm:size-60" />
           <div className="flex w-full min-w-0 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
@@ -138,8 +140,8 @@ export function BuilderView({ draft, setDraft }: Props) {
             <h2 className="font-display text-2xl leading-tight sm:text-3xl">
               {blocks.length ? dishName : 'Leerer Teller'}
             </h2>
-            <MatchBadge match={match} />
-            {match.score > 0 && <p key={match.label} className="animate-rise font-display text-base italic text-olive-700">{fusionTagline(match)}</p>}
+            {effects && <MatchBadge match={match} />}
+            {effects && match.score > 0 && <p key={match.label} className="animate-rise font-display text-base italic text-olive-700">{fusionTagline(match)}</p>}
             <button
               type="button"
               onClick={roll}
@@ -241,17 +243,19 @@ export function BuilderView({ draft, setDraft }: Props) {
         <Button variant="secondary" disabled={!complete} onClick={() => void addToCart()}>
           <ShoppingCart className="size-4" aria-hidden /> Einkaufsliste
         </Button>
-        <Button variant="secondary" disabled={!complete} onClick={() => setSaving(true)}>
-          <Save className="size-4" aria-hidden /> Speichern
-        </Button>
+        {comboBook && (
+          <Button variant="secondary" disabled={!complete} onClick={() => setSaving(true)}>
+            <Save className="size-4" aria-hidden /> Speichern
+          </Button>
+        )}
         <Button variant="secondary" disabled={!complete} onClick={() => void share()}>
           <Share2 className="size-4" aria-hidden /> Teilen
         </Button>
-        <Button variant="secondary" className="col-span-2 sm:col-span-1" disabled={!complete} onClick={() => setBatchOpen(true)}>
+        <Button variant="secondary" className={comboBook ? 'col-span-2 sm:col-span-1' : ''} disabled={!complete} onClick={() => setBatchOpen(true)}>
           <CalendarRange className="size-4" aria-hidden /> 3-Tage-Split
         </Button>
       </section>
-      {!complete && <p className="text-center text-sm text-olive-500">Zum Kochen, Einplanen und Speichern fehlen noch: {missingLabel(draft.picks)}.</p>}
+      {!complete && <p className="text-center text-sm text-olive-500">Zum Kochen und Einplanen fehlen noch: {missingLabel(draft.picks)}.</p>}
       {notice && (
         <p role="status" className="rounded-xl bg-citrus-50 px-3 py-2 text-center text-sm">
           {notice.text}
