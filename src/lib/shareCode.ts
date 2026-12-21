@@ -1,7 +1,9 @@
 import type { SyncConfig } from '../types'
 
 /** Präfix + Version, damit Codes erkennbar und später erweiterbar sind. */
-export const SHARE_PREFIX = 'MEALMATRIX1:'
+export const SHARE_PREFIX = 'BAUKUECHE1:'
+/** Codes aus der Zeit, als die App noch MealMatrix hieß, bleiben gültig. */
+const LEGACY_SHARE_PREFIXES = ['MEALMATRIX1:']
 
 export type ShareableSyncFields = Pick<SyncConfig, 'supabaseUrl' | 'supabaseAnonKey' | 'spaceId'>
 
@@ -33,12 +35,13 @@ export class ShareCodeError extends Error {}
 /** Liest einen Teilen-Code (Leerzeichen/Zeilenumbrüche aus Messengern werden ignoriert). */
 export function decodeShareCode(text: string): ShareableSyncFields {
   const compact = text.replace(/\s+/g, '')
-  if (!compact.toUpperCase().startsWith(SHARE_PREFIX)) {
-    throw new ShareCodeError('Das ist kein MealMatrix-Code (er beginnt mit „MEALMATRIX1:“).')
+  const prefix = [SHARE_PREFIX, ...LEGACY_SHARE_PREFIXES].find((p) => compact.toUpperCase().startsWith(p))
+  if (!prefix) {
+    throw new ShareCodeError(`Das ist kein Bauküche-Code (er beginnt mit „${SHARE_PREFIX}“).`)
   }
   let data: unknown
   try {
-    data = JSON.parse(fromBase64Url(compact.slice(SHARE_PREFIX.length)))
+    data = JSON.parse(fromBase64Url(compact.slice(prefix.length)))
   } catch {
     throw new ShareCodeError('Der Code ist beschädigt – bitte vollständig kopieren.')
   }

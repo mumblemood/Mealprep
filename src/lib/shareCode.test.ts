@@ -21,8 +21,13 @@ describe('Teilen-Code', () => {
     expect(decodeShareCode(mangled)).toEqual(fields)
   })
 
+  it('liest auch alte Codes mit MealMatrix-Präfix', () => {
+    const legacy = 'MEALMATRIX1:' + encodeShareCode(fields).slice(SHARE_PREFIX.length)
+    expect(decodeShareCode(legacy)).toEqual(fields)
+  })
+
   it('weist fremde, kaputte und unvollständige Codes ab', () => {
-    expect(() => decodeShareCode('hallo')).toThrow(/kein MealMatrix-Code/)
+    expect(() => decodeShareCode('hallo')).toThrow(/kein Bauküche-Code/)
     expect(() => decodeShareCode(SHARE_PREFIX + '!!!')).toThrow(/beschädigt/)
     expect(() => decodeShareCode(encodeShareCode({ ...fields, spaceId: 'kurz' }))).toThrow(/unvollständig/)
   })

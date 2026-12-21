@@ -46,14 +46,14 @@ describe('Zugang teilen', () => {
     // Import in leere Felder: keine Rückfrage
     const incoming = { supabaseUrl: 'https://a.supabase.co', supabaseAnonKey: 'key-a', spaceId: 'abcdefghjkmnpqrstuvwxyz2' }
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    fireEvent.change(screen.getByPlaceholderText('MEALMATRIX1:…'), { target: { value: encodeShareCode(incoming) } })
+    fireEvent.change(screen.getByPlaceholderText('BAUKUECHE1:…'), { target: { value: encodeShareCode(incoming) } })
     fireEvent.click(screen.getByRole('button', { name: 'Importieren' }))
     expect(confirmSpy).not.toHaveBeenCalled()
     expect((screen.getByPlaceholderText('https://xyz.supabase.co') as HTMLInputElement).value).toBe('https://a.supabase.co')
     expect(code()).toBe(encodeShareCode(incoming))
 
     // Abweichender Code: Rückfrage, abgelehnt → bleibt
-    fireEvent.change(screen.getByPlaceholderText('MEALMATRIX1:…'), { target: { value: encodeShareCode({ ...incoming, supabaseUrl: 'https://b.supabase.co' }) } })
+    fireEvent.change(screen.getByPlaceholderText('BAUKUECHE1:…'), { target: { value: encodeShareCode({ ...incoming, supabaseUrl: 'https://b.supabase.co' }) } })
     fireEvent.click(screen.getByRole('button', { name: 'Importieren' }))
     expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect((screen.getByPlaceholderText('https://xyz.supabase.co') as HTMLInputElement).value).toBe('https://a.supabase.co')
@@ -68,9 +68,9 @@ describe('Zugang teilen', () => {
   it('meldet ungültige Codes', async () => {
     render(<SettingsPage />)
     await screen.findByText('Lokal (nur dieses Gerät)')
-    fireEvent.change(screen.getByPlaceholderText('MEALMATRIX1:…'), { target: { value: 'quatsch' } })
+    fireEvent.change(screen.getByPlaceholderText('BAUKUECHE1:…'), { target: { value: 'quatsch' } })
     fireEvent.click(screen.getByRole('button', { name: 'Importieren' }))
-    expect(screen.getByRole('status').textContent).toMatch(/kein MealMatrix-Code/)
+    expect(screen.getByRole('status').textContent).toMatch(/kein Bauküche-Code/)
   })
 })
 

@@ -1,4 +1,4 @@
--- MealMatrix – Supabase-Schema für den Multi-Device-Sync
+-- Bauküche (früher MealMatrix) – Supabase-Schema für den Multi-Device-Sync
 -- Ausführen im Supabase-Dashboard unter "SQL Editor" (einmalig, idempotent).
 --
 -- Modell: Jede Tabelle speichert den kompletten Datensatz als JSONB (`data`).

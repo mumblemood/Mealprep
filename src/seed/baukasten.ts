@@ -6,7 +6,7 @@ import { ing, step } from './builders'
  * Baukasten-Rezepte nach Ethan Chlebowski (Cookwell / YouTube @ethanchlebowski):
  * wenige vorbereitete Komponenten (Reis, Bohnen, Saucen, Pickles), aus denen sich
  * viele verschiedene Gerichte zusammensetzen lassen. Fleisch steckt – wie überall
- * in MealMatrix – in optionalen Add-ons, die Basis ist vegetarisch oder vegan.
+ * in der Bauküche – in optionalen Add-ons, die Basis ist vegetarisch oder vegan.
  *
  * IDs sind stabil (Sync & Tests verweisen darauf) – nicht umbenennen.
  */

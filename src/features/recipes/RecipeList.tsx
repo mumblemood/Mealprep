@@ -96,7 +96,7 @@ export function RecipeList() {
 
   const onExport = () => {
     if (!recipes?.length) return
-    downloadJson(`mealmatrix-rezepte-${toISODate(new Date())}.json`, { app: 'mealmatrix', recipes })
+    downloadJson(`baukueche-rezepte-${toISODate(new Date())}.json`, { app: 'mealmatrix', recipes })
   }
 
   return (
