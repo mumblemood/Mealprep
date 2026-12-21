@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, BellOff, Clock, Pause, Play, RotateCcw, Snowflake, Zap } from 'lucide-react'
 import type { Recipe } from '../../types'
@@ -41,15 +41,9 @@ interface ViewProps {
   recipe: Recipe
   stock: Map<string, { name: string; unit: string; portionsAvailable: number }>
   presets: CookPresets
-  /** Zurück-Ziel (Standard: Rezept-Detailansicht). */
-  onBack?: () => void
-  /** Überschrift über dem Namen (Standard: „Kochmodus“). */
-  kicker?: string
-  /** Zusätzliche Inhalte unter dem Kopf, z. B. der Menü-Umschalter. */
-  header?: ReactNode
 }
 
-export function SwimlaneRecipeView({ recipe, stock, presets, onBack, kicker = 'Kochmodus', header }: ViewProps) {
+export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
   const bases = recipe.usablePrepBases.map((b) => {
     const item = stock.get(b.prepItemId)
     const need = b.unitsPerServing * recipe.servings
@@ -91,16 +85,14 @@ export function SwimlaneRecipeView({ recipe, stock, presets, onBack, kicker = 'K
   return (
     <article className="space-y-4">
       <div className="flex items-center gap-2">
-        <IconButton label={onBack ? 'Zurück' : 'Zurück zum Rezept'} onClick={onBack ?? (() => navigateBack('recipes', recipe.id))} className="-ml-2">
+        <IconButton label="Zurück zum Rezept" onClick={() => navigateBack('recipes', recipe.id)} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-green-800">{kicker}</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-green-800">Kochmodus</p>
           <h2 className="truncate text-xl font-semibold leading-tight">{recipe.name}</h2>
         </div>
       </div>
-
-      {header}
 
       {(bases.length > 0 || recipe.optionalAddons.length > 0) && (
       <section className="space-y-1 rounded-2xl border border-stone-200 bg-white p-3">

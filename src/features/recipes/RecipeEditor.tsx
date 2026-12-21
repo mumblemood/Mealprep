@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { COURSE_LABELS, type BaseDiet, type Course, type Recipe, type RecipeKind } from '../../types'
-import { classifyCourse } from '../../lib/menu'
+import { classifyCourse } from '../../lib/starters'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, NumberInput, Select, TextArea, TextInput } from '../../components/ui/Field'
 import { db } from '../../db'
@@ -149,7 +149,7 @@ export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew
               {(features.platters || recipe.kind === 'platter') && <option value="platter">Tafel – Raclette, Fondue, Tapas, Grillabend …</option>}
             </Select>
           </Field>
-          <Field label="Gang im Menü" className="col-span-2">
+          <Field label="Gang (für „Vorspeise hinzufügen“ im Planer)" className="col-span-2">
             <Select value={recipe.course ?? ''} onChange={(e) => update({ course: (e.target.value || undefined) as Course | undefined })}>
               <option value="">Automatisch{guessedCourse ? ` (erkannt: ${COURSE_LABELS[guessedCourse]})` : ' (nicht erkannt)'}</option>
               <option value="starter">{COURSE_LABELS.starter}</option>

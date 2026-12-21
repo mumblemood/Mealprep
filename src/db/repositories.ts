@@ -339,8 +339,16 @@ export async function listAllMeals(db: MealMatrixDB = defaultDb): Promise<Planne
   return (await db.plannedMeals.toArray()).filter(isActive)
 }
 
+/** Speichert eine Mahlzeit; wandert sie an einen anderen Tag/Slot, ziehen ihre Vorspeisen mit. */
 export async function savePlannedMeal(meal: Omit<PlannedMeal, 'updatedAt'>, db: MealMatrixDB = defaultDb): Promise<void> {
-  await db.plannedMeals.put({ ...meal, updatedAt: nowISO() })
+  await db.transaction('rw', db.plannedMeals, async () => {
+    const now = nowISO()
+    const before = await db.plannedMeals.get(meal.id)
+    await db.plannedMeals.put({ ...meal, updatedAt: now })
+    if (!before || (before.date === meal.date && before.slot === meal.slot)) return
+    const starters = await db.plannedMeals.where('date').equals(before.date).filter((m) => m.starterForMealId === meal.id && !m.deletedAt).toArray()
+    for (const s of starters) await db.plannedMeals.update(s.id, { date: meal.date, slot: meal.slot, updatedAt: now })
+  })
 }
 
 /** Mahlzeiten per Knopf auf die Einkaufsliste übernehmen oder wieder herunternehmen. */

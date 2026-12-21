@@ -16,10 +16,8 @@ import { navigate } from '../../lib/useHashRoute'
 import { useSwipe } from '../../lib/useSwipe'
 import { formatDay, formatRange, formatWeekday, isoWeekNumber, startOfWeek, weekDates } from '../../lib/week'
 import { MealEditor } from './MealEditor'
-import { PlannerMenuGroup } from '../menus/PlannerMenuGroup'
-import { canAddStarter, groupSlotMeals } from '../../lib/menu'
-import { AddStarterSheet } from '../menus/AddStarterSheet'
-import { listMenus } from '../../db/menus'
+import { canAddStarter, groupStarters } from '../../lib/starters'
+import { AddStarterSheet } from './AddStarterSheet'
 import { COURSE_LABELS } from '../../types'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
 
@@ -33,7 +31,6 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const recipes = useLiveQuery(() => listRecipes(), [])
   const prepList = useLiveQuery(() => listPrepItems(), [])
   const allMeals = useLiveQuery(() => listAllMeals(), [])
-  const menus = useLiveQuery(() => listMenus(), [])
   const defaultServings = useDefaultServingsOr()
   const mealSlots = useMealSlots()
   const [editing, setEditing] = useState<{ draft: Omit<PlannedMeal, 'updatedAt'>; isNew: boolean } | null>(null)
@@ -51,10 +48,9 @@ export function WeekPlanner({ params }: { params: string[] }) {
 
   const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
   const prepItems = useMemo(() => new Map((prepList ?? []).map((p) => [p.id, p])), [prepList])
-  const menuMap = useMemo(() => new Map((menus ?? []).map((m) => [m.id, m])), [menus])
   const allocations = useMemo(() => allocatePrep(allMeals ?? [], recipeMap, prepItems, today), [allMeals, recipeMap, prepItems, today])
 
-  if (!recipes || !prepList || !allMeals || !menus) return <p className="text-stone-500">Lade …</p>
+  if (!recipes || !prepList || !allMeals) return <p className="text-stone-500">Lade …</p>
 
   // Mehrere Mahlzeiten pro Slot sind möglich (z. B. zwei Personen im Haushalt planen gleichzeitig) – alle anzeigen.
   const mealsAt = (date: string, slot: MealSlot) =>
@@ -79,7 +75,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
       draft: { id: newId(), date, slot, recipeId: '', servings: defaultServings, addonSelections: [], usePrepBase: false },
     })
 
-  const renderMeal = (meal: PlannedMeal, slot: MealSlot) => {
+  const renderMeal = (meal: PlannedMeal, slot: MealSlot, isStarter = false) => {
     const recipe = recipeMap.get(meal.recipeId)
     const alloc = allocations.get(meal.id) ?? []
     const prepOk = meal.usePrepBase && alloc.length > 0 && alloc.every((a) => a.covered)
@@ -103,7 +99,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
       >
         <button type="button" className="w-full text-left" onClick={() => setEditing({ draft: meal, isNew: false })}>
           <p className="text-xs text-stone-500">
-            {meal.menuCourse && menuMap.has(meal.menuId ?? '') ? COURSE_LABELS[meal.menuCourse] : MEAL_SLOT_LABELS[slot]} · {meal.servings} Port.
+            {isStarter ? COURSE_LABELS.starter : MEAL_SLOT_LABELS[slot]} · {meal.servings} Port.
           </p>
           <p className={`font-medium leading-snug ${meal.cookedAt ? 'text-stone-500 line-through' : ''}`}>
             {meal.custom?.name ?? meal.combo?.name ?? recipe?.name ?? 'Rezept gelöscht'}
@@ -230,27 +226,26 @@ export function WeekPlanner({ params }: { params: string[] }) {
                 }
                 return (
                   <div key={slot} className="space-y-2">
-                    {groupSlotMeals(meals, (id) => menuMap.has(id)).map((group) =>
-                      group.menuId ? (
-                        <PlannerMenuGroup key={group.menuId} menu={menuMap.get(group.menuId)!} recipes={recipeMap} meals={group.meals} date={date} slot={slot}>
-                          {group.meals.map((meal) => renderMeal(meal, slot))}
-                        </PlannerMenuGroup>
-                      ) : (
-                        <div key={group.meals[0]!.id} className="space-y-1.5">
-                          {renderMeal(group.meals[0]!, slot)}
-                          {canAddStarter(group.meals[0]!, recipeMap.get(group.meals[0]!.recipeId), (id) => menuMap.has(id)) && (
-                            <button
-                              type="button"
-                              onClick={() => setAddingStarter(group.meals[0]!)}
-                              aria-label={`Vorspeise zu ${mealName(group.meals[0]!)} hinzufügen`}
-                              className="ml-5 flex min-h-11 w-[calc(100%-1.25rem)] items-center gap-1.5 rounded-xl border border-dashed border-terra/40 px-3 text-xs text-terra-600 hover:bg-terra-50"
-                            >
-                              <CornerDownRight className="size-4" aria-hidden /> Vorspeise hinzufügen
-                            </button>
-                          )}
-                        </div>
-                      ),
-                    )}
+                    {groupStarters(meals).map(({ meal, starters }) => (
+                      <div key={meal.id} className="space-y-1.5">
+                        {renderMeal(meal, slot)}
+                        {starters.length > 0 && (
+                          <div className="ml-5 space-y-1.5 border-l-2 border-terra/30 pl-2" aria-label={`Vorspeise zu ${mealName(meal)}`}>
+                            {starters.map((st) => renderMeal(st, slot, true))}
+                          </div>
+                        )}
+                        {starters.length === 0 && canAddStarter(meal, recipeMap.get(meal.recipeId)) && (
+                          <button
+                            type="button"
+                            onClick={() => setAddingStarter(meal)}
+                            aria-label={`Vorspeise zu ${mealName(meal)} hinzufügen`}
+                            className="ml-5 flex min-h-11 w-[calc(100%-1.25rem)] items-center gap-1.5 rounded-xl border border-dashed border-terra/40 px-3 text-xs text-terra-600 hover:bg-terra-50"
+                          >
+                            <CornerDownRight className="size-4" aria-hidden /> Vorspeise hinzufügen
+                          </button>
+                        )}
+                      </div>
+                    ))}
                     <button
                       type="button"
                       onClick={() => openNew(date, slot)}
