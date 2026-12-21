@@ -421,14 +421,43 @@ export async function unmarkMealCooked(id: string, db: MealMatrixDB = defaultDb)
 // ---------- Einkaufsliste ----------
 
 export async function setShoppingChecked(key: string, checked: boolean, db: MealMatrixDB = defaultDb): Promise<ShoppingCheck> {
-  const check: ShoppingCheck = { id: key, checked, updatedAt: nowISO() }
+  return patchShoppingCheck(key, { checked }, db)
+}
+
+export async function clearShoppingChecks(keys: string[], db: MealMatrixDB = defaultDb): Promise<ShoppingCheck[]> {
+  return db.transaction('rw', db.shoppingChecks, () => Promise.all(keys.map((k) => patchShoppingCheck(k, { checked: false }, db))))
+}
+
+/** Ändert den Zustand eines berechneten Eintrags und behält dabei Häkchen bzw. Bearbeitungen bei. */
+async function patchShoppingCheck(key: string, patch: Partial<Omit<ShoppingCheck, 'id' | 'updatedAt'>>, db: MealMatrixDB): Promise<ShoppingCheck> {
+  const existing = await db.shoppingChecks.get(key)
+  const check: ShoppingCheck = {
+    checked: false,
+    ...existing,
+    ...patch,
+    id: key,
+    updatedAt: nowISO(),
+  }
+  for (const k of ['name', 'amount', 'unit', 'removed'] as const) if (check[k] === undefined) delete check[k]
   await db.shoppingChecks.put(check)
   return check
 }
 
-export async function clearShoppingChecks(keys: string[], db: MealMatrixDB = defaultDb): Promise<ShoppingCheck[]> {
-  const now = nowISO()
-  const checks = keys.map((id) => ({ id, checked: false, updatedAt: now }))
-  await db.shoppingChecks.bulkPut(checks)
-  return checks
+/** Überschreibt Name/Menge/Einheit eines berechneten Eintrags von Hand. */
+export async function editShoppingItem(
+  key: string,
+  edit: { name: string; amount: number; unit: string },
+  db: MealMatrixDB = defaultDb,
+): Promise<ShoppingCheck> {
+  return patchShoppingCheck(key, { name: edit.name.trim(), amount: edit.amount, unit: edit.unit.trim() }, db)
+}
+
+/** Verwirft die Bearbeitungen von Hand – der Eintrag zeigt wieder die berechneten Werte. */
+export async function resetShoppingItem(key: string, db: MealMatrixDB = defaultDb): Promise<ShoppingCheck> {
+  return patchShoppingCheck(key, { name: undefined, amount: undefined, unit: undefined, removed: undefined }, db)
+}
+
+/** Nimmt einen berechneten Eintrag von der Liste bzw. holt ihn zurück. */
+export async function setShoppingItemRemoved(key: string, removed: boolean, db: MealMatrixDB = defaultDb): Promise<ShoppingCheck> {
+  return patchShoppingCheck(key, { removed: removed || undefined }, db)
 }

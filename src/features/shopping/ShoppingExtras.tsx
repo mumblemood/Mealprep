@@ -1,10 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, Check, ImagePlus, Loader2, Plus, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Camera, Check, ImagePlus, Loader2, Pencil, Plus, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { ShoppingExtra } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { TextInput } from '../../components/ui/Field'
-import { addShoppingPhoto, addShoppingTexts, deleteShoppingExtras, listShoppingExtras, updateShoppingExtra } from '../../db/shoppingExtras'
+import { addShoppingPhoto, addShoppingTexts, deleteShoppingExtras, editShoppingExtra, listShoppingExtras, updateShoppingExtra } from '../../db/shoppingExtras'
+import { parseAmount, SHOPPING_UNITS } from '../../lib/shoppingEdits'
+import { displayQuantity } from '../../lib/shoppingList'
+import { formatAmount } from '../recipes/listUtils'
+import { ShoppingItemEditor } from './ShoppingItemEditor'
 import { imageFileToDataUrl } from '../../lib/imageFile'
 import { usePhotoInput } from '../../components/ui/usePhotoInput'
 
@@ -14,16 +18,23 @@ import { usePhotoInput } from '../../components/ui/usePhotoInput'
  */
 export function ShoppingExtras() {
   const extras = useLiveQuery(() => listShoppingExtras(), [])
+  const unitsId = useId()
   const [text, setText] = useState('')
+  const [amount, setAmount] = useState('')
+  const [unit, setUnit] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [viewing, setViewing] = useState<ShoppingExtra | null>(null)
 
   const add = async (e: FormEvent) => {
     e.preventDefault()
-    if (!text.trim()) return
-    await addShoppingTexts(text)
+    if (!text.trim() || amountInvalid) return
+    const n = parseAmount(amount)
+    await addShoppingTexts(text, undefined, n !== undefined ? { amount: n, unit } : undefined)
     setText('')
+    setAmount('')
+    setUnit('')
   }
 
   const onPhoto = async (file: File) => {
@@ -39,6 +50,7 @@ export function ShoppingExtras() {
     }
   }
 
+  const amountInvalid = amount.trim() !== '' && parseAmount(amount) === undefined
   const photo = usePhotoInput((f) => void onPhoto(f), 'Einkaufszettel')
   const items = extras ?? []
   const done = items.filter((e) => e.checked)
@@ -56,24 +68,54 @@ export function ShoppingExtras() {
         )}
       </div>
 
-      <form onSubmit={(e) => void add(e)} className="mb-2 flex gap-2">
+      <form onSubmit={(e) => void add(e)} className="mb-2 space-y-2">
         <TextInput
           aria-label="Eigenen Artikel hinzufügen"
-          placeholder="z. B. Spülmittel, 2 Zitronen …"
+          placeholder="z. B. Spülmittel, 2 Zitronen, 500 g Hack …"
           value={text}
           onChange={(e) => setText(e.target.value)}
           enterKeyHint="done"
-          className="min-w-0 flex-1"
         />
-        <IconButton label="Artikel hinzufügen" type="submit" disabled={!text.trim()} className="bg-olive text-chalk hover:bg-olive-700">
-          <Plus className="size-5" />
-        </IconButton>
-        <IconButton label="Einkaufszettel mit der Kamera fotografieren" onClick={photo.openCamera} disabled={busy} className="bg-white ring-1 ring-inset ring-stone-300">
-          {busy ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
-        </IconButton>
-        <IconButton label="Foto eines Einkaufszettels aus der Bibliothek wählen" onClick={photo.openLibrary} disabled={busy} className="bg-white ring-1 ring-inset ring-stone-300">
-          <ImagePlus className="size-5" />
-        </IconButton>
+        <div className="flex gap-2">
+          <div className="w-20 flex-none">
+            <TextInput
+              aria-label="Menge"
+              placeholder="Menge"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              aria-invalid={amountInvalid || undefined}
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <TextInput aria-label="Einheit" placeholder="Einheit" list={unitsId} value={unit} onChange={(e) => setUnit(e.target.value)} />
+          </div>
+          <datalist id={unitsId}>
+            {SHOPPING_UNITS.map((u) => (
+              <option key={u} value={u} />
+            ))}
+          </datalist>
+          <IconButton label="Artikel hinzufügen" type="submit" disabled={!text.trim() || amountInvalid} className="bg-olive text-chalk hover:bg-olive-700">
+            <Plus className="size-5" />
+          </IconButton>
+          <IconButton
+            label="Einkaufszettel mit der Kamera fotografieren"
+            onClick={photo.openCamera}
+            disabled={busy}
+            className="bg-white ring-1 ring-inset ring-stone-300"
+          >
+            {busy ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
+          </IconButton>
+          <IconButton
+            label="Foto eines Einkaufszettels aus der Bibliothek wählen"
+            onClick={photo.openLibrary}
+            disabled={busy}
+            className="bg-white ring-1 ring-inset ring-stone-300"
+          >
+            <ImagePlus className="size-5" />
+          </IconButton>
+        </div>
+        {amountInvalid && <p className="text-sm text-red-700">Menge bitte als Zahl angeben, z. B. 1,5.</p>}
       </form>
       {photo.inputs}
       {error && (
@@ -84,9 +126,30 @@ export function ShoppingExtras() {
 
       {items.length > 0 && (
         <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
-          {items.map((item) => (
-            <ExtraRow key={item.id} item={item} onOpen={() => setViewing(item)} />
-          ))}
+          {items.map((item) =>
+            editing === item.id ? (
+              <li key={item.id}>
+                <ShoppingItemEditor
+                  initial={{
+                    name: item.text,
+                    ...(item.amount !== undefined ? { amount: item.amount } : {}),
+                    unit: item.unit ?? '',
+                  }}
+                  nameLabel={item.photo ? 'Beschriftung' : 'Artikel'}
+                  onCancel={() => setEditing(null)}
+                  onSave={(d) => {
+                    void editShoppingExtra(item.id, {
+                      text: d.name,
+                      ...(d.amount !== undefined ? { amount: d.amount, unit: d.unit } : {}),
+                    })
+                    setEditing(null)
+                  }}
+                />
+              </li>
+            ) : (
+              <ExtraRow key={item.id} item={item} onOpen={() => setViewing(item)} onEdit={() => setEditing(item.id)} />
+            ),
+          )}
         </ul>
       )}
 
@@ -95,9 +158,11 @@ export function ShoppingExtras() {
   )
 }
 
-function ExtraRow({ item, onOpen }: { item: ShoppingExtra; onOpen: () => void }) {
+function ExtraRow({ item, onOpen, onEdit }: { item: ShoppingExtra; onOpen: () => void; onEdit: () => void }) {
   const toggle = () => void updateShoppingExtra(item.id, { checked: !item.checked })
   const label = item.photo ? item.text || 'Einkaufszettel (Foto)' : item.text
+  const q = item.amount !== undefined ? displayQuantity(item.amount, item.unit ?? '') : null
+  const qty = q ? `${formatAmount(q.amount)} ${q.unit}`.trim() : ''
   return (
     <li className="flex items-center gap-1 pr-1">
       <button
@@ -108,7 +173,9 @@ function ExtraRow({ item, onOpen }: { item: ShoppingExtra; onOpen: () => void })
         onClick={toggle}
         className="flex min-h-14 shrink-0 items-center pl-3 pr-2"
       >
-        <span className={`flex size-7 items-center justify-center rounded-lg border-2 ${item.checked ? 'border-green-700 bg-green-700 text-white' : 'border-stone-300'}`}>
+        <span
+          className={`flex size-7 items-center justify-center rounded-lg border-2 ${item.checked ? 'border-green-700 bg-green-700 text-white' : 'border-stone-300'}`}
+        >
           {item.checked && <Check className="size-4" />}
         </span>
       </button>
@@ -121,10 +188,19 @@ function ExtraRow({ item, onOpen }: { item: ShoppingExtra; onOpen: () => void })
           </span>
         </button>
       ) : (
-        <button type="button" onClick={toggle} tabIndex={-1} className={`min-h-14 min-w-0 flex-1 py-2 text-left font-medium ${item.checked ? 'text-stone-400 line-through' : ''}`}>
-          {item.text}
+        <button
+          type="button"
+          onClick={toggle}
+          tabIndex={-1}
+          className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left ${item.checked ? 'text-stone-400 line-through' : ''}`}
+        >
+          <span className="min-w-0 flex-1 font-medium">{item.text}</span>
+          {qty && <span className={`shrink-0 tabular-nums ${item.checked ? 'text-stone-400' : 'text-stone-700'}`}>{qty}</span>}
         </button>
       )}
+      <IconButton label={`${label} bearbeiten`} onClick={onEdit} className="text-stone-400">
+        <Pencil className="size-4" />
+      </IconButton>
       <IconButton label={`${label} entfernen`} onClick={() => void deleteShoppingExtras([item.id])} className="text-stone-400">
         <X className="size-5" />
       </IconButton>
