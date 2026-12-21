@@ -95,4 +95,37 @@ describe('Menüs', () => {
     expect(await screen.findByText('Kochmodus · Hauptspeise')).toBeTruthy()
     expect(screen.queryAllByText(/Croutons rösten/)).toHaveLength(0)
   })
+
+  it('fügt im Tagesplan eingerückt eine Vorspeise hinzu, Filter abwählbar', async () => {
+    const soup = recipe('t-soup', 'Kürbissuppe', ['Suppe'], [])
+    const curry = recipe('t-curry', 'Linsen-Curry', ['Curry'], [])
+    await db.recipes.bulkPut([soup, curry])
+    await db.plannedMeals.put({ id: 'p1', date: '2026-12-15', slot: 'dinner', recipeId: lasagne.id, servings: 3, addonSelections: [], usePrepBase: false, updatedAt: '2026-12-01T00:00:00.000Z' })
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Vorspeise zu Gemüse-Lasagne hinzufügen' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Vorspeise hinzufügen' })
+    const filter = within(dialog).getByRole('button', { name: /Nur Vorspeisen/ })
+    expect(filter.getAttribute('aria-pressed')).toBe('true')
+    expect(within(dialog).getByText('Kürbissuppe')).toBeTruthy()
+    expect(within(dialog).getByText('Ofen-Croutons-Salat')).toBeTruthy()
+    expect(within(dialog).queryByText('Linsen-Curry')).toBeNull()
+    // die Hauptspeise selbst steht nie zur Wahl
+    expect(within(dialog).queryByRole('button', { name: /Gemüse-Lasagne/ })).toBeNull()
+
+    fireEvent.click(filter)
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Linsen-Curry/ }))
+
+    const group = await screen.findByRole('group', { name: 'Menü: Linsen-Curry + Gemüse-Lasagne' })
+    expect(within(group).getByText('Linsen-Curry')).toBeTruthy()
+    expect(within(group).getByText('Gemüse-Lasagne')).toBeTruthy()
+    await waitFor(async () => {
+      const meals = await db.plannedMeals.toArray()
+      expect(meals.map((m) => [m.recipeId, m.menuCourse, m.servings]).sort()).toEqual([
+        ['t-curry', 'starter', 3],
+        ['t-lasagne', 'main', 3],
+      ])
+    })
+    expect(screen.queryByRole('button', { name: /Vorspeise zu .* hinzufügen/ })).toBeNull()
+  })
 })

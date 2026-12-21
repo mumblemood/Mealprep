@@ -1,7 +1,7 @@
 import type { Course, MealSlot, Menu, PlannedMeal } from '../types'
 import { nowISO } from '../lib/dates'
 import { newId } from '../lib/ids'
-import { mealsForMenu, menuAddonSelections } from '../lib/menu'
+import { mealsForMenu, menuAddonSelections, starterMenuDraft } from '../lib/menu'
 import { db as defaultDb, type MealMatrixDB } from './database'
 
 /** Aktive Menüs, nach Name. */
@@ -108,3 +108,38 @@ export async function setRecipeCourse(recipeId: string, course: Course | undefin
 
 /** Add-on-Buchungen, die ein Menü für einen Gang vorsieht (für den Mahlzeit-Editor). */
 export { menuAddonSelections }
+
+/**
+ * Ergänzt zu einer geplanten Hauptspeise eine Vorspeise im selben Slot und
+ * verbindet beide zu einem Menü (ein vorhandenes Menü mit demselben Paar wird
+ * wiederverwendet). Die Hauptspeise behält Portionen, Add-ons und Einkaufsstatus.
+ */
+export async function addStarterToMeal(mealId: string, starterRecipeId: string, db: MealMatrixDB = defaultDb): Promise<{ menu: Menu; starterMeal: PlannedMeal }> {
+  return db.transaction('rw', db.menus, db.recipes, db.plannedMeals, async () => {
+    const meal = await db.plannedMeals.get(mealId)
+    if (!meal || meal.deletedAt) throw new Error('Mahlzeit nicht gefunden.')
+    const [main, starter] = await Promise.all([db.recipes.get(meal.recipeId), db.recipes.get(starterRecipeId)])
+    if (!main || main.deletedAt || !starter || starter.deletedAt) throw new Error('Rezept nicht gefunden.')
+    const now = nowISO()
+    const draft = starterMenuDraft(meal, main, starter)
+    const existing = (await db.menus.where('mainRecipeId').equals(main.id).toArray()).find((m) => !m.deletedAt && m.starterRecipeId === starter.id)
+    const menu: Menu = existing ?? { ...draft, id: newId(), createdAt: now, updatedAt: now }
+    if (!existing) await db.menus.put(menu)
+    const starterMeal: PlannedMeal = {
+      id: newId(),
+      date: meal.date,
+      slot: meal.slot,
+      recipeId: starter.id,
+      servings: meal.servings,
+      addonSelections: [],
+      usePrepBase: starter.usablePrepBases.length > 0,
+      ...(meal.onShoppingList ? { onShoppingList: true } : {}),
+      menuId: menu.id,
+      menuCourse: 'starter',
+      updatedAt: now,
+    }
+    await db.plannedMeals.put(starterMeal)
+    await db.plannedMeals.update(meal.id, { menuId: menu.id, menuCourse: 'main', updatedAt: now })
+    return { menu, starterMeal }
+  })
+}

@@ -4,6 +4,7 @@ import type { BaseDiet, Recipe } from '../../types'
 import { nominalDuration } from '../../lib/recipeValidation'
 import { recentlyPlanned, searchRecipes } from '../../lib/recipeSearch'
 import { DietBadge } from '../recipes/DietBadge'
+import { chipClass } from '../../components/ui/Chip'
 import { RecipeImage } from '../recipes/RecipeImage'
 
 type DietFilter = 'all' | BaseDiet
@@ -16,6 +17,8 @@ interface Props {
   onCreate: (name: string) => void
   /** Gericht ohne Rezept eintragen. */
   onFreeEntry?: (name: string) => void
+  /** Zusätzlicher, abwählbarer Filter (z. B. „Nur Vorspeisen“). */
+  filter?: { label: string; test: (recipe: Recipe) => boolean }
 }
 
 function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected: boolean; onSelect: () => void }) {
@@ -53,11 +56,15 @@ function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected
 }
 
 /** Durchsuchbare Rezeptauswahl für den Planer, mit „Zuletzt geplant“ und Schnell-Anlage. */
-export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCreate, onFreeEntry }: Props) {
+export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCreate, onFreeEntry, filter }: Props) {
   const [query, setQuery] = useState('')
   const [diet, setDiet] = useState<DietFilter>('all')
+  const [filterOn, setFilterOn] = useState(true)
 
-  const pool = useMemo(() => recipes.filter((r) => diet === 'all' || r.baseDiet === diet), [recipes, diet])
+  const pool = useMemo(
+    () => recipes.filter((r) => (diet === 'all' || r.baseDiet === diet) && (!filter || !filterOn || filter.test(r))),
+    [recipes, diet, filter, filterOn],
+  )
   const results = useMemo(() => searchRecipes(pool, query, lastPlanned), [pool, query, lastPlanned])
   const searching = query.trim() !== ''
   const recent = searching ? [] : recentlyPlanned(pool, lastPlanned)
@@ -102,6 +109,13 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
         </div>
       </div>
 
+      {filter && (
+        <button type="button" aria-pressed={filterOn} onClick={() => setFilterOn((on) => !on)} className={chipClass(filterOn)}>
+          {filterOn && <Check className="size-4" aria-hidden />}
+          {filter.label}
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => onCreate(query)}
@@ -138,7 +152,8 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
         {!searching && recent.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Alle Rezepte</p>}
         {rest.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500">
-            {searching ? 'Kein Rezept gefunden.' : 'Noch keine Rezepte.'}
+            {searching ? 'Kein Rezept gefunden.' : filter && filterOn ? 'Keine passenden Rezepte.' : 'Noch keine Rezepte.'}
+            {filter && filterOn && ` Tipp: „${filter.label}“ abwählen, um alle Gerichte zu sehen.`}
           </p>
         ) : (
           <ul className="space-y-1.5" aria-label={searching ? 'Suchergebnisse' : 'Alle Rezepte'}>
