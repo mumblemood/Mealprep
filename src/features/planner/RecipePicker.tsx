@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Blocks, Check, Clock, History, Plus, Search, X } from 'lucide-react'
+import { Blocks, Check, Clock, History, Plus, Search, X, PencilLine } from 'lucide-react'
 import type { BaseDiet, Recipe } from '../../types'
 import { nominalDuration } from '../../lib/recipeValidation'
 import { recentlyPlanned, searchRecipes } from '../../lib/recipeSearch'
@@ -14,6 +14,8 @@ interface Props {
   selectedId: string
   onSelect: (recipe: Recipe) => void
   onCreate: (name: string) => void
+  /** Gericht ohne Rezept eintragen. */
+  onFreeEntry?: (name: string) => void
 }
 
 function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected: boolean; onSelect: () => void }) {
@@ -51,7 +53,7 @@ function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected
 }
 
 /** Durchsuchbare Rezeptauswahl für den Planer, mit „Zuletzt geplant“ und Schnell-Anlage. */
-export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCreate }: Props) {
+export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCreate, onFreeEntry }: Props) {
   const [query, setQuery] = useState('')
   const [diet, setDiet] = useState<DietFilter>('all')
 
@@ -108,6 +110,16 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
         <Plus className="size-4 shrink-0" />
         {searching ? <span>Neues Rezept „{query.trim()}“ anlegen</span> : <span>Neues Rezept anlegen</span>}
       </button>
+      {onFreeEntry && (
+        <button
+          type="button"
+          onClick={() => onFreeEntry(query)}
+          className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-dashed border-stone-300 px-3 text-left text-sm font-medium text-stone-700 hover:bg-stone-50"
+        >
+          <PencilLine className="size-4 shrink-0" />
+          {searching ? <span>„{query.trim()}“ nur eintragen (ohne Rezept)</span> : <span>Gericht ohne Rezept eintragen</span>}
+        </button>
+      )}
 
       {recent.length > 0 && (
         <div className="space-y-1.5">

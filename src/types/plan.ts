@@ -1,5 +1,6 @@
 import type { ID, ISODate, ISODateTime, SyncMeta } from './common'
 import type { ComboPicks, Focus, SpiceLevel } from './module'
+import type { Ingredient } from './recipe'
 
 export type MealSlot = 'lunch' | 'dinner'
 
@@ -26,6 +27,8 @@ export interface PlannedMeal extends SyncMeta {
    * oder im Rezeptbuch zu speichern. Die Portionen stehen in `servings`.
    */
   combo?: PlannedCombo
+  /** Freies Gericht direkt im Plan – ohne gespeichertes Rezept. */
+  custom?: PlannedCustomMeal
   servings: number
   addonSelections: AddonSelection[]
   /** "Vorhandene Baukasten-Basis verwenden" ist aktiv. */
@@ -58,4 +61,10 @@ export interface PlannedCombo {
   picks: ComboPicks
   spice: SpiceLevel
   focus: Focus
+}
+
+/** Freies Gericht im Plan: Name und optional Zutaten (Mengen für die ganze Mahlzeit). */
+export interface PlannedCustomMeal {
+  name: string
+  ingredients: Ingredient[]
 }

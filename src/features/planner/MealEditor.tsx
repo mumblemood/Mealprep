@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Blocks, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
-import { MEAL_SLOT_LABELS, type PlannedMeal, type PrepItem, type Recipe } from '../../types'
+import { MEAL_SLOT_LABELS, type Ingredient, type PlannedMeal, type PrepItem, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Switch } from '../../components/ui/Switch'
 import { deletePlannedMeal, savePlannedMeal } from '../../db/repositories'
@@ -16,6 +16,8 @@ import { formatLongDay } from '../../lib/week'
 import { DietBadge } from '../recipes/DietBadge'
 import { formatAmount } from '../recipes/listUtils'
 import { QuickRecipeForm } from './QuickRecipeForm'
+import { IngredientRows } from '../recipes/IngredientRows'
+import { Field, TextInput } from '../../components/ui/Field'
 import { RecipePicker } from './RecipePicker'
 
 function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
@@ -43,7 +45,75 @@ interface Props {
 }
 
 export function MealEditor(props: Props) {
+  if (props.draft.custom) return <CustomMealEditor draft={props.draft} isNew={props.isNew} onDone={props.onDone} />
   return props.draft.combo ? <ComboMealEditor draft={props.draft} onDone={props.onDone} /> : <RecipeMealEditor {...props} />
+}
+
+/** Freies Gericht ohne Rezept: Name, Portionen und Zutaten – jederzeit bearbeitbar. */
+function CustomMealEditor({ draft, isNew, onDone, onCancel }: Pick<Props, 'draft' | 'isNew' | 'onDone'> & { onCancel?: () => void }) {
+  const [name, setName] = useState(draft.custom?.name ?? '')
+  const [servings, setServings] = useState(draft.servings)
+  const [ingredients, setIngredients] = useState<Ingredient[]>(draft.custom?.ingredients ?? [])
+  const [toShopping, setToShopping] = useState(Boolean(draft.onShoppingList))
+  const save = async () => {
+    if (!name.trim()) return
+    await savePlannedMeal({
+      ...draft,
+      recipeId: '',
+      servings,
+      custom: { name: name.trim(), ingredients: ingredients.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim() })) },
+      onShoppingList: toShopping,
+    })
+    onDone()
+  }
+  return (
+    <form
+      className="space-y-4"
+      aria-label="Gericht ohne Rezept"
+      onSubmit={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        void save()
+      }}
+    >
+      <p className="text-sm text-stone-500">
+        {formatLongDay(draft.date)} · {MEAL_SLOT_LABELS[draft.slot]} · ohne Rezept
+      </p>
+      <Field label="Gericht">
+        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Reste-Pfanne, Pizza bei Oma" autoFocus={isNew} />
+      </Field>
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-stone-600">Portionen</span>
+        <Stepper label="Portionen" value={servings} min={1} max={20} onChange={setServings} />
+      </div>
+      <div className="space-y-1">
+        <p className="text-sm font-medium text-stone-600">Zutaten (optional, Mengen für die ganze Mahlzeit)</p>
+        <IngredientRows value={ingredients} onChange={setIngredients} />
+      </div>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" className="size-5 accent-green-700" checked={toShopping} onChange={(e) => setToShopping(e.target.checked)} />
+        Zutaten auf die Einkaufsliste
+      </label>
+      <div className="flex justify-between gap-2 pt-2">
+        {isNew ? (
+          onCancel ? (
+            <Button variant="ghost" onClick={onCancel}>
+              Zurück
+            </Button>
+          ) : (
+            <span />
+          )
+        ) : (
+          <Button variant="danger" onClick={() => void deletePlannedMeal(draft.id).then(onDone)}>
+            Entfernen
+          </Button>
+        )}
+        <Button type="submit" disabled={!name.trim()}>
+          {isNew ? 'Einplanen' : 'Speichern'}
+        </Button>
+      </div>
+    </form>
+  )
 }
 
 /** Eingeplanter Baukasten-Teller: Portionen ändern, im Baukasten öffnen oder entfernen. */
@@ -91,7 +161,7 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
     [recipes, created],
   )
   const recipe = knownRecipes.find((r) => r.id === meal.recipeId)
-  const [mode, setMode] = useState<'pick' | 'create' | 'details'>(recipe ? 'details' : 'pick')
+  const [mode, setMode] = useState<'pick' | 'create' | 'free' | 'details'>(recipe ? 'details' : 'pick')
   const [newName, setNewName] = useState('')
   const recipeMap = useMemo(() => new Map(knownRecipes.map((r) => [r.id, r])), [knownRecipes])
   const lastPlanned = useMemo(() => lastPlannedDates(allMeals.filter((m) => m.id !== meal.id)), [allMeals, meal.id])
@@ -131,9 +201,19 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-stone-500">
-        {formatLongDay(meal.date)} · {MEAL_SLOT_LABELS[meal.slot]}
-      </p>
+      {mode !== 'free' && (
+        <p className="text-sm text-stone-500">
+          {formatLongDay(meal.date)} · {MEAL_SLOT_LABELS[meal.slot]}
+        </p>
+      )}
+      {mode === 'free' && (
+        <CustomMealEditor
+          draft={{ ...meal, recipeId: '', addonSelections: [], usePrepBase: false, custom: { name: newName.trim(), ingredients: [] } }}
+          isNew
+          onDone={onDone}
+          onCancel={() => setMode('pick')}
+        />
+      )}
       {mode === 'create' && (
         <QuickRecipeForm
           initialName={newName}
@@ -155,6 +235,10 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
             onCreate={(name) => {
               setNewName(name)
               setMode('create')
+            }}
+            onFreeEntry={(name) => {
+              setNewName(name)
+              setMode('free')
             }}
           />
           {recipe && (

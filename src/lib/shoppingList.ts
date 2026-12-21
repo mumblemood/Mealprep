@@ -99,6 +99,10 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
     }
 
   for (const meal of inRange) {
+    if (meal.custom) {
+      for (const ing of meal.custom.ingredients) add(ing, ing.amount, meal.custom.name)
+      continue
+    }
     if (meal.combo) {
       const { items, fromPrep } = comboShoppingList([{ ...meal.combo, servings: meal.servings }], catalog, [...comboStock.values()])
       for (const it of items) add({ id: '', name: it.name, amount: it.amount, unit: it.unit, category: it.category }, it.amount, meal.combo.name)
