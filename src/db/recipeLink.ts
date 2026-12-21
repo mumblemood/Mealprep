@@ -37,6 +37,7 @@ export async function fetchRecipePage(
     throw new RecipeLinkError('Keine Verbindung zum Server. Bist du online?')
   }
   const body = (await res.json().catch(() => ({}))) as Partial<FetchedRecipePage> & { error?: string }
+  if (res.status === 404 && !body.error) throw new RecipeLinkError('Der Import-Dienst ist auf dem Server noch nicht eingerichtet (Edge Function „recipe-import“).')
   if (!res.ok) throw new RecipeLinkError(body.error ?? `Abruf fehlgeschlagen (${res.status}).`)
   return { url: typeof body.url === 'string' ? body.url : url, jsonld: Array.isArray(body.jsonld) ? body.jsonld : [], meta: body.meta ?? {} }
 }
