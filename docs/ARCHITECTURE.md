@@ -37,7 +37,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `src/features/shopping/` | Einkaufsliste mit Zeitraumwahl, Kategorien, Abhaken |
 | `src/features/settings/` | Sync-Konfiguration & -Status, JSON-Backup, PWA-Installation |
 | `src/components/ui/` | Button, Field, Sheet, PageHeader |
-| `src/features/builder/` | Bauküche: Baukasten (Slot-Karussells, Teller-Vorschau, Swap, Fokus, Schärfe), Kühlschrank-Radar, Rezeptbuch mit Einkauf, Koch-Modus |
+| `src/features/builder/` | Bauküche: Baukasten (Slot-Karussells, Teller-Vorschau, Swap, Fokus, Schärfe), Kühlschrank-Radar (liest den Vorrat, bald Ablaufendes zuerst, `src/lib/fridgeStock.ts`), Rezeptbuch mit Einkauf, Koch-Modus |
 | `src/features/vault/` | Vorrat: Lebensmittel-Karten mit Einlagerungen, Lagerort-/Gefrierübersicht, „Zuerst verbrauchen“, Einlagern, Schnellerfassung (Foodsharing) |
 | `src/lib/stock.ts` | Pure Vorratslogik: Haltbarkeits-Richtwerte, FIFO-Entnahme, Lagerort-Übersicht, Etiketten-Code |
 | `src/db/stockAggregate.ts` | Leitet Bestand/Datum der Lebensmittel aus den Einlagerungen ab |

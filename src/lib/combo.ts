@@ -357,10 +357,32 @@ export function fridgeTagOptions(catalog: Catalog): string[] {
   return [...set].sort((a, b) => a.localeCompare(b, 'de'))
 }
 
+/** Grobe Grundform für Singular/Plural: „Tomaten“ ≈ „Tomate“, „Nudeln“ ≈ „Nudel“. */
+const stem = (word: string) => word.replace(/(en|n|e|s)$/, '')
+
+/**
+ * Radar-Stichworte zu einem freien Produktnamen aus dem Vorrat, z. B.
+ * „Bio-Rispentomaten 500 g“ → „tomaten“. Ganze Wörter und Grundformen gehen
+ * vor Teilwörtern, damit „Blumenkohl“ nicht auch „Rotkohl“ (Stichwort „kohl“) trifft.
+ */
+export function stockNameTags(stockName: string, catalog: Catalog): string[] {
+  const name = normalizeTag(stockName)
+  const words = name.split(/[^a-zäöüß’]+/).filter((w) => w.length > 1)
+  const found = new Set<string>()
+  const primary = (b: BuildingBlock) => b.fridgeTags[0] ?? normalizeTag(b.name)
+  for (const word of words) {
+    const exact = catalog.filter((b) => b.fridgeTags.some((f) => f === word || (stem(f).length >= 3 && stem(f) === stem(word))))
+    const hits = exact.length ? exact : catalog.filter((b) => b.fridgeTags.some((f) => f.length >= 4 && word.includes(f)))
+    for (const b of hits) found.add(primary(b))
+  }
+  // Mehrwort-Stichworte wie „schwarze bohnen“
+  for (const b of catalog) if (b.fridgeTags.some((f) => f.includes(' ') && name.includes(f))) found.add(primary(b))
+  return [...found].sort((a, b) => a.localeCompare(b, 'de'))
+}
+
 /** Stichworte, die zu Namen im Vorrat passen (zum Vorbelegen des Radars). */
 export function tagsFromStock(stockNames: readonly string[], catalog: Catalog): string[] {
-  const names = stockNames.map(normalizeTag)
-  return fridgeTagOptions(catalog).filter((tag) => names.some((n) => n.includes(tag)))
+  return [...new Set(stockNames.flatMap((n) => stockNameTags(n, catalog)))].sort((a, b) => a.localeCompare(b, 'de'))
 }
 
 export interface RadarSuggestion {
