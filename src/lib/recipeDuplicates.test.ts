@@ -61,8 +61,9 @@ describe('findDuplicateRecipes', () => {
 })
 
 describe('preferredDuplicate', () => {
-  it('eingebaut vor eigenem vor importiertem, dann Favorit und Bild', () => {
-    expect(preferredDuplicate([recipe('cw-a', 'A'), recipe('recipe-a', 'A')])?.id).toBe('recipe-a')
+  it('eigenes vor importiertem Original vor eingebautem, dann Favorit und Bild', () => {
+    expect(preferredDuplicate([recipe('recipe-a', 'A'), recipe('cw-a', 'A')])?.id).toBe('cw-a')
+    expect(preferredDuplicate([recipe('cw-a', 'A'), recipe('a1b2', 'A')])?.id).toBe('a1b2')
     expect(preferredDuplicate([recipe('cw-a', 'A'), recipe('cw-b', 'A', { favorite: true })])?.id).toBe('cw-b')
     expect(preferredDuplicate([recipe('cw-a', 'A'), recipe('cw-b', 'A', { imageUrl: 'https://b.jpg' })])?.id).toBe('cw-b')
   })
@@ -84,14 +85,14 @@ describe('planRecipeImport', () => {
     expect(plan.keptDeleted).toEqual(['A'])
   })
 
-  it('überspringt das Original eines eingebauten Rezepts (gleicher Quellen-Link)', () => {
+  it('überspringt Rezepte mit dem Quellen-Link eines eigenen Rezepts, importiert aber Originale eingebauter', () => {
     const url = 'https://app.cookwell.com/recipe/x'
     const plan = planRecipeImport(
-      [recipe('recipe-bk-x', 'Veggie-X', { source: { name: 'Ethan', url } })],
+      [recipe('recipe-bk-x', 'Veggie-X', { source: { name: 'Ethan', url } }), recipe('a1b2', 'Mein Y', { source: { name: 'E', url: 'https://app.cookwell.com/recipe/y' } })],
       [recipe('cw-x', 'Hähnchen-X', { description: `Quelle: Ethan Chlebowski, ${url}` }), recipe('cw-y', 'Y', { description: 'Quelle: E, https://app.cookwell.com/recipe/y' })],
     )
-    expect(plan.save.map((r) => r.id)).toEqual(['cw-y'])
-    expect(plan.skipped).toEqual(['Hähnchen-X'])
+    expect(plan.save.map((r) => r.id)).toEqual(['cw-x'])
+    expect(plan.skipped).toEqual(['Y'])
   })
 
   it('aktualisiert gleiche IDs und behält ein in der App gesetztes Bild', () => {
