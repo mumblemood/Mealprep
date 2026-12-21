@@ -89,3 +89,31 @@ describe('Einkaufsliste – Mengen und Bearbeiten', () => {
     expect(await screen.findByRole('checkbox', { name: 'Extra-Zutat' })).toBeTruthy()
   })
 })
+
+describe('Einkaufsliste – Häkchen zurücksetzen', () => {
+  it('fragt nach und lässt sich rückgängig machen', async () => {
+    const recipe = createInitialRecipes().find((r) => r.id === SEED_RECIPE_IDS.curry)!
+    await db.recipes.put(recipe)
+    const date = toISODate(new Date())
+    await db.plannedMeals.put({ id: 'm1', date, slot: 'dinner', recipeId: recipe.id, servings: recipe.servings, addonSelections: [], usePrepBase: false, onShoppingList: true, updatedAt: '' })
+    const ing = recipe.ingredients[0]!
+    render(<ShoppingList params={[date, date]} />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: ing.name }))
+    const isChecked = () => screen.getByRole('checkbox', { name: ing.name }).getAttribute('aria-checked')
+    await waitFor(() => expect(isChecked()).toBe('true'))
+
+    // Erster Tipp setzt noch nichts zurück
+    fireEvent.click(await screen.findByRole('button', { name: /Häkchen zurücksetzen/ }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Häkchen zurücksetzen?' })
+    expect(isChecked()).toBe('true')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(isChecked()).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: /Häkchen zurücksetzen/ }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Ja, zurücksetzen/ }))
+    await waitFor(() => expect(isChecked()).toBe('false'))
+    fireEvent.click(await screen.findByRole('button', { name: /Rückgängig/ }))
+    await waitFor(() => expect(isChecked()).toBe('true'))
+  })
+})

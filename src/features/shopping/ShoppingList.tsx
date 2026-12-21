@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, EyeOff, Pencil, RotateCcw, Snowflake, Undo2 } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -46,6 +46,15 @@ export function ShoppingList({ params }: { params: string[] }) {
   const checks = useLiveQuery(() => db.shoppingChecks.toArray(), [])
 
   const [editing, setEditing] = useState<string | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [undoKeys, setUndoKeys] = useState<string[] | null>(null)
+
+  // Rückgängig-Hinweis nach 10 s ausblenden
+  useEffect(() => {
+    if (!undoKeys) return
+    const t = setTimeout(() => setUndoKeys(null), 10_000)
+    return () => clearTimeout(t)
+  }, [undoKeys])
 
   const computed = useMemo(() => {
     if (!recipes || !prepList || !meals) return null
@@ -103,9 +112,19 @@ export function ShoppingList({ params }: { params: string[] }) {
     setEditing(null)
     sync(await setShoppingItemRemoved(key, removed))
   }
+  // Zurücksetzen in zwei Schritten (Bestätigen) und danach kurz rückgängig machbar
   const reset = async () => {
-    const cleared = await clearShoppingChecks(list.items.filter((i) => checked.has(i.key)).map((i) => i.key))
+    setConfirmReset(false)
+    const keys = list.items.filter((i) => checked.has(i.key)).map((i) => i.key)
+    const cleared = await clearShoppingChecks(keys)
     pushChanges({ shoppingChecks: cleared })
+    setUndoKeys(keys)
+  }
+  const undoReset = async () => {
+    if (!undoKeys) return
+    const restored = await Promise.all(undoKeys.map((k) => setShoppingChecked(k, true)))
+    pushChanges({ shoppingChecks: restored })
+    setUndoKeys(null)
   }
 
   return (
@@ -114,13 +133,41 @@ export function ShoppingList({ params }: { params: string[] }) {
         title="Einkaufsliste"
         subtitle={`${formatRange(from, to)} · ${list.mealCount} ${list.mealCount === 1 ? 'Mahlzeit' : 'Mahlzeiten'}`}
         actions={
-          doneCount > 0 && (
-            <Button variant="secondary" onClick={() => void reset()}>
+          doneCount > 0 &&
+          !confirmReset && (
+            <Button variant="secondary" onClick={() => setConfirmReset(true)}>
               <RotateCcw className="size-4" /> Häkchen zurücksetzen
             </Button>
           )
         }
       />
+
+      {confirmReset && doneCount > 0 && (
+        <div role="alertdialog" aria-label="Häkchen zurücksetzen?" className="mb-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm">
+          <p className="mb-2 font-medium text-stone-800">
+            {doneCount === 1 ? 'Das Häkchen' : `Alle ${doneCount} Häkchen`} entfernen? Abgehakte Artikel erscheinen dann wieder als offen.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" onClick={() => void reset()}>
+              <RotateCcw className="size-4" aria-hidden /> Ja, zurücksetzen
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirmReset(false)}>
+              Abbrechen
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {undoKeys && (
+        <div role="status" className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-stone-800 py-1 pl-4 pr-1 text-sm text-white">
+          <span>
+            {undoKeys.length} Häkchen zurückgesetzt
+          </span>
+          <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => void undoReset()}>
+            <Undo2 className="size-4" aria-hidden /> Rückgängig
+          </Button>
+        </div>
+      )}
 
       <div ref={presetRow} className={`${SCROLL_ROW} -mx-4 mb-3 flex gap-2 px-4 pb-1`}>
         {presets.map((p) => {
