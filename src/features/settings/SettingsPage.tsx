@@ -265,7 +265,7 @@ export function SettingsPage() {
 
       <Card title="App" icon={<Smartphone className="size-5" />}>
         {pwa.standalone ? (
-          <p className="text-sm text-stone-600">MealMatrix läuft als installierte App.</p>
+          <p className="text-sm text-stone-600">Bauküche läuft als installierte App.</p>
         ) : pwa.canInstall ? (
           <Button onClick={() => void pwa.install()}>
             <Download className="size-4" /> App installieren

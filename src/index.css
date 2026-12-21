@@ -1,21 +1,62 @@
 @import "tailwindcss";
 
-/* Bauküche: Kreideweiß als Fläche, Olivgrün für Typografie, Terrakotta für Aktionen, Zitrus für Match-Badges. */
+/* Bauküche-Designsystem (Brand Guide 1.0): Warm Cream als Fläche, Forest Green für Typografie,
+   Terracotta Coral für Aktionen, Sage Tint für ruhige Flächen. Match-Badges in Salbei (früher Zitrus). */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Merriweather Variable", "Merriweather", Georgia, "Times New Roman", serif;
 
-  --color-chalk: #FAF8F5;
-  --color-chalk-200: #F1ECE4;
-  --color-chalk-300: #E5DED3;
-  --color-olive: #243B2E;
-  --color-olive-700: #3A5444;
-  --color-olive-500: #6B7F71;
-  --color-terra: #E06D53;
-  --color-terra-600: #C9573F;
-  --color-terra-50: #FCEEE9;
-  --color-citrus: #E9C46A;
-  --color-citrus-50: #FBF3DC;
+  --color-chalk: #FAF7F2;
+  --color-chalk-200: #F2EDE4;
+  --color-chalk-300: #E6DFD4;
+  --color-olive: #22372B;
+  --color-olive-700: #3A5244;
+  --color-olive-500: #687C6F;
+  --color-terra: #D05E44;
+  --color-terra-600: #B84D35;
+  --color-terra-50: #FAEAE4;
+  --color-sage: #E2ECE5;
+  --color-sage-50: #F1F6F2;
+  --color-sage-300: #C9DACE;
+  --color-citrus: #C9DACE;
+  --color-citrus-50: #E2ECE5;
+
+  /* Ältere Screens nutzen noch Tailwinds stone/green. Beide Skalen werden auf die
+     Markenfarben gezogen, damit die ganze App wie aus einem Guss wirkt. */
+  --color-stone-50: #FAF7F2;
+  --color-stone-100: #F2EDE4;
+  --color-stone-200: #E6DFD4;
+  --color-stone-300: #D3CABD;
+  --color-stone-400: #A39C90;
+  --color-stone-500: #77776C;
+  --color-stone-600: #5A5F55;
+  --color-stone-700: #434C43;
+  --color-stone-800: #2F3A31;
+  --color-stone-900: #22372B;
+  --color-stone-950: #17251D;
+  --color-green-50: #F1F6F2;
+  --color-green-100: #E2ECE5;
+  --color-green-200: #C9DACE;
+  --color-green-300: #9DBCA7;
+  --color-green-400: #6E9A7D;
+  --color-green-500: #4F7D60;
+  --color-green-600: #3E6B4F;
+  --color-green-700: #2E5240;
+  --color-green-800: #22372B;
+  --color-green-900: #1A2B21;
+  --color-green-950: #111C16;
+  /* Warnungen (Ablauf, Hinweise) in Terracotta statt Gelb */
+  --color-amber-50: #FBF0EB;
+  --color-amber-100: #F7E0D7;
+  --color-amber-200: #EFC6B7;
+  --color-amber-300: #E4A28C;
+  --color-amber-400: #DA7F65;
+  --color-amber-500: #D05E44;
+  --color-amber-600: #B84D35;
+  --color-amber-700: #9A3F2B;
+  --color-amber-800: #7D3423;
+  --color-amber-900: #622A1D;
+  --color-amber-950: #3F1A11;
 
   --animate-snap: snap 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
   --animate-rise: rise 260ms ease-out;

@@ -17,7 +17,7 @@ export function PwaUpdatePrompt() {
   if (!needRefresh && !offlineReady) return null
   return (
     <div role="status" className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-stone-900 p-3 text-sm text-white shadow-xl">
-      <p className="flex-1">{needRefresh ? 'Neue Version verfügbar.' : 'MealMatrix ist jetzt offline nutzbar.'}</p>
+      <p className="flex-1">{needRefresh ? 'Neue Version verfügbar.' : 'Bauküche ist jetzt offline nutzbar.'}</p>
       {needRefresh && (
         <button type="button" onClick={() => void updateServiceWorker(true)} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-3 font-semibold text-stone-900">
           <RefreshCw className="size-4" /> Aktualisieren

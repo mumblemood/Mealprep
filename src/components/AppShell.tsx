@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { Archive, BookOpen, Blocks, CalendarDays, Cloud, CloudOff, Loader2, Settings, ShoppingCart, WifiOff, type LucideIcon } from 'lucide-react'
+import { BrandMark } from './BrandMark'
 import { useSyncStatus } from '../features/settings/useSyncStatus'
 import { usePwa } from '../features/settings/usePwa'
 import type { Route } from '../lib/useHashRoute'
 
 const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
-  { route: 'build', label: 'Heute', icon: Blocks },
+  { route: 'build', label: 'Bauküche', icon: Blocks },
   { route: 'vault', label: 'Vorrat', icon: Archive },
   { route: 'recipes', label: 'Rezepte', icon: BookOpen },
   { route: 'planner', label: 'Planer', icon: CalendarDays },
@@ -41,9 +42,10 @@ export function AppShell({ route, onNavigate, children }: Props) {
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col">
       <header className="sticky top-0 z-10 border-b border-chalk-300 bg-chalk/90 px-4 py-3 text-olive backdrop-blur">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="font-display text-2xl font-semibold tracking-tight">
-            Bauküche<span className="text-terra">.</span>
-          </h1>
+          <button type="button" onClick={() => onNavigate('build')} className="flex min-h-11 items-center gap-2.5" aria-label="Bauküche – zur Startseite">
+            <BrandMark className="size-9 shrink-0 drop-shadow-sm" title="" />
+            <h1 className="font-display text-xl font-black uppercase tracking-[0.06em]">Bauküche</h1>
+          </button>
           <StatusBadge onClick={() => onNavigate('settings')} />
         </div>
       </header>
@@ -58,11 +60,11 @@ export function AppShell({ route, onNavigate, children }: Props) {
                   type="button"
                   onClick={() => onNavigate(r)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${
+                  className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold ${
                     active ? 'text-olive' : 'text-olive-500'
                   }`}
                 >
-                  <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? 'bg-citrus/60' : ''}`}>
+                  <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? 'bg-sage' : ''}`}>
                     <Icon className="size-5" aria-hidden />
                   </span>
                   {label}

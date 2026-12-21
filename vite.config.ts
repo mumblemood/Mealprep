@@ -16,12 +16,12 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'MealMatrix – Essensplaner',
-        short_name: 'MealMatrix',
-        description: 'Flexitarischer Essensplaner mit Baukasten-Tresor, Einkaufsliste und Swimlane-Kochmodus',
+        name: 'Bauküche – Essensplaner',
+        short_name: 'Bauküche',
+        description: 'Essensplaner nach dem Baukasten-Prinzip: Vorrat, Rezepte, Wochenplan und Einkaufsliste',
         lang: 'de',
-        theme_color: '#14532d',
-        background_color: '#fafaf9',
+        theme_color: '#FAF7F2',
+        background_color: '#FAF7F2',
         display: 'standalone',
         orientation: 'any',
         // relativ zur Base, damit die App unter jedem Unterpfad installierbar ist
