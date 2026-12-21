@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_PICKS } from '../../seed/modules'
 import type { ComboState } from '../../lib/comboShare'
+import type { DietFilter } from '../../types'
 
 /** Aktuelle Baukasten-Auswahl; überlebt Neuladen (lokal, nicht synchronisiert). */
 export interface ComboDraft extends ComboState {
@@ -9,6 +10,8 @@ export interface ComboDraft extends ComboState {
   savedName?: string
   /** Standard-Portionen aus den Einstellungen, auf die `servings` zuletzt gesetzt wurde. */
   baseServings?: number
+  /** Schnellfilter vegetarisch/vegan für Karussells, Zufallsteller und Radar (nur lokal). */
+  diet?: DietFilter
 }
 
 const KEY = 'baukueche.draft'

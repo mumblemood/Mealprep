@@ -3,6 +3,9 @@ import { BookHeart, Blocks, Refrigerator, type LucideIcon } from 'lucide-react'
 import { db } from '../../db'
 import { BUILDING_BLOCKS } from '../../seed/modules'
 import { decodeCombo } from '../../lib/comboShare'
+import { adaptPicksToDiet } from '../../lib/combo'
+import type { DietFilter } from '../../types'
+import { DietToggle } from './DietToggle'
 import { navigate } from '../../lib/useHashRoute'
 import { BuilderView } from './BuilderView'
 import { ComboBook } from './ComboBook'
@@ -48,6 +51,12 @@ export function BuilderPage({ params }: { params: string[] }) {
   }
 
   const active = view === 'radar' || view === 'book' ? view : ''
+  const setDiet = (diet: DietFilter) =>
+    setDraft((d) => {
+      const picks = adaptPicksToDiet(d.picks, BUILDING_BLOCKS, diet, d.spice)
+      const changed = JSON.stringify(picks) !== JSON.stringify(d.picks)
+      return { ...d, diet, picks, ...(changed ? { savedId: undefined, savedName: undefined } : {}) }
+    })
   return (
     <div className="space-y-5">
       <nav aria-label="Bauküche" className="grid grid-cols-3 gap-1 rounded-full bg-chalk-200 p-1">
@@ -65,6 +74,7 @@ export function BuilderPage({ params }: { params: string[] }) {
           </button>
         ))}
       </nav>
+      {active !== 'book' && <DietToggle value={draft.diet ?? 'all'} onChange={setDiet} />}
       {active === '' && <BuilderView draft={draft} setDraft={setDraft} />}
       {active === 'radar' && (
         <FridgeRadar

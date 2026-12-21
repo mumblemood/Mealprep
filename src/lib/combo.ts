@@ -5,6 +5,7 @@ import {
   type BuildingBlock,
   type ComboPicks,
   type Cuisine,
+  type DietFilter,
   type Focus,
   type Nutrition,
   type Slot,
@@ -31,6 +32,56 @@ export function pickedBlocks(picks: ComboPicks, catalog: Catalog): BuildingBlock
 }
 
 export const blocksForSlot = (catalog: Catalog, slot: Slot) => catalog.filter((b) => b.slot === slot)
+
+// ---------------------------------------------------------------------------
+// Ernährungs-Filter (vegetarisch/vegan)
+
+/** Passt der Baustein zum Filter? „Vegetarisch“ schließt vegane Bausteine ein. */
+export function fitsDiet(b: BuildingBlock, diet: DietFilter): boolean {
+  if (diet === 'vegan') return b.diet === 'vegan'
+  if (diet === 'vegetarian') return b.diet === 'vegan' || b.diet === 'vegetarian'
+  return true
+}
+
+/** Katalog, eingeschränkt auf den Ernährungs-Filter. */
+export const catalogForDiet = (catalog: Catalog, diet: DietFilter): Catalog =>
+  diet === 'all' ? catalog : catalog.filter((b) => fitsDiet(b, diet))
+
+/** Strengste Einordnung eines Tellers: vegan, vegetarisch oder keins von beidem. */
+export function comboDiet(blocks: readonly BuildingBlock[]): DietFilter {
+  if (blocks.every((b) => b.diet === 'vegan')) return 'vegan'
+  if (blocks.every((b) => fitsDiet(b, 'vegetarian'))) return 'vegetarian'
+  return 'all'
+}
+
+/**
+ * Passt eine Auswahl an den Filter an: unpassende Bausteine werden durch den
+ * passenden Baustein mit dem besten Match-Score ersetzt; ein unpassendes Finish
+ * fällt weg (es ist optional). Passende Bausteine bleiben unverändert.
+ */
+export function adaptPicksToDiet(picks: ComboPicks, catalog: Catalog, diet: DietFilter, spice: SpiceLevel = 1): ComboPicks {
+  if (diet === 'all') return picks
+  const index = catalogIndex(catalog)
+  const allowed = catalogForDiet(catalog, diet)
+  let next: ComboPicks = { ...picks }
+  for (const slot of SLOTS) {
+    const id = next[slot]
+    const block = id ? index.get(id) : undefined
+    if (!block || fitsDiet(block, diet)) continue
+    if (slot === 'finish') {
+      delete next[slot]
+      continue
+    }
+    let best: { id: string; score: number } | null = null
+    for (const alt of blocksForSlot(allowed, slot)) {
+      const score = matchForPicks({ ...next, [slot]: alt.id }, catalog, spice).score
+      if (!best || score > best.score) best = { id: alt.id, score }
+    }
+    if (best) next = { ...next, [slot]: best.id }
+    else delete next[slot]
+  }
+  return next
+}
 
 export function isComplete(picks: ComboPicks, catalog: Catalog): boolean {
   const blocks = pickedBlocks(picks, catalog)

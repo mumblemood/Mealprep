@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { BUILDING_BLOCKS, DEFAULT_PICKS } from '../seed/modules'
 import { SLOTS } from '../types'
 import {
+  adaptPicksToDiet,
   batchSplit,
+  catalogForDiet,
+  comboDiet,
+  fitsDiet,
   comboCost,
   comboNutrition,
   flavorMatch,
@@ -173,5 +177,53 @@ describe('Küchen für den Hintergrund', () => {
     expect(fusion.label).toBe('Orientalisch-Asiatisch-Fusion')
     expect(fusion.cuisines).toEqual(['orientalisch', 'asiatisch'])
     expect(flavorMatch([]).cuisines).toEqual([])
+  })
+})
+
+describe('Ernährungs-Filter', () => {
+  it('vegetarisch schließt vegan ein, vegan schließt Ei und Käse aus', () => {
+    const [feta, tofu, lachs] = blocks('p-feta', 'p-tofu', 'p-lachs')
+    expect(fitsDiet(tofu!, 'vegetarian')).toBe(true)
+    expect(fitsDiet(feta!, 'vegetarian')).toBe(true)
+    expect(fitsDiet(feta!, 'vegan')).toBe(false)
+    expect(fitsDiet(lachs!, 'vegetarian')).toBe(false)
+    expect(fitsDiet(lachs!, 'all')).toBe(true)
+  })
+
+  it('lässt in jedem Pflicht-Slot noch Auswahl übrig', () => {
+    for (const diet of ['vegetarian', 'vegan'] as const) {
+      const cat = catalogForDiet(C, diet)
+      for (const slot of SLOTS) expect(cat.filter((b) => b.slot === slot).length).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('ordnet Teller als vegan, vegetarisch oder gemischt ein', () => {
+    expect(comboDiet(blocks('b-quinoa', 'p-tofu', 'v-gurke'))).toBe('vegan')
+    expect(comboDiet(blocks('b-quinoa', 'p-feta', 'v-gurke'))).toBe('vegetarian')
+    expect(comboDiet(blocks('b-quinoa', 'p-lachs', 'v-gurke'))).toBe('all')
+  })
+
+  it('ersetzt nur unpassende Bausteine und lässt ein unpassendes Finish weg', () => {
+    const picks = { base: 'b-quinoa', protein: 'p-haehnchen', veg: 'v-gurke' }
+    const sauce = C.find((b) => b.slot === 'sauce' && b.diet === 'vegetarian')!
+    const nonVeganFinish = C.find((b) => b.slot === 'finish' && b.diet !== 'vegan')
+    const input = { ...picks, sauce: sauce.id, ...(nonVeganFinish ? { finish: nonVeganFinish.id } : {}) }
+    const out = adaptPicksToDiet(input, C, 'vegan')
+    expect(out.base).toBe('b-quinoa')
+    expect(out.veg).toBe('v-gurke')
+    expect(C.find((b) => b.id === out.protein)?.diet).toBe('vegan')
+    expect(C.find((b) => b.id === out.sauce)?.diet).toBe('vegan')
+    if (nonVeganFinish) expect(out.finish).toBeUndefined()
+    expect(isComplete(out, C)).toBe(true)
+    expect(adaptPicksToDiet(input, C, 'all')).toBe(input)
+  })
+
+  it('Zufallsteller aus gefiltertem Katalog bleibt im Filter', () => {
+    let seed = 7
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    for (let i = 0; i < 20; i++) {
+      const picks = randomPicks(catalogForDiet(C, 'vegan'), 1, { random })
+      expect(comboDiet(pickedBlocks(picks, C))).toBe('vegan')
+    }
   })
 })

@@ -47,6 +47,15 @@ export type Taste =
 
 export type ModuleDiet = 'vegan' | 'vegetarian' | 'fish' | 'meat'
 
+/** Schnellfilter der Bauküche: alles, nur vegetarisch (inkl. vegan) oder nur vegan. */
+export type DietFilter = 'all' | 'vegetarian' | 'vegan'
+
+export const DIET_FILTER_LABELS: Record<DietFilter, string> = {
+  all: 'Alles',
+  vegetarian: 'Vegetarisch',
+  vegan: 'Vegan',
+}
+
 export type Allergen = 'gluten' | 'lactose' | 'nuts' | 'peanut' | 'sesame' | 'soy' | 'fish' | 'egg'
 
 export const ALLERGEN_LABELS: Record<Allergen, string> = {

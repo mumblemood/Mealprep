@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Sheet } from '../../components/ui/Sheet'
 import { chipClass } from '../../components/ui/Chip'
-import { SLOT_LABELS, ALLERGEN_LABELS, type ComboPicks, type Slot, type SpiceLevel } from '../../types'
+import { SLOT_LABELS, ALLERGEN_LABELS, DIET_FILTER_LABELS, type ComboPicks, type DietFilter, type Slot, type SpiceLevel } from '../../types'
 import { BlockArt } from './blockArt'
-import { SWAP_LABELS, swapOptions, type Catalog, type SwapCriterion } from '../../lib/combo'
+import { SWAP_LABELS, fitsDiet, swapOptions, type Catalog, type SwapCriterion } from '../../lib/combo'
 
 const euro = (x: number) => x.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', signDisplay: 'always' })
 
@@ -13,6 +13,7 @@ export function SwapSheet({
   picks,
   spice,
   catalog,
+  diet = 'all',
   onPick,
   onClose,
 }: {
@@ -20,15 +21,21 @@ export function SwapSheet({
   picks: ComboPicks
   spice: SpiceLevel
   catalog: Catalog
+  /** Schnellfilter der Bauküche: nur passende Alternativen zeigen. */
+  diet?: DietFilter
   onPick: (id: string) => void
   onClose: () => void
 }) {
   const [criterion, setCriterion] = useState<SwapCriterion>('match')
-  const options = swapOptions(picks, slot, criterion, catalog, spice)
+  const options = swapOptions(picks, slot, criterion, catalog, spice).filter((o) => fitsDiet(o.block, diet))
   const current = catalog.find((b) => b.id === picks[slot])
   return (
     <Sheet title={`${SLOT_LABELS[slot]} tauschen`} onClose={onClose}>
-      {current && <p className="mb-3 text-sm text-olive-500">Statt {current.name}:</p>}
+      {current && (
+        <p className="mb-3 text-sm text-olive-500">
+          Statt {current.name}:{diet !== 'all' && ` nur ${DIET_FILTER_LABELS[diet].toLowerCase()}e Alternativen.`}
+        </p>
+      )}
       <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4" role="tablist" aria-label="Kriterium">
         {(Object.keys(SWAP_LABELS) as SwapCriterion[]).map((c) => (
           <button key={c} type="button" role="tab" aria-selected={criterion === c} className={chipClass(criterion === c)} onClick={() => setCriterion(c)}>
