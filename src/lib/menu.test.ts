@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Menu, PlannedMeal, Recipe, RecipeStep } from '../types'
 import {
   buildMenuTimeline,
+  canAddStarter,
+  starterMenuDraft,
   checkMenuDiet,
   classifyCourse,
   courseOffsets,
@@ -322,5 +324,27 @@ describe('Import/Export', () => {
     expect(res.recipes[1]).not.toHaveProperty('pairing')
     // Roundtrip: erneutes Normalisieren ändert nichts
     for (const r of res.recipes) expect(normalizeRecipe(JSON.parse(JSON.stringify(r)))).toEqual(r)
+  })
+})
+
+describe('Vorspeise im Speiseplan ergänzen', () => {
+  const planned = { recipeId: 'lasagne', servings: 3, addonSelections: [] as PlannedMeal['addonSelections'] }
+  const none = () => false
+
+  it('bietet die Vorspeise nur bei offenen Rezept-Gerichten außerhalb eines Menüs an', () => {
+    expect(canAddStarter(planned, lasagne, none)).toBe(true)
+    expect(canAddStarter({ ...planned, cookedAt: '2026-12-21T12:00:00Z' }, lasagne, none)).toBe(false)
+    expect(canAddStarter({ ...planned, menuId: 'm1' }, lasagne, (id) => id === 'm1')).toBe(false)
+    // Menü gelöscht → wieder möglich
+    expect(canAddStarter({ ...planned, menuId: 'weg' }, lasagne, none)).toBe(true)
+    expect(canAddStarter({ ...planned, recipeId: '', custom: { name: 'Pizza', ingredients: [] } }, undefined, none)).toBe(false)
+    expect(canAddStarter(planned, salad, none)).toBe(false)
+    expect(canAddStarter(planned, { ...lasagne, kind: 'component' }, none)).toBe(false)
+  })
+
+  it('übernimmt Portionen und gebuchte Add-ons der Hauptspeise ins Menü', () => {
+    expect(starterMenuDraft(planned, lasagne, salad)).toMatchObject({ starterRecipeId: 'salad', mainRecipeId: 'lasagne', targetServings: 3, dietMode: 'vegetarian', timingMode: 'staged' })
+    const withAddon = starterMenuDraft({ ...planned, addonSelections: [{ addonId: 'hack', servings: 3 }] }, lasagne, salad)
+    expect(withAddon).toMatchObject({ dietMode: 'with-addons', mainAddonIds: ['hack'], starterAddonIds: [] })
   })
 })

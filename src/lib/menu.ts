@@ -445,3 +445,45 @@ export function menuWarnings(menu: Menu, recipes: ReadonlyMap<string, Recipe>): 
 
 /** Vorschlag für den Menünamen. */
 export const defaultMenuName = (starter: Pick<Recipe, 'name'>, main: Pick<Recipe, 'name'>) => `${starter.name} + ${main.name}`
+
+// ---------- Vorspeise im Speiseplan ergänzen ----------
+
+/**
+ * Darf zu dieser geplanten Mahlzeit eine Vorspeise ergänzt werden? Nur bei
+ * Rezept-Gerichten, die noch nicht gekocht und nicht schon Teil eines Menüs sind
+ * und nicht selbst als Vorspeise oder Baustein gelten.
+ */
+export function canAddStarter(
+  meal: Pick<PlannedMeal, 'recipeId' | 'cookedAt' | 'combo' | 'custom' | 'menuId'>,
+  recipe: Recipe | undefined,
+  menuExists: (id: string) => boolean,
+): boolean {
+  if (!recipe || recipe.deletedAt || meal.cookedAt || meal.combo || meal.custom) return false
+  if (meal.menuId && menuExists(meal.menuId)) return false
+  if (recipeKind(recipe) === 'component') return false
+  return classifyCourse(recipe).course !== 'starter' || recipe.course === 'main'
+}
+
+/** Ist das Rezept als Vorspeise erkannt? (Filter in der Auswahl.) */
+export const isStarterCandidate = (recipe: Pick<Recipe, 'course' | 'tags' | 'kind'>) => classifyCourse(recipe).course === 'starter'
+
+/**
+ * Menü-Entwurf, wenn zu einer geplanten Hauptspeise eine Vorspeise kommt:
+ * Portionen und gebuchte Add-ons der Hauptspeise bleiben, die Vorspeise ohne Add-ons.
+ */
+export function starterMenuDraft(
+  meal: Pick<PlannedMeal, 'servings' | 'addonSelections'>,
+  main: Recipe,
+  starter: Recipe,
+): Omit<Menu, 'id' | 'createdAt' | 'updatedAt'> {
+  const addonIds = meal.addonSelections.filter((s) => s.servings > 0).map((s) => s.addonId)
+  return {
+    name: defaultMenuName(starter, main),
+    starterRecipeId: starter.id,
+    mainRecipeId: main.id,
+    targetServings: Math.max(1, meal.servings),
+    dietMode: addonIds.length ? 'with-addons' : defaultDietMode(starter, main),
+    ...(addonIds.length ? { mainAddonIds: addonIds, starterAddonIds: [] } : {}),
+    timingMode: 'staged',
+  }
+}

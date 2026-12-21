@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Blocks, CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
+import { Blocks, CheckCircle2, CornerDownRight, ChefHat, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
 import { MEAL_SLOT_LABELS, type MealSlot, type PlannedMeal } from '../../types'
 import { slotsForDay } from '../../lib/mealSlots'
 import { useMealSlots } from '../settings/useMealSlots'
@@ -17,7 +17,8 @@ import { useSwipe } from '../../lib/useSwipe'
 import { formatDay, formatRange, formatWeekday, isoWeekNumber, startOfWeek, weekDates } from '../../lib/week'
 import { MealEditor } from './MealEditor'
 import { PlannerMenuGroup } from '../menus/PlannerMenuGroup'
-import { groupSlotMeals } from '../../lib/menu'
+import { canAddStarter, groupSlotMeals } from '../../lib/menu'
+import { AddStarterSheet } from '../menus/AddStarterSheet'
 import { listMenus } from '../../db/menus'
 import { COURSE_LABELS } from '../../types'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
@@ -39,13 +40,14 @@ export function WeekPlanner({ params }: { params: string[] }) {
   // Richtung des letzten Wochenwechsels – steuert die Einblend-Animation der neuen Woche.
   const [enterFrom, setEnterFrom] = useState<'left' | 'right' | null>(null)
   const daysRef = useRef<HTMLDivElement>(null)
+  const [addingStarter, setAddingStarter] = useState<PlannedMeal | null>(null)
 
   const goWeek = (delta: number) => {
     setEnterFrom(delta > 0 ? 'right' : 'left')
     navigate('planner', toISODate(addDays(monday, delta * 7)))
   }
   // Nach links wischen = nächste Woche, nach rechts = vorherige (wie beim Blättern).
-  const swipe = useSwipe({ onSwipe: (dir) => goWeek(dir === 'left' ? 1 : -1), dragTarget: daysRef, enabled: !editing })
+  const swipe = useSwipe({ onSwipe: (dir) => goWeek(dir === 'left' ? 1 : -1), dragTarget: daysRef, enabled: !editing && !addingStarter })
 
   const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
   const prepItems = useMemo(() => new Map((prepList ?? []).map((p) => [p.id, p])), [prepList])
@@ -234,7 +236,19 @@ export function WeekPlanner({ params }: { params: string[] }) {
                           {group.meals.map((meal) => renderMeal(meal, slot))}
                         </PlannerMenuGroup>
                       ) : (
-                        renderMeal(group.meals[0]!, slot)
+                        <div key={group.meals[0]!.id} className="space-y-1.5">
+                          {renderMeal(group.meals[0]!, slot)}
+                          {canAddStarter(group.meals[0]!, recipeMap.get(group.meals[0]!.recipeId), (id) => menuMap.has(id)) && (
+                            <button
+                              type="button"
+                              onClick={() => setAddingStarter(group.meals[0]!)}
+                              aria-label={`Vorspeise zu ${mealName(group.meals[0]!)} hinzufügen`}
+                              className="ml-5 flex min-h-11 w-[calc(100%-1.25rem)] items-center gap-1.5 rounded-xl border border-dashed border-terra/40 px-3 text-xs text-terra-600 hover:bg-terra-50"
+                            >
+                              <CornerDownRight className="size-4" aria-hidden /> Vorspeise hinzufügen
+                            </button>
+                          )}
+                        </div>
                       ),
                     )}
                     <button
@@ -253,6 +267,16 @@ export function WeekPlanner({ params }: { params: string[] }) {
         ))}
       </div>
       </div>
+
+      {addingStarter && recipeMap.get(addingStarter.recipeId) && (
+        <AddStarterSheet
+          meal={addingStarter}
+          main={recipeMap.get(addingStarter.recipeId)!}
+          recipes={recipes}
+          allMeals={allMeals}
+          onClose={() => setAddingStarter(null)}
+        />
+      )}
 
       {editing && (
         <Sheet title={editing.isNew ? 'Mahlzeit planen' : 'Mahlzeit bearbeiten'} onClose={() => setEditing(null)}>

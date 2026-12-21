@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Recipe } from '../types'
 import { MealMatrixDB } from './database'
-import { decoupleMenuMeals, deleteMenu, listMenus, moveMenuMeals, planMenu, saveMenu, setMenuMealsServings, setRecipeCourse } from './menus'
+import { addStarterToMeal, decoupleMenuMeals, deleteMenu, listMenus, moveMenuMeals, planMenu, saveMenu, setMenuMealsServings, setRecipeCourse } from './menus'
 import { deleteRecipe, listAllMeals } from './repositories'
 import { createSnapshot, isSnapshot, mergeTables } from './snapshot'
 import { menuWarnings } from '../lib/menu'
@@ -92,5 +92,21 @@ describe('Repository Menüs', () => {
     await mergeTables(other, snap)
     expect((await other.menus.get(menu.id))?.name).toBe('Suppe + Eintopf')
     await other.delete()
+  })
+
+  it('ergänzt eine Vorspeise zu einer geplanten Hauptspeise und verwendet ein vorhandenes Menü wieder', async () => {
+    const menu = await setup()
+    await db.plannedMeals.put({ id: 'main1', date: '2026-12-22', slot: 'dinner', recipeId: 'stew', servings: 3, addonSelections: [], usePrepBase: false, onShoppingList: true, updatedAt: '2026-12-01T00:00:00.000Z' })
+    const { menu: used, starterMeal } = await addStarterToMeal('main1', 'soup', db)
+    expect(used.id).toBe(menu.id)
+    expect(starterMeal).toMatchObject({ recipeId: 'soup', date: '2026-12-22', slot: 'dinner', servings: 3, onShoppingList: true, menuId: menu.id, menuCourse: 'starter' })
+    expect(await db.plannedMeals.get('main1')).toMatchObject({ menuId: menu.id, menuCourse: 'main', servings: 3 })
+
+    await db.recipes.put(base('salad', 2))
+    await db.plannedMeals.put({ id: 'main2', date: '2026-12-23', slot: 'lunch', recipeId: 'stew', servings: 2, addonSelections: [], usePrepBase: false, updatedAt: '2026-12-01T00:00:00.000Z' })
+    const second = await addStarterToMeal('main2', 'salad', db)
+    expect(second.menu.id).not.toBe(menu.id)
+    expect(second.menu).toMatchObject({ starterRecipeId: 'salad', mainRecipeId: 'stew', targetServings: 2 })
+    expect(await db.menus.count()).toBe(2)
   })
 })
