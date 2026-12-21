@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, BookOpen, ChefHat, Clock, Copy, Download, Blocks, ExternalLink, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
-import { LANE_LABELS, type Recipe } from '../../types'
+import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Clock, Copy, Download, Blocks, ExternalLink, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
+import { LANE_LABELS, MEAL_SLOT_LABELS, type MealSlot, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { db } from '../../db'
 import { getRecipe, listRecipes, saveRecipe } from '../../db/repositories'
@@ -21,12 +21,16 @@ import { tagDef } from '../../lib/recipeTags'
 import { useDefaultServings } from '../settings/useDefaultServings'
 import { recipeKind } from '../../lib/recipeKind'
 import { RecipeBlockMarker } from '../builder/RecipeBlockMarker'
+import { PlanRecipeSheet } from '../planner/PlanRecipeSheet'
+import { formatLongDay } from '../../lib/week'
 
 export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const recipe = useLiveQuery(() => getRecipe(recipeId), [recipeId])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
   const allRecipes = useLiveQuery(() => listRecipes(), [])
   const [servings, setServings] = useState<number | null>(null)
+  const [planning, setPlanning] = useState(false)
+  const [planned, setPlanned] = useState<{ date: string; slot: MealSlot } | null>(null)
   const defaultServings = useDefaultServings()
 
   if (recipe === undefined) return <p className="text-stone-500">Lade …</p>
@@ -94,10 +98,34 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
             </span>
           ))}
         </div>
-        {recipe.steps.length > 0 && (
-          <Button className="mt-3 w-full sm:w-auto" onClick={() => navigate('recipes', recipe.id, 'cook')}>
-            <ChefHat className="size-5" /> Kochmodus starten
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          {recipe.steps.length > 0 && (
+            <Button className="w-full sm:w-auto" onClick={() => navigate('recipes', recipe.id, 'cook')}>
+              <ChefHat className="size-5" /> Kochmodus starten
+            </Button>
+          )}
+          <Button variant="secondary" className="w-full sm:w-auto" onClick={() => setPlanning(true)}>
+            <CalendarPlus className="size-5" /> Einplanen
           </Button>
+        </div>
+        {planned && (
+          <p role="status" className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-900">
+            Eingeplant für {formatLongDay(planned.date)}, {MEAL_SLOT_LABELS[planned.slot]}.{' '}
+            <button type="button" className="min-h-11 font-semibold underline underline-offset-2" onClick={() => navigate('planner', planned.date)}>
+              Zum Wochenplan
+            </button>
+          </p>
+        )}
+        {planning && (
+          <PlanRecipeSheet
+            recipe={recipe}
+            servings={current}
+            onClose={() => setPlanning(false)}
+            onPlanned={(date, slot) => {
+              setPlanning(false)
+              setPlanned({ date, slot })
+            }}
+          />
         )}
       </header>
 
