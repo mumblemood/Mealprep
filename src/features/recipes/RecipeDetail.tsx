@@ -108,7 +108,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
               return (
                 <li key={b.prepItemId}>
                   {item?.name ?? 'Unbekannte Basis'}: {formatAmount(need)} {item?.unit ?? ''} benötigt ·{' '}
-                  {item && !item.deletedAt ? `${item.portionsAvailable} im Tresor` : 'nicht im Tresor'}
+                  {item && !item.deletedAt ? `${item.portionsAvailable} im Vorrat` : 'nicht im Vorrat'}
                 </li>
               )
             })}

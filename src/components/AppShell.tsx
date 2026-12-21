@@ -60,7 +60,7 @@ export function AppShell({ route, onNavigate, children }: Props) {
                   type="button"
                   onClick={() => onNavigate(r)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold ${
+                  className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-xs font-semibold ${
                     active ? 'text-olive' : 'text-olive-500'
                   }`}
                 >

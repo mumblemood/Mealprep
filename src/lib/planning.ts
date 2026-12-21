@@ -2,7 +2,7 @@ import { MEAL_SLOTS, type ISODate, type PlannedMeal, type PrepItem, type Recipe 
 
 export interface PrepAllocation {
   prepItemId: string
-  /** Benötigte Tresor-Einheiten für diese Mahlzeit. */
+  /** Benötigte Vorrats-Einheiten für diese Mahlzeit. */
   need: number
   /** Noch verfügbar, nachdem frühere Mahlzeiten reserviert haben. */
   availableBefore: number
@@ -15,7 +15,7 @@ export function compareMeals(a: Pick<PlannedMeal, 'date' | 'slot'>, b: Pick<Plan
 }
 
 /**
- * Verteilt den Tresor-Bestand chronologisch auf die (noch nicht gekochten)
+ * Verteilt den Vorrats-Bestand chronologisch auf die (noch nicht gekochten)
  * Mahlzeiten mit aktivem „Baukasten-Basis verwenden“. Mahlzeiten vor `today`
  * reservieren nichts und werden nur gegen den Gesamtbestand geprüft.
  * Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt.

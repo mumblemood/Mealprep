@@ -25,7 +25,7 @@ afterEach(async () => {
   await db.delete()
 })
 
-describe('Tresor-Repository', () => {
+describe('Vorrats-Repository', () => {
   it('passt Portionen an und bleibt ≥ 0', async () => {
     await adjustPrepPortions(SEED_PREP_IDS.kuerbis, 1, db)
     expect((await db.prepItems.get(SEED_PREP_IDS.kuerbis))!.portionsAvailable).toBe(3)

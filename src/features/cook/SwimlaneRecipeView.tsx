@@ -100,7 +100,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
               .map((b) =>
                 b.item
                   ? `${b.item.name}: ${formatAmount(b.need)} von ${formatAmount(b.item.portionsAvailable)} ${b.item.unit}${b.enough ? '' : ' – zu wenig!'}`
-                  : 'Basis nicht im Tresor',
+                  : 'Basis nicht im Vorrat',
               )
               .join(' · ')}
           />

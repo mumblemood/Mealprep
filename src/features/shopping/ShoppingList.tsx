@@ -266,7 +266,7 @@ export function ShoppingList({ params }: { params: string[] }) {
       {list.coveredByPrep.length > 0 && (
         <section className="mt-5 rounded-2xl border border-dashed border-sky-300 bg-sky-50/60 p-3 text-sm">
           <h3 className="mb-1 flex items-center gap-1.5 font-semibold text-sky-900">
-            <Snowflake className="size-4" aria-hidden /> Nicht kaufen – steckt schon im Tresor
+            <Snowflake className="size-4" aria-hidden /> Nicht kaufen – steckt schon im Vorrat
           </h3>
           <ul className="text-stone-600">
             {list.coveredByPrep.map((c, i) => (

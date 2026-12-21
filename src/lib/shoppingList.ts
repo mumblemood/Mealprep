@@ -41,7 +41,7 @@ export interface CoveredByPrep {
 export interface ShoppingListResult {
   items: ShoppingListItem[]
   byCategory: { category: ShoppingCategory; items: ShoppingListItem[] }[]
-  /** Zutaten, die durch Tresor-Basen abgedeckt sind (nicht kaufen). */
+  /** Zutaten, die durch Vorrats-Basen abgedeckt sind (nicht kaufen). */
   coveredByPrep: CoveredByPrep[]
   mealCount: number
 }
@@ -53,7 +53,7 @@ interface BuildInput {
   from: string
   to: string
   today: string
-  /** Alle geplanten Mahlzeiten (für korrekte Tresor-Reservierung über den Zeitraum hinaus). */
+  /** Alle geplanten Mahlzeiten (für korrekte Vorrats-Reservierung über den Zeitraum hinaus). */
   allMeals?: PlannedMeal[]
   /** Baustein-Katalog der Bauküche – nötig für eingeplante Baukasten-Teller. */
   catalog?: Catalog
@@ -65,7 +65,7 @@ interface BuildInput {
  * 1. summiert Zutaten aller Mahlzeiten im Zeitraum (skaliert auf geplante Portionen),
  * 2. addiert gebuchte Add-ons in der gewählten Portionsanzahl und bei Tafeln
  *    die Zutaten ihrer Bausteine (Portionen pro Person × Personen),
- * 3. lässt Zutaten weg, die eine verknüpfte & vorhandene Tresor-Basis abdeckt,
+ * 3. lässt Zutaten weg, die eine verknüpfte & vorhandene Vorrats-Basis abdeckt,
  * 4. rechnet eingeplante Baukasten-Teller über ihre Bausteine ein (vorgekochte
  *    Bausteine im Vorrat entfallen),
  * 5. gruppiert nach Supermarkt-Kategorie.

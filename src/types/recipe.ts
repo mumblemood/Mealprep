@@ -60,7 +60,7 @@ export interface RecipeAddon {
 /** Ein Baukasten-Item, das in diesem Rezept verwendet werden kann. */
 export interface RecipePrepBase {
   prepItemId: ID
-  /** Verbrauchte Tresor-Einheiten pro Rezept-Portion. */
+  /** Verbrauchte Vorrats-Einheiten pro Rezept-Portion. */
   unitsPerServing: number
 }
 

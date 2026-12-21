@@ -20,10 +20,16 @@ export function HouseholdCard() {
       ) : (
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-stone-700">
-            Dieses Gerät gehört <strong>{name ?? '–'}</strong>. Deine Favoriten sind nur für dich, alles andere teilt ihr über den Sync-Raum.
+            {name ? (
+              <>
+                Dieses Gerät gehört <strong>{name}</strong>. Deine Favoriten sind nur für dich, alles andere teilt ihr über den Sync-Raum.
+              </>
+            ) : (
+              'Noch kein Name eingetragen. Den brauchst du erst, wenn ihr die App im Haushalt teilt – dann bleiben deine Favoriten bei dir.'
+            )}
           </p>
           <Button variant="secondary" onClick={() => setEditing(true)}>
-            Ändern
+            {name ? 'Ändern' : 'Eintragen'}
           </Button>
         </div>
       )}
