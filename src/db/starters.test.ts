@@ -31,12 +31,19 @@ describe('Vorspeisen im Plan', () => {
     await db.recipes.bulkPut([base('soup'), base('stew')])
     const main = { id: 'main1', date: '2026-12-22', slot: 'dinner' as const, recipeId: 'stew', servings: 3, addonSelections: [], usePrepBase: false }
     await savePlannedMeal(main, db)
-    const starter = await addStarterToMeal('main1', 'soup', db)
+    const starter = await addStarterToMeal('main1', { recipeId: 'soup' }, db)
     expect(starter).toMatchObject({ recipeId: 'soup', date: '2026-12-22', slot: 'dinner', servings: 3, starterForMealId: 'main1' })
     expect(await db.menus.count()).toBe(0)
 
     await savePlannedMeal({ ...main, date: '2026-12-24', slot: 'lunch' }, db)
     expect(await db.plannedMeals.get(starter.id)).toMatchObject({ date: '2026-12-24', slot: 'lunch' })
+  })
+
+  it('ergänzt eine freie Vorspeise zu einem Eintrag ohne Rezept', async () => {
+    await savePlannedMeal({ id: 'free', date: '2026-12-22', slot: 'lunch', recipeId: '', custom: { name: 'Raclette', ingredients: [] }, servings: 4, addonSelections: [], usePrepBase: false }, db)
+    const starter = await addStarterToMeal('free', { custom: 'Feldsalat' }, db)
+    expect(starter).toMatchObject({ custom: { name: 'Feldsalat' }, servings: 4, starterForMealId: 'free' })
+    await expect(addStarterToMeal('free', { custom: '  ' }, db)).rejects.toThrow(/Namen/)
   })
 
   it('setzt und entfernt den Gang eines Rezepts', async () => {

@@ -4,14 +4,28 @@ import { newId } from '../lib/ids'
 import { starterMealFor } from '../lib/starters'
 import { db as defaultDb, type MealMatrixDB } from './database'
 
-/** Ergänzt zu einer geplanten Mahlzeit eine Vorspeise im selben Slot (gleiche Portionen). */
-export async function addStarterToMeal(mealId: string, starterRecipeId: string, db: MealMatrixDB = defaultDb): Promise<PlannedMeal> {
+/**
+ * Ergänzt zu einer geplanten Mahlzeit (mit oder ohne Rezept) eine Vorspeise im
+ * selben Slot mit gleichen Portionen: als Rezept (`{ recipeId }`) oder frei (`{ custom: name }`).
+ */
+export async function addStarterToMeal(
+  mealId: string,
+  starter: { recipeId: string } | { custom: string },
+  db: MealMatrixDB = defaultDb,
+): Promise<PlannedMeal> {
   return db.transaction('rw', db.recipes, db.plannedMeals, async () => {
     const meal = await db.plannedMeals.get(mealId)
     if (!meal || meal.deletedAt) throw new Error('Mahlzeit nicht gefunden.')
-    const starter = await db.recipes.get(starterRecipeId)
-    if (!starter || starter.deletedAt) throw new Error('Rezept nicht gefunden.')
-    const record: PlannedMeal = { ...starterMealFor(meal, starter, newId()), updatedAt: nowISO() }
+    let source: Parameters<typeof starterMealFor>[1]
+    if ('custom' in starter) {
+      if (!starter.custom.trim()) throw new Error('Bitte einen Namen für die Vorspeise eingeben.')
+      source = { custom: starter.custom }
+    } else {
+      const recipe = await db.recipes.get(starter.recipeId)
+      if (!recipe || recipe.deletedAt) throw new Error('Rezept nicht gefunden.')
+      source = recipe
+    }
+    const record: PlannedMeal = { ...starterMealFor(meal, source, newId()), updatedAt: nowISO() }
     await db.plannedMeals.put(record)
     return record
   })

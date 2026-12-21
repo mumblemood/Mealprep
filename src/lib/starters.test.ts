@@ -1,20 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Recipe } from '../types'
 import { canAddStarter, classifyCourse, groupStarters, isStarterCandidate, starterMealFor } from './starters'
-
-const recipe = (partial: Partial<Recipe> & Pick<Recipe, 'id'>): Recipe => ({
-  name: partial.id,
-  description: '',
-  baseDiet: 'vegetarian',
-  servings: 2,
-  tags: [],
-  ingredients: [],
-  optionalAddons: [],
-  usablePrepBases: [],
-  steps: [],
-  updatedAt: '',
-  ...partial,
-})
 
 describe('classifyCourse', () => {
   it('nimmt zuerst das ausdrückliche Feld course, dann die Tags', () => {
@@ -46,14 +31,10 @@ describe('Vorspeise im Planer', () => {
     ])
   })
 
-  it('bietet die Vorspeise nur bei offenen Rezept-Gerichten an', () => {
-    const lasagne = recipe({ id: 'l', tags: ['Hauptgericht'] })
-    expect(canAddStarter({}, lasagne)).toBe(true)
-    expect(canAddStarter({}, recipe({ id: 'x' }))).toBe(true)
-    expect(canAddStarter({ cookedAt: '2026-12-21T12:00:00Z' }, lasagne)).toBe(false)
-    expect(canAddStarter({ custom: { name: 'Pizza', ingredients: [] } }, undefined)).toBe(false)
-    expect(canAddStarter({}, recipe({ id: 's', tags: ['Salat'] }))).toBe(false)
-    expect(canAddStarter({}, recipe({ id: 'c', kind: 'component' }))).toBe(false)
+  it('bietet die Vorspeise bei jedem offenen Eintrag an, auch ohne Rezept', () => {
+    expect(canAddStarter({})).toBe(true)
+    expect(canAddStarter({ cookedAt: '2026-12-21T12:00:00Z' })).toBe(false)
+    expect(canAddStarter({ deletedAt: '2026-12-21T12:00:00Z' })).toBe(false)
   })
 
   it('legt die Vorspeise im selben Slot mit gleichen Portionen an', () => {
@@ -69,5 +50,10 @@ describe('Vorspeise im Planer', () => {
       onShoppingList: true,
       starterForMealId: 'main',
     })
+  })
+
+  it('legt eine freie Vorspeise ohne Rezept an', () => {
+    const main = { id: 'main', date: '2026-12-22', slot: 'dinner' as const, servings: 2 }
+    expect(starterMealFor(main, { custom: ' Oliven ' }, 'n')).toMatchObject({ recipeId: '', custom: { name: 'Oliven', ingredients: [] }, usePrepBase: false, starterForMealId: 'main' })
   })
 })

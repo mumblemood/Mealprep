@@ -73,29 +73,29 @@ export function groupStarters<M extends SlotMeal>(meals: readonly M[]): MealWith
 }
 
 /**
- * Darf zu dieser Mahlzeit eine Vorspeise dazukommen? Bei offenen Rezept-Gerichten,
- * die selbst keine Vorspeise oder kein Baustein sind.
+ * Darf zu dieser Mahlzeit eine Vorspeise dazukommen? Zu jedem noch nicht
+ * gekochten Eintrag – mit Rezept, ohne Rezept, Bauküche-Teller oder Baustein.
  */
-export function canAddStarter(meal: Pick<PlannedMeal, 'cookedAt' | 'combo' | 'custom'>, recipe: Recipe | undefined): boolean {
-  if (!recipe || recipe.deletedAt || meal.cookedAt || meal.combo || meal.custom) return false
-  if (recipeKind(recipe) === 'component') return false
-  return classifyCourse(recipe).course !== 'starter'
+export function canAddStarter(meal: Pick<PlannedMeal, 'cookedAt' | 'deletedAt'>): boolean {
+  return !meal.cookedAt && !meal.deletedAt
 }
 
-/** Neue Vorspeise zu einer geplanten Mahlzeit: selber Slot und gleiche Portionen. */
+/** Neue Vorspeise zu einer geplanten Mahlzeit: selber Slot und gleiche Portionen; mit Rezept oder frei (nur Name). */
 export function starterMealFor(
   main: Pick<PlannedMeal, 'id' | 'date' | 'slot' | 'servings' | 'onShoppingList'>,
-  starter: Pick<Recipe, 'id' | 'usablePrepBases'>,
+  starter: Pick<Recipe, 'id' | 'usablePrepBases'> | { custom: string },
   id: string,
 ): Omit<PlannedMeal, 'updatedAt'> {
+  const free = 'custom' in starter
   return {
     id,
     date: main.date,
     slot: main.slot,
-    recipeId: starter.id,
+    recipeId: free ? '' : starter.id,
+    ...(free ? { custom: { name: starter.custom.trim(), ingredients: [] } } : {}),
     servings: main.servings,
     addonSelections: [],
-    usePrepBase: starter.usablePrepBases.length > 0,
+    usePrepBase: !free && starter.usablePrepBases.length > 0,
     ...(main.onShoppingList ? { onShoppingList: true } : {}),
     starterForMealId: main.id,
   }
