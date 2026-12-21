@@ -38,7 +38,9 @@ describe('recipeSource', () => {
 
   it('Anzeige-Text ohne Quellensatz, Link-Schlüssel vergleichbar', () => {
     expect(descriptionWithoutSource({ description: 'A. Quelle: B, https://b.de' })).toBe('A.')
-    expect(sourceUrlKey({ description: 'Quelle: B, https://www.B.de/x/?utm=1' })).toBe('b.de/x')
+    expect(sourceUrlKey({ description: 'Quelle: B, https://www.B.de/x/?utm_source=1' })).toBe('b.de/x')
+    expect(sourceUrlKey({ description: 'Quelle: Y, https://www.youtube.com/watch?v=AbC&si=x' })).toBe('youtube.com/watch?v=AbC')
+    expect(sourceUrlKey({ description: 'Quelle: Y, https://www.youtube.com/watch?v=AbC' })).not.toBe(sourceUrlKey({ description: 'Quelle: Y, https://youtube.com/watch?v=XyZ' }))
     expect(sourceUrlKey({ description: '', source: { name: 'B', url: 'http://b.de/x' } })).toBe('b.de/x')
   })
 })

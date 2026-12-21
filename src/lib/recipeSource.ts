@@ -58,15 +58,22 @@ export function descriptionWithoutSource(recipe: Pick<Recipe, 'description'>): s
   return parseSourceFromDescription(recipe.description).text
 }
 
-/** Vergleichbarer Link der Quelle (ohne Protokoll, www, Query und abschließenden Schrägstrich). */
+/**
+ * Vergleichbarer Link der Quelle: ohne Protokoll, www, Anker, Tracking-Parameter
+ * und abschließenden Schrägstrich. Andere Parameter bleiben – bei YouTube steht
+ * das Video in `?v=…`.
+ */
 export function sourceUrlKey(recipe: Pick<Recipe, 'source' | 'description'>): string | undefined {
   const url = recipeSource(recipe)?.url
   if (!url) return undefined
-  return url
-    .toLowerCase()
-    .replace(/^https?:\/\/(www\.)?/, '')
-    .replace(/[?#].*$/, '')
-    .replace(/\/+$/, '')
+  const [base = '', query = ''] = url.replace(/#.*$/, '').split('?', 2)
+  const params = query
+    .split('&')
+    .filter((p) => p && !/^(utm_[a-z]+|si|feature|fbclid|gclid)=/i.test(p))
+    .sort()
+  return (
+    base.toLowerCase().replace(/^https?:\/\/(www\.|m\.)?/, '').replace(/\/+$/, '') + (params.length ? `?${params.join('&')}` : '')
+  )
 }
 
 export const hasSource = (recipe: Pick<Recipe, 'source' | 'description'>): boolean => recipeSource(recipe) !== undefined
