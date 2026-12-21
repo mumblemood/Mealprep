@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { ArrowLeftRight, Leaf, Package } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Leaf, Package } from 'lucide-react'
+import { navigate } from '../../lib/useHashRoute'
 import { SLOT_LABELS, type BuildingBlock, type Slot } from '../../types'
 import { scaledPortion } from '../../lib/combo'
 import { BlockArt } from './blockArt'
@@ -11,6 +12,8 @@ export interface CarouselCard {
   /** Bester Baustein für den gewählten Fokus. */
   top: boolean
   inStock: boolean
+  /** Rezept, das zeigt, wie der Baustein zubereitet wird. */
+  recipeId?: string
 }
 
 interface Props {
@@ -33,7 +36,8 @@ const METHOD_HINT: Record<BuildingBlock['method'], string> = {
 
 /** Horizontales Slot-Karussell: wischen, antippen, einrasten. */
 export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSelect, onSwap }: Props) {
-  const selected = cards.find((c) => c.block.id === selectedId)?.block
+  const selectedCard = cards.find((c) => c.block.id === selectedId)
+  const selected = selectedCard?.block
   const rail = useRef<HTMLDivElement>(null)
   // Gewählte Karte ins Bild holen (z. B. nach „Zufallsteller“), ohne die Seite vertikal zu verschieben.
   useEffect(() => {
@@ -56,13 +60,25 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
           )}
         </h3>
         {selected && (
-          <button
-            type="button"
-            onClick={onSwap}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-terra-600 hover:bg-terra-50"
-          >
-            <ArrowLeftRight className="size-4" aria-hidden /> Tauschen
-          </button>
+          <div className="flex shrink-0 items-center">
+            {selectedCard.recipeId && (
+              <button
+                type="button"
+                onClick={() => navigate('recipes', selectedCard.recipeId!)}
+                aria-label={`Rezept für ${selected.name}`}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-olive-700 hover:bg-chalk-200"
+              >
+                <BookOpen className="size-4" aria-hidden /> Rezept
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onSwap}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-terra-600 hover:bg-terra-50"
+            >
+              <ArrowLeftRight className="size-4" aria-hidden /> Tauschen
+            </button>
+          </div>
         )}
       </div>
       <div ref={rail} className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 pt-1" role="listbox" aria-label={`${SLOT_LABELS[slot]} wählen`}>
@@ -79,7 +95,7 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
             Ohne
           </button>
         )}
-        {cards.map(({ block, score, top, inStock }) => {
+        {cards.map(({ block, score, top, inStock, recipeId }) => {
           const active = block.id === selectedId
           return (
             <button
@@ -116,6 +132,11 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
                 {block.diet === 'vegan' && (
                   <span className="inline-flex items-center gap-0.5 rounded bg-[#E7F0E3] px-1.5 py-0.5 text-[#2F6B3A]">
                     <Leaf className="size-3" aria-hidden /> vegan
+                  </span>
+                )}
+                {recipeId && (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-chalk-200 px-1.5 py-0.5" title="Mit Rezept">
+                    <BookOpen className="size-3" aria-hidden /> Rezept
                   </span>
                 )}
                 {top && <span className="rounded bg-citrus px-1.5 py-0.5">Top-Fokus</span>}

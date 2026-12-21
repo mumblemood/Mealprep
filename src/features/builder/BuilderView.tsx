@@ -33,6 +33,7 @@ import { CuisineBackdrop, fusionTagline } from './cuisineTheme'
 import { PlatePreview } from './PlatePreview'
 import { SlotCarousel, type CarouselCard } from './SlotCarousel'
 import { SwapSheet } from './SwapSheet'
+import { useBlockRecipes } from './useBlockRecipes'
 import type { ComboDraft } from './useComboDraft'
 import { shareCombo } from './share'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
@@ -56,6 +57,7 @@ export function BuilderView({ draft, setDraft }: Props) {
   const [planning, setPlanning] = useState(false)
   const [notice, setNotice] = useState<{ text: string; link?: { label: string; go: () => void } } | null>(null)
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [], [])
+  const blockRecipes = useBlockRecipes()
   const stockIds = useMemo(() => new Set(prepItems.filter((p) => !p.deletedAt && p.portionsAvailable > 0).map((p) => p.id)), [prepItems])
 
   const blocks = pickedBlocks(draft.picks, C)
@@ -74,6 +76,7 @@ export function BuilderView({ draft, setDraft }: Props) {
       score: matchForPicks({ ...draft.picks, [slot]: block.id }, C, draft.spice).score,
       top: draft.focus !== 'balanced' && i === 0,
       inStock: Boolean(block.prepItemId && stockIds.has(block.prepItemId)),
+      recipeId: blockRecipes.get(block.id),
     }))
   }
 

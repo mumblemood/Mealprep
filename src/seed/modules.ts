@@ -1,5 +1,6 @@
 import type { BuildingBlock, ModuleIngredient, Nutrition, ShoppingCategory } from '../types'
 import { BAUKASTEN_PREP_IDS } from './baukasten'
+import { BLOCK_RECIPE_IDS as BR } from './blockRecipes'
 
 /**
  * Baustein-Katalog der Bauküche. Nährwerte und Kosten sind Richtwerte pro Portion.
@@ -88,6 +89,7 @@ const PROTEINS: BuildingBlock[] = [
   def({
     id: 'p-kichererbsen', slot: 'protein', name: 'Röst-Kichererbsen', tagline: 'Knusprig mit Paprika', color: '#D6A45A',
     portion: { amount: 120, unit: 'g' }, method: 'oven', prepMinutes: 3, cookMinutes: 20,
+    recipeId: BR.kichererbsen,
     prepText: 'Kichererbsen abtropfen, trocken tupfen, mit Öl, Paprika und Salz mischen.', cookText: 'Bei 220 °C knusprig rösten.', whileText: 'die Kichererbsen rösten',
     cuisines: ['orientalisch', 'indisch', 'mediterran'], tastes: ['crunchy', 'smoky'], diet: 'vegan', allergens: [],
     nutrition: n(190, 9, 20, 7, 7), costPerPortion: 0.4, ingredients: [i('Kichererbsen (Dose, abgetropft)', 120, 'g', 'Trockenvorrat')],
@@ -96,6 +98,7 @@ const PROTEINS: BuildingBlock[] = [
   def({
     id: 'p-tofu', slot: 'protein', name: 'Knusper-Tofu', tagline: 'Mit Stärke kross gebraten', color: '#EFE3C4',
     portion: { amount: 150, unit: 'g' }, method: 'pan', prepMinutes: 4, cookMinutes: 10,
+    recipeId: BR.tofu,
     prepText: 'Tofu auspressen, würfeln, mit Sojasauce und Speisestärke mischen.', cookText: 'In Öl rundum goldbraun braten.', whileText: 'der Tofu brät',
     cuisines: ['asiatisch'], tastes: ['crunchy', 'umami'], diet: 'vegan', allergens: ['soy'],
     nutrition: n(220, 20, 6, 13, 2), costPerPortion: 0.9, ingredients: [i('Tofu natur', 150, 'g', 'Kühlregal'), i('Speisestärke', 1, 'EL', 'Trockenvorrat')],
@@ -111,6 +114,7 @@ const PROTEINS: BuildingBlock[] = [
   def({
     id: 'p-bohnen', slot: 'protein', name: 'Schwarze Bohnen', tagline: 'Mit Kreuzkümmel geschwenkt', color: '#4A3B3B',
     portion: { amount: 120, unit: 'g' }, method: 'pan', prepMinutes: 2, cookMinutes: 5,
+    recipeId: BR.bohnen,
     prepText: 'Bohnen abtropfen, Knoblauch hacken.', cookText: 'Kreuzkümmel in Öl anrösten, Bohnen darin schwenken.', whileText: 'die Bohnen ziehen',
     cuisines: ['mexikanisch'], tastes: ['smoky'], diet: 'vegan', allergens: [],
     nutrition: n(140, 8, 20, 1.5, 8), costPerPortion: 0.35, ingredients: [i('Schwarze Bohnen (Dose, abgetropft)', 120, 'g', 'Trockenvorrat')],
@@ -162,6 +166,7 @@ const VEGETABLES: BuildingBlock[] = [
   def({
     id: 'v-gurke', slot: 'veg', name: 'Smashed Gurke', tagline: 'Roh, frisch, knackig', color: '#7FB77E',
     portion: { amount: 120, unit: 'g' }, method: 'raw', prepMinutes: 3, cookMinutes: 0,
+    recipeId: BR.gurke,
     prepText: 'Gurke anklopfen, in Stücke brechen, salzen, mit Reisessig beträufeln.',
     cuisines: ['asiatisch', 'mediterran', 'orientalisch'], tastes: ['fresh', 'crunchy', 'acidic'], diet: 'vegan', allergens: [],
     nutrition: n(18, 1, 3, 0, 1), costPerPortion: 0.35, ingredients: [i('Salatgurke', 0.4, 'Stk', 'Gemüse')], fridgeTags: ['gurke'],
@@ -190,6 +195,7 @@ const VEGETABLES: BuildingBlock[] = [
   def({
     id: 'v-blumenkohl', slot: 'veg', name: 'Curry-Blumenkohl', tagline: 'Kurkuma, Kreuzkümmel, Ofen', color: '#E7C35A',
     portion: { amount: 150, unit: 'g' }, method: 'oven', prepMinutes: 3, cookMinutes: 25,
+    recipeId: BR.blumenkohl,
     prepText: 'Blumenkohl in Röschen teilen, mit Öl und Currypulver mischen.', cookText: 'Bei 220 °C goldbraun rösten.', whileText: 'der Blumenkohl röstet',
     cuisines: ['indisch', 'orientalisch'], tastes: ['smoky'], diet: 'vegan', allergens: [],
     nutrition: n(45, 3, 6, 1, 3), costPerPortion: 0.45, ingredients: [i('Blumenkohl', 150, 'g', 'Gemüse')], fridgeTags: ['blumenkohl'],
@@ -225,6 +231,7 @@ const VEGETABLES: BuildingBlock[] = [
   def({
     id: 'v-rotkohl', slot: 'veg', name: 'Rotkohl-Slaw', tagline: 'Roh, mit Limette', color: '#8B3F78',
     portion: { amount: 80, unit: 'g' }, method: 'raw', prepMinutes: 4, cookMinutes: 0,
+    recipeId: BR.rotkohl,
     prepText: 'Rotkohl fein hobeln, mit Salz und Limettensaft kneten.',
     cuisines: ['heimisch', 'mexikanisch', 'asiatisch'], tastes: ['fresh', 'crunchy', 'acidic'], diet: 'vegan', allergens: [],
     nutrition: n(25, 1, 5, 0, 2), costPerPortion: 0.25, ingredients: [i('Rotkohl', 80, 'g', 'Gemüse'), i('Limette', 0.25, 'Stk', 'Gemüse')], fridgeTags: ['rotkohl', 'kohl'],
@@ -232,6 +239,7 @@ const VEGETABLES: BuildingBlock[] = [
   def({
     id: 'v-moehren', slot: 'veg', name: 'Pickle-Möhren', tagline: 'Süß-sauer eingelegt', color: '#EE8A3A',
     portion: { amount: 60, unit: 'g' }, method: 'raw', prepMinutes: 4, cookMinutes: 0,
+    recipeId: BR.moehren,
     prepText: 'Möhren in Stifte schneiden, 10 Min. in Reisessig, Zucker und Salz ziehen lassen.',
     cuisines: ['asiatisch', 'mexikanisch'], tastes: ['acidic', 'crunchy', 'sweet'], diet: 'vegan', allergens: [],
     nutrition: n(25, 0.5, 5, 0, 1.5), costPerPortion: 0.2, ingredients: [i('Möhren', 60, 'g', 'Gemüse'), i('Reisessig', 1, 'EL', 'Trockenvorrat')],
@@ -264,6 +272,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-tahini', slot: 'sauce', name: 'Tahini-Limette', tagline: 'Nussig und spritzig', color: '#D8C3A0',
     portion: { amount: 30, unit: 'g' }, method: 'raw', prepMinutes: 3, cookMinutes: 0,
+    recipeId: BR.tahini,
     prepText: 'Tahini mit Limettensaft, Salz und Eiswasser glatt rühren.',
     cuisines: ['orientalisch', 'mediterran'], tastes: ['nutty', 'acidic', 'creamy'], diet: 'vegan', allergens: ['sesame'],
     nutrition: n(120, 3.5, 3, 11, 1.5), costPerPortion: 0.4, ingredients: [i('Tahini', 20, 'g', 'Trockenvorrat'), i('Limette', 0.25, 'Stk', 'Gemüse')], fridgeTags: ['tahini'],
@@ -271,6 +280,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-erdnuss', slot: 'sauce', name: 'Erdnuss-Sauce', tagline: 'Cremig mit Ingwer', color: '#B9804A',
     portion: { amount: 35, unit: 'g' }, method: 'raw', prepMinutes: 3, cookMinutes: 0,
+    recipeId: BR.erdnuss,
     prepText: 'Erdnussmus, Sojasauce, Limette, Ingwer und heißes Wasser verrühren.',
     cuisines: ['asiatisch'], tastes: ['nutty', 'sweet', 'creamy', 'umami'], diet: 'vegan', allergens: ['peanut', 'soy'],
     nutrition: n(140, 5, 6, 11, 1.5), costPerPortion: 0.35, ingredients: [i('Erdnussmus', 20, 'g', 'Trockenvorrat'), i('Sojasauce', 1, 'EL', 'Trockenvorrat')], fridgeTags: ['erdnussmus', 'erdnussbutter'],
@@ -278,6 +288,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-joghurt', slot: 'sauce', name: 'Joghurt-Kräuter', tagline: 'Kühl, frisch, mild', color: '#EEF0E2',
     portion: { amount: 60, unit: 'g' }, method: 'raw', prepMinutes: 3, cookMinutes: 0,
+    recipeId: BR.joghurt,
     prepText: 'Joghurt mit gehackten Kräutern, Zitrone, Salz und Knoblauch verrühren.',
     cuisines: ['mediterran', 'orientalisch', 'indisch'], tastes: ['creamy', 'fresh', 'acidic', 'dairy'], diet: 'vegetarian', allergens: ['lactose'],
     nutrition: n(55, 3, 4, 2.5, 0.3), costPerPortion: 0.3, ingredients: [i('Joghurt', 60, 'g', 'Kühlregal'), i('Kräuter (Petersilie/Minze)', 0.25, 'Bund', 'Gemüse')], fridgeTags: ['joghurt'],
@@ -285,6 +296,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-kokoscurry', slot: 'sauce', name: 'Kokos-Curry', tagline: 'Cremig, mild-würzig, vegan', color: '#E9C46A',
     portion: { amount: 80, unit: 'ml' }, method: 'pan', prepMinutes: 2, cookMinutes: 6,
+    recipeId: BR.kokoscurry,
     prepText: 'Currypaste bereitstellen, Kokosmilch aufschütteln.', cookText: 'Currypaste anrösten, mit Kokosmilch ablöschen, sämig köcheln.', whileText: 'das Curry köchelt',
     cuisines: ['indisch', 'asiatisch'], tastes: ['creamy', 'spicy'], diet: 'vegan', allergens: [],
     nutrition: n(150, 1.5, 4, 14, 0.5), costPerPortion: 0.5, ingredients: [i('Kokosmilch', 80, 'ml', 'Trockenvorrat'), i('Currypaste', 1, 'TL', 'Gewürze')], fridgeTags: ['kokosmilch'],
@@ -292,6 +304,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-sahne', slot: 'sauce', name: 'Kräuter-Sahne', tagline: 'Klassisch cremig', color: '#F5EFDF',
     portion: { amount: 60, unit: 'ml' }, method: 'pan', prepMinutes: 1, cookMinutes: 4,
+    recipeId: BR.sahne,
     prepText: 'Kräuter hacken.', cookText: 'Sahne mit Kräutern, Salz und Pfeffer kurz einkochen.', whileText: 'die Sahne einkocht',
     cuisines: ['heimisch', 'mediterran'], tastes: ['creamy', 'dairy'], diet: 'vegetarian', allergens: ['lactose'],
     nutrition: n(180, 1.5, 2, 18, 0), costPerPortion: 0.35, ingredients: [i('Sahne', 60, 'ml', 'Kühlregal')], fridgeTags: ['sahne'],
@@ -299,6 +312,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-pesto', slot: 'sauce', name: 'Basilikum-Pesto', tagline: 'Kräftig, ölig, grün', color: '#5E8C3A',
     portion: { amount: 25, unit: 'g' }, method: 'raw', prepMinutes: 4, cookMinutes: 0,
+    recipeId: BR.pesto,
     prepText: 'Basilikum, Pinienkerne, Parmesan, Knoblauch und Öl mixen.',
     cuisines: ['mediterran'], tastes: ['umami', 'fresh'], diet: 'vegetarian', allergens: ['nuts', 'lactose'],
     nutrition: n(130, 2, 1, 13, 0.5), costPerPortion: 0.6, ingredients: [i('Basilikum', 0.5, 'Bund', 'Gemüse'), i('Pinienkerne', 5, 'g', 'Trockenvorrat'), i('Parmesan', 8, 'g', 'Kühlregal')], fridgeTags: ['pesto', 'basilikum'],
@@ -306,6 +320,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-teriyaki', slot: 'sauce', name: 'Teriyaki', tagline: 'Süß-salzig glasiert', color: '#6B3A22',
     portion: { amount: 30, unit: 'ml' }, method: 'pan', prepMinutes: 2, cookMinutes: 5,
+    recipeId: BR.teriyaki,
     prepText: 'Sojasauce, Mirin, Zucker und Ingwer verrühren.', cookText: 'Sirupartig einkochen.', whileText: 'die Teriyaki einkocht',
     cuisines: ['asiatisch'], tastes: ['sweet', 'umami'], diet: 'vegan', allergens: ['soy', 'gluten'],
     nutrition: n(45, 1.5, 9, 0, 0), costPerPortion: 0.25, ingredients: [i('Sojasauce', 1.5, 'EL', 'Trockenvorrat'), i('Mirin', 1, 'EL', 'Trockenvorrat')],
@@ -314,6 +329,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-gochujang', slot: 'sauce', name: 'Gochujang-Glasur', tagline: 'Scharf, fermentiert, tief', color: '#A8321F',
     portion: { amount: 25, unit: 'g' }, method: 'raw', prepMinutes: 2, cookMinutes: 0,
+    recipeId: BR.gochujang,
     prepText: 'Gochujang mit Sojasauce, Reisessig und etwas Honig glatt rühren.',
     cuisines: ['asiatisch'], tastes: ['spicy', 'umami', 'fermented', 'sweet'], diet: 'vegan', allergens: ['soy', 'gluten'],
     nutrition: n(50, 1.5, 10, 0.5, 0.5), costPerPortion: 0.3, ingredients: [i('Gochujang', 15, 'g', 'Trockenvorrat')],
@@ -322,6 +338,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-chimichurri', slot: 'sauce', name: 'Chimichurri', tagline: 'Kräuter, Essig, Knoblauch', color: '#4F7A35',
     portion: { amount: 25, unit: 'g' }, method: 'raw', prepMinutes: 4, cookMinutes: 0,
+    recipeId: BR.chimichurri,
     prepText: 'Petersilie, Oregano und Knoblauch fein hacken, mit Rotweinessig, Öl und Chili mischen.',
     cuisines: ['mexikanisch', 'mediterran'], tastes: ['fresh', 'acidic'], diet: 'vegan', allergens: [],
     nutrition: n(110, 0.3, 1, 12, 0.3), costPerPortion: 0.35, ingredients: [i('Petersilie', 0.5, 'Bund', 'Gemüse'), i('Rotweinessig', 1, 'EL', 'Trockenvorrat')], fridgeTags: ['petersilie'],
@@ -329,6 +346,7 @@ const SAUCES: BuildingBlock[] = [
   def({
     id: 's-pico', slot: 'sauce', name: 'Pico de Gallo', tagline: 'Frische Tomaten-Salsa', color: '#D4503C',
     portion: { amount: 60, unit: 'g' }, method: 'raw', prepMinutes: 5, cookMinutes: 0,
+    recipeId: BR.pico,
     prepText: 'Tomate, Zwiebel und Jalapeño fein würfeln, mit Koriander, Limette und Salz mischen.',
     cuisines: ['mexikanisch'], tastes: ['fresh', 'acidic', 'spicy'], diet: 'vegan', allergens: [],
     nutrition: n(20, 0.7, 4, 0, 1), costPerPortion: 0.4, ingredients: [i('Roma-Tomaten', 1, 'Stk', 'Gemüse'), i('Limette', 0.25, 'Stk', 'Gemüse')],
@@ -363,7 +381,8 @@ const FINISHES: BuildingBlock[] = [
   }),
   def({
     id: 'f-chilioel', slot: 'finish', name: 'Chili-Öl', tagline: 'Knusprig und scharf', color: '#B8321E',
-    portion: { amount: 5, unit: 'g' }, method: 'raw', prepMinutes: 0, cookMinutes: 0, prepText: 'Chili-Öl bereitstellen.',
+    portion: { amount: 5, unit: 'g' }, method: 'raw', prepMinutes: 0, cookMinutes: 0, recipeId: BR.chilioel,
+    prepText: 'Chili-Öl bereitstellen.',
     cuisines: ['asiatisch'], tastes: ['spicy', 'crunchy', 'umami'], diet: 'vegan', allergens: [],
     nutrition: n(45, 0, 0, 5, 0), costPerPortion: 0.15, ingredients: [i('Chili-Öl (Crispy Chili)', 1, 'TL', 'Gewürze')],
   }),
@@ -375,7 +394,8 @@ const FINISHES: BuildingBlock[] = [
   }),
   def({
     id: 'f-zaatar', slot: 'finish', name: 'Za’atar & Zitrone', tagline: 'Thymian, Sumach, Sesam', color: '#7D8A4A',
-    portion: { amount: 3, unit: 'g' }, method: 'raw', prepMinutes: 1, cookMinutes: 0, prepText: 'Za’atar mit etwas Zitronenabrieb mischen.',
+    portion: { amount: 3, unit: 'g' }, method: 'raw', prepMinutes: 1, cookMinutes: 0, recipeId: BR.zaatar,
+    prepText: 'Za’atar mit etwas Zitronenabrieb mischen.',
     cuisines: ['orientalisch', 'mediterran'], tastes: ['acidic', 'fresh'], diet: 'vegan', allergens: ['sesame'],
     nutrition: n(10, 0.3, 1, 0.5, 0.5), costPerPortion: 0.15, ingredients: [i('Za’atar', 3, 'g', 'Gewürze')], fridgeTags: ['za’atar'],
   }),

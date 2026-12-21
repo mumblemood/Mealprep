@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { db } from '../../db'
 import { setDefaultServings } from '../../db/preferences'
+import { seedBlockRecipesIfNeeded } from '../../db'
+import { BLOCK_RECIPE_IDS } from '../../seed/blockRecipes'
 import { BuilderPage } from './BuilderPage'
 
 beforeEach(() => localStorage.clear())
@@ -70,5 +72,17 @@ describe('BuilderPage', () => {
     const extras = await db.shoppingExtras.toArray()
     expect(extras.some((e) => /Quinoa/.test(e.text))).toBe(true)
     await db.shoppingExtras.clear()
+  })
+
+  it('verlinkt aufwendigere Bausteine mit ihrem Rezept', async () => {
+    await db.open()
+    await seedBlockRecipesIfNeeded(db)
+    render(<BuilderPage params={[]} />)
+    const link = await screen.findByRole('button', { name: 'Rezept für Tahini-Limette' })
+    expect(screen.queryByRole('button', { name: 'Rezept für Quinoa' })).toBeNull()
+    fireEvent.click(link)
+    expect(window.location.hash).toBe(`#/recipes/${BLOCK_RECIPE_IDS.tahini}`)
+    await db.recipes.clear()
+    await db.meta.clear()
   })
 })
