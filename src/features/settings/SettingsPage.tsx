@@ -114,7 +114,7 @@ export function SettingsPage() {
     }
   }
 
-  const exportAll = async () => downloadJson(`mealmatrix-backup-${toISODate(new Date())}.json`, await createSnapshot(db))
+  const exportAll = async () => downloadJson(`baukueche-backup-${toISODate(new Date())}.json`, await createSnapshot(db))
 
   const importAll = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -122,7 +122,7 @@ export function SettingsPage() {
     if (!file) return
     try {
       const data: unknown = JSON.parse(await file.text())
-      if (!isSnapshot(data)) throw new Error('Keine MealMatrix-Sicherung.')
+      if (!isSnapshot(data)) throw new Error('Keine Bauküche-Sicherung.')
       const written = await mergeTables(db, data)
       setNotice({ kind: 'ok', text: `${written} Datensätze übernommen (neuere Stände gewinnen).` })
     } catch (err) {
@@ -232,7 +232,7 @@ export function SettingsPage() {
               rows={2}
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
-              placeholder="MEALMATRIX1:…"
+              placeholder="BAUKUECHE1:…"
               spellCheck={false}
               className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs outline-none focus:border-green-700"
             />

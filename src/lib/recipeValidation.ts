@@ -169,7 +169,7 @@ export interface RecipeImportResult {
 
 /**
  * Akzeptiert ein einzelnes Rezept, ein Array, `{ recipes: [...] }` oder einen
- * kompletten MealMatrix-Snapshot.
+ * kompletten Bauküche-Snapshot.
  */
 export function parseRecipeImport(text: string): RecipeImportResult {
   let data: unknown

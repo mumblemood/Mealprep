@@ -27,7 +27,7 @@ export async function readAllTables(db: MealMatrixDB): Promise<SyncTables> {
 
 export async function createSnapshot(db: MealMatrixDB): Promise<MealMatrixSnapshot> {
   return {
-    app: 'mealmatrix',
+    app: 'mealmatrix', // interner Dateimarker aus MealMatrix-Zeiten, bleibt für alte Sicherungen gleich
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     ...(await readAllTables(db)),

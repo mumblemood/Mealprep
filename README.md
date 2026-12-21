@@ -1,4 +1,4 @@
-# MealMatrix
+# Bauküche
 
 Flexitarischer Essensplaner mit **Baukasten-Tresor**, **smarter Einkaufsliste** und einem **Swimlane-Kochmodus**, der parallele Arbeitsschritte zeitlich darstellt. Läuft komplett offline (IndexedDB) und kann optional über Supabase zwischen Geräten synchronisieren.
 
@@ -33,7 +33,7 @@ Lokal mit Unterpfad testen: `VITE_BASE=/Mealprep/ npm run build && VITE_BASE=/Me
 
 ## Multi-Device-Sync (optional)
 
-Ohne Konfiguration läuft MealMatrix im **Local-Modus**: alles bleibt in IndexedDB, Austausch zwischen Geräten per *Sync → Alles exportieren / Sicherung importieren*.
+Ohne Konfiguration läuft die Bauküche im **Local-Modus**: alles bleibt in IndexedDB, Austausch zwischen Geräten per *Sync → Alles exportieren / Sicherung importieren*.
 
 Für automatischen Sync über Supabase:
 

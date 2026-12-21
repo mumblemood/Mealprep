@@ -1,9 +1,9 @@
 {
-  "name": "mealmatrix",
+  "name": "baukueche",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "MealMatrix – flexitarischer Essensplaner mit Baukasten-Management & Swimlane-Kochmodus",
+  "description": "Bauküche – Essensplaner nach dem Baukasten-Prinzip mit Vorrat, Planer und Swimlane-Kochmodus",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
