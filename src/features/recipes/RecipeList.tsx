@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Blocks, Clock, Copy, Download, Plus, Shuffle, SlidersHorizontal, Upload } from 'lucide-react'
+import { Blocks, Clock, Copy, Download, Plus, Shuffle, SlidersHorizontal, AlertTriangle, Upload, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -49,6 +49,7 @@ export function RecipeList() {
   const prepItems = useLiveQuery(() => listPrepItems(), [])
   const { query, active, kind, sort, seed, setQuery, toggle, pick, clear, setKind, setSort, reshuffle } = useLibraryFilter()
   const [panelOpen, setPanelOpen] = useState(false)
+  const [dupOpen, setDupOpen] = useState(false)
   const [shown, setShown] = useState(PAGE)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -109,6 +110,19 @@ export function RecipeList() {
         subtitle={`${all.length} Rezepte`}
         actions={
           <>
+            {duplicates.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setDupOpen((o) => !o)}
+                aria-expanded={dupOpen}
+                aria-label={`${duplicates.length} mögliche Dubletten anzeigen`}
+                title="Mögliche Dubletten"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full px-2 text-sm font-medium text-amber-700 hover:bg-amber-50"
+              >
+                <AlertTriangle className="size-5" aria-hidden />
+                {duplicates.length}
+              </button>
+            )}
             <Button variant="secondary" onClick={() => fileInput.current?.click()}>
               <Upload className="size-4" /> Import
             </Button>
@@ -132,11 +146,16 @@ export function RecipeList() {
         </p>
       )}
 
-      {duplicates.length > 0 && (
+      {duplicates.length > 0 && dupOpen && (
         <div role="note" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
-          <p className="flex items-center gap-1.5 font-medium">
-            <Copy className="size-4" aria-hidden /> {duplicates.length === 1 ? 'Ein Rezept ist' : `${duplicates.length} Rezepte sind`} doppelt vorhanden:
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="flex items-center gap-1.5 pt-2 font-medium">
+              <Copy className="size-4" aria-hidden /> {duplicates.length === 1 ? 'Ein Rezept ist' : `${duplicates.length} Rezepte sind`} doppelt vorhanden:
+            </p>
+            <button type="button" aria-label="Dubletten ausblenden" onClick={() => setDupOpen(false)} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-amber-100">
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
           <p className="mt-0.5 text-amber-900">Gleicher Name oder gleiche Quelle. Behalte eins (Vorschlag markiert) und lösche die anderen.</p>
           <ul className="mt-2 space-y-2">
             {duplicates.map((group) => {
