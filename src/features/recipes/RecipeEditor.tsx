@@ -8,6 +8,8 @@ import { db } from '../../db'
 import { deleteRecipe, listPrepItems, listRecipes, saveRecipe } from '../../db/repositories'
 import { newId } from '../../lib/ids'
 import { nominalDuration, validateRecipe } from '../../lib/recipeValidation'
+import { parseSourceFromDescription } from '../../lib/recipeSource'
+import { VEGETARIAN_TAG } from '../../lib/recipeTags'
 import { navigate } from '../../lib/useHashRoute'
 import { IngredientRows } from './IngredientRows'
 import { PlatterComponentsField } from './PlatterComponentsField'
@@ -24,7 +26,7 @@ export function emptyRecipe(servings = 2): Recipe {
     description: '',
     baseDiet: 'vegetarian',
     servings,
-    tags: [],
+    tags: [VEGETARIAN_TAG],
     ingredients: [],
     optionalAddons: [],
     usablePrepBases: [],
@@ -91,9 +93,12 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
     setShowErrors(true)
     if (errors.length) return
     const tags = tagsText.split(',').map((t) => t.trim()).filter(Boolean)
-    const { components, ...rest } = recipe
+    const { components, source, ...rest } = recipe
+    const sourceName = source?.name.trim() ?? ''
+    const sourceUrl = source?.url?.trim() ?? ''
+    const cleanSource = sourceName || sourceUrl ? { source: { name: sourceName || sourceUrl, ...(sourceUrl ? { url: sourceUrl } : {}) } } : {}
     // Bausteine gibt es nur bei Tafeln
-    await saveRecipe({ ...rest, ...(recipe.kind === 'platter' && components?.length ? { components } : {}), name: recipe.name.trim(), tags })
+    await saveRecipe({ ...rest, ...cleanSource, ...(recipe.kind === 'platter' && components?.length ? { components } : {}), name: recipe.name.trim(), tags })
     setDirty(false)
     navigate('recipes', recipe.id)
   }
@@ -104,6 +109,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
     navigate('recipes')
   }
 
+  const parsedSource = parseSourceFromDescription(recipe.description).source
   const unlinkedPrepItems = allPrepItems.filter((p) => !recipe.usablePrepBases.some((b) => b.prepItemId === p.id))
 
   return (
@@ -140,7 +146,23 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
             </Select>
           </Field>
           <Field label="Tags (kommagetrennt)" className="col-span-2">
-            <TextInput value={tagsText} onChange={(e) => { setTagsText(e.target.value); setDirty(true) }} placeholder="Schnell, Herbst" />
+            <TextInput value={tagsText} onChange={(e) => { setTagsText(e.target.value); setDirty(true) }} placeholder="Vegetarisch, Schnell, Herbst" />
+          </Field>
+          <Field label="Quelle" className="col-span-2 sm:col-span-1">
+            <TextInput
+              value={recipe.source?.name ?? ''}
+              onChange={(e) => update({ source: { ...recipe.source, name: e.target.value } })}
+              placeholder={parsedSource?.name ?? 'z. B. Kochbuch, Oma, Website'}
+            />
+          </Field>
+          <Field label="Link zur Quelle" className="col-span-2 sm:col-span-1">
+            <TextInput
+              type="url"
+              inputMode="url"
+              value={recipe.source?.url ?? ''}
+              onChange={(e) => update({ source: { name: recipe.source?.name ?? '', url: e.target.value } })}
+              placeholder={parsedSource?.url ?? 'https://…'}
+            />
           </Field>
         </div>
       </Section>

@@ -21,7 +21,7 @@ import { db as defaultDb, type MealMatrixDB } from './database'
 import { recomputeStock } from './stockAggregate'
 import { getPersonName, myFavoriteIds, setDeviceFavorite, setMyFavorite, withFavorites } from './person'
 import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
-import { normalizeTags } from '../lib/recipeTags'
+import { withVegetarianTag } from '../lib/recipeTags'
 
 /** Nur nicht gelöschte Einträge (Soft-Delete für den Sync). */
 export const isActive = (row: { deletedAt?: string }) => !row.deletedAt
@@ -309,7 +309,9 @@ export async function setRecipeFavorite(id: string, favorite: boolean, db: MealM
 /**
  * Importiert Rezepte: gleiche ID aktualisiert (Bild und Favorit bleiben),
  * gleichnamige andere Rezepte werden als Dubletten übersprungen, `images`
- * ergänzt Bilder vorhandener Rezepte ohne Bild. Tags werden aufgeräumt; die
+ * ergänzt Bilder vorhandener Rezepte ohne Bild, in der App gelöschte Rezepte
+ * bleiben gelöscht. Tags werden aufgeräumt und „Vegetarisch“ ergänzt, wo das
+ * Original kein Fleisch enthielt; die
  * Küche bleibt so, wie die Datei sie vergibt (auch „keine“ für Grundrezepte).
  */
 export async function importRecipes(
@@ -318,7 +320,7 @@ export async function importRecipes(
   images: Record<string, string> = {},
 ): Promise<ImportPlan> {
   return db.transaction('rw', db.recipes, async () => {
-    const tidied = recipes.map((r) => ({ ...r, tags: normalizeTags(r.tags) }))
+    const tidied = recipes.map((r) => ({ ...r, tags: withVegetarianTag(r.tags) }))
     const plan = planRecipeImport(await db.recipes.toArray(), tidied, images)
     const now = nowISO()
     await db.recipes.bulkPut(plan.save.map(({ deletedAt: _d, ...r }) => ({ ...r, updatedAt: now })))

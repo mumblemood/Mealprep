@@ -1,6 +1,7 @@
 import type { Recipe } from '../types'
 import { guessRecipeKind } from './recipeKind'
 import { normalizeSearch } from './recipeSearch'
+import { sourceUrlKey } from './recipeSource'
 
 /**
  * Vergleichsschlüssel für Rezeptnamen: Groß/klein, Umlaute, Satzzeichen und
@@ -12,16 +13,77 @@ export function recipeNameKey(name: string): string {
     .trim()
 }
 
-/** Gruppen aktiver Rezepte mit gleichem Namen (nur Gruppen mit ≥ 2 Einträgen). */
+/**
+ * Herkunft laut ID: Importquelle (`cw`, `mg`, `me`), eingebautes Rezept
+ * (`recipe-…`) oder selbst angelegt. Mehrere Rezepte einer Importquelle dürfen
+ * sich einen Link teilen (eine Mike-G-Seite enthält oft mehrere Rezepte).
+ */
+export function recipeOrigin(id: string): string {
+  const m = /^(cw|mg|me)-/.exec(id)
+  if (m?.[1]) return m[1]
+  return id.startsWith('recipe-') ? 'builtin' : 'own'
+}
+
+/**
+ * Gruppen aktiver Rezepte, die doppelt sind (nur Gruppen mit ≥ 2 Einträgen):
+ * - gleicher Name (siehe `recipeNameKey`), oder
+ * - gleicher Quellen-Link bei Rezepten unterschiedlicher Herkunft – z. B. das
+ *   importierte Original eines eingebauten Baukasten-Rezepts oder eine Kopie.
+ */
 export function findDuplicateRecipes(recipes: Recipe[]): Recipe[][] {
-  const groups = new Map<string, Recipe[]>()
-  for (const r of recipes) {
-    if (r.deletedAt) continue
-    const key = recipeNameKey(r.name)
-    if (!key) continue
-    groups.set(key, [...(groups.get(key) ?? []), r])
+  const active = recipes.filter((r) => !r.deletedAt)
+  const parent = active.map((_, i) => i)
+  const find = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!
+    return i
   }
+  const union = (a: number, b: number) => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb)
+  }
+  const byName = new Map<string, number>()
+  const byUrl = new Map<string, number[]>()
+  active.forEach((r, i) => {
+    const key = recipeNameKey(r.name)
+    if (key) {
+      const first = byName.get(key)
+      if (first === undefined) byName.set(key, i)
+      else union(first, i)
+    }
+    const url = sourceUrlKey(r)
+    if (url) byUrl.set(url, [...(byUrl.get(url) ?? []), i])
+  })
+  for (const idx of byUrl.values()) {
+    for (let a = 0; a < idx.length; a++)
+      for (let b = a + 1; b < idx.length; b++) {
+        const ra = active[idx[a]!]!
+        const rb = active[idx[b]!]!
+        if (recipeOrigin(ra.id) !== recipeOrigin(rb.id)) union(idx[a]!, idx[b]!)
+      }
+  }
+  const groups = new Map<number, Recipe[]>()
+  active.forEach((r, i) => {
+    const root = find(i)
+    groups.set(root, [...(groups.get(root) ?? []), r])
+  })
   return [...groups.values()].filter((g) => g.length > 1)
+}
+
+/**
+ * Welches Rezept einer Dubletten-Gruppe man behalten sollte: eingebaute vor
+ * selbst angelegten vor importierten, dann Favoriten, dann das mit Bild, dann
+ * das zuletzt geänderte.
+ */
+export function preferredDuplicate(group: readonly Recipe[]): Recipe | undefined {
+  const rank = (r: Recipe) => ({ builtin: 0, own: 1 } as Record<string, number>)[recipeOrigin(r.id)] ?? 2
+  return [...group].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      Number(!!b.favorite) - Number(!!a.favorite) ||
+      Number(!!b.imageUrl) - Number(!!a.imageUrl) ||
+      b.updatedAt.localeCompare(a.updatedAt),
+  )[0]
 }
 
 export interface ImportPlan {
@@ -29,6 +91,8 @@ export interface ImportPlan {
   save: Recipe[]
   /** Namen der übersprungenen Dubletten. */
   skipped: string[]
+  /** Namen der Rezepte, die in der App gelöscht wurden und gelöscht bleiben. */
+  keptDeleted: string[]
   /** Wie viele vorhandene Rezepte ein Bild aus `images` bekommen. */
   imagesAdded: number
 }
@@ -39,26 +103,46 @@ export interface ImportPlan {
  *   bleiben erhalten, damit Änderungen in der App nicht überschrieben werden.
  *   Der Rezepttyp kommt aus der Datei, sonst bleibt der vorhandene, sonst wird
  *   er aus den Tags geschätzt.
+ * - Gleiche ID, aber in der App gelöscht → bleibt gelöscht (kein Wiederauferstehen
+ *   beim erneuten Import derselben Datei).
  * - Anderer Datensatz mit gleichem Namen (aktiv oder weiter oben in der Datei)
- *   → Dublette, wird übersprungen.
+ *   → Dublette, wird übersprungen. Ebenso ein Rezept mit demselben Quellen-Link
+ *   wie ein aktives Rezept anderer Herkunft (z. B. das Original eines
+ *   eingebauten Baukasten-Rezepts).
  * - `images` ergänzt Bilder vorhandener Rezepte, die noch keins haben.
  */
 export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images: Record<string, string> = {}): ImportPlan {
   const byId = new Map(existing.map((r) => [r.id, r]))
   const nameOwner = new Map<string, string>()
-  for (const r of existing) if (!r.deletedAt) nameOwner.set(recipeNameKey(r.name), r.id)
+  const urlOwners = new Map<string, string[]>()
+  const addUrl = (r: Recipe) => {
+    const url = sourceUrlKey(r)
+    if (url) urlOwners.set(url, [...(urlOwners.get(url) ?? []), r.id])
+  }
+  for (const r of existing)
+    if (!r.deletedAt) {
+      nameOwner.set(recipeNameKey(r.name), r.id)
+      addUrl(r)
+    }
 
   const save: Recipe[] = []
   const skipped: string[] = []
+  const keptDeleted: string[] = []
   const saved = new Set<string>()
   for (const r of incoming) {
+    const prev = byId.get(r.id)
+    if (prev?.deletedAt) {
+      keptDeleted.push(r.name)
+      continue
+    }
     const key = recipeNameKey(r.name)
     const owner = nameOwner.get(key)
-    if (saved.has(r.id) || (owner !== undefined && owner !== r.id)) {
+    const url = sourceUrlKey(r)
+    const urlClash = url !== undefined && (urlOwners.get(url) ?? []).some((id) => id !== r.id && recipeOrigin(id) !== recipeOrigin(r.id))
+    if (saved.has(r.id) || (owner !== undefined && owner !== r.id) || urlClash) {
       skipped.push(r.name)
       continue
     }
-    const prev = byId.get(r.id)
     const imageUrl = prev?.imageUrl ?? r.imageUrl ?? images[r.id]
     const favorite = prev?.favorite ?? r.favorite
     const kind = r.kind ?? prev?.kind ?? guessRecipeKind(r)
@@ -66,6 +150,7 @@ export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images:
     save.push({ ...rest, kind, ...(imageUrl ? { imageUrl } : {}), ...(favorite ? { favorite } : {}) })
     saved.add(r.id)
     nameOwner.set(key, r.id)
+    if (!prev) addUrl(r)
   }
 
   let imagesAdded = 0
@@ -76,5 +161,5 @@ export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images:
     saved.add(id)
     imagesAdded++
   }
-  return { save, skipped, imagesAdded }
+  return { save, skipped, keptDeleted, imagesAdded }
 }

@@ -1,4 +1,6 @@
-import { sameTags, tidyRecipeTags } from '../lib/recipeTags'
+import { sameTags, tidyRecipeTags, withVegetarianTag } from '../lib/recipeTags'
+import { builtinRecipeSource } from '../seed/recipeSources'
+import type { Recipe } from '../types'
 import { guessRecipeKind } from '../lib/recipeKind'
 import { createTafelRecipes } from '../seed/tafel'
 import { createBlockRecipes } from '../seed/blockRecipes'
@@ -19,6 +21,14 @@ export const SEED_UPDATED_AT = '2000-01-01T00:00:00.000Z'
 
 const asSeed = <T extends { updatedAt: string }>(rows: T[]): T[] => rows.map((r) => ({ ...r, updatedAt: SEED_UPDATED_AT }))
 
+/** Eingebaute Rezepte bekommen ihre Quelle und – wo passend – den Tag „Vegetarisch“. */
+const asSeedRecipes = (rows: Recipe[]): Recipe[] => asSeed(rows.map(withBuiltinExtras))
+
+function withBuiltinExtras(r: Recipe): Recipe {
+  const source = r.source ?? builtinRecipeSource(r.id)
+  return { ...r, tags: withVegetarianTag(r.tags), ...(source ? { source } : {}) }
+}
+
 /** Unveränderte Seed-Daten behalten bei Migrationen ihren alten Stand. */
 const touchedAt = (row: { updatedAt: string }, now: string) => (row.updatedAt === SEED_UPDATED_AT ? SEED_UPDATED_AT : now)
 
@@ -34,7 +44,7 @@ export async function seedIfNeeded(db: MealMatrixDB, today: Date = new Date()): 
     const items = asSeed(createInitialPrepItems(today))
     await db.prepItems.bulkPut(items)
     await db.stockBatches.bulkPut(items.filter((i) => i.portionsAvailable > 0).map(initialBatchFor))
-    await db.recipes.bulkPut(asSeed(createInitialRecipes(today)))
+    await db.recipes.bulkPut(asSeedRecipes(createInitialRecipes(today)))
     await db.meta.put({ key: SEED_META_KEY, value: today.toISOString() })
     return true
   })
@@ -53,7 +63,7 @@ export async function seedBaukastenIfNeeded(db: MealMatrixDB, today: Date = new 
   return db.transaction('rw', [db.prepItems, db.recipes, db.meta], async () => {
     if (await db.meta.get(BAUKASTEN_META_KEY)) return 0
     const items = asSeed(createBaukastenPrepItems(today))
-    const recipes = asSeed(createBaukastenRecipes(today))
+    const recipes = asSeedRecipes(createBaukastenRecipes(today))
     const existingItems = await db.prepItems.bulkGet(items.map((i) => i.id))
     const existingRecipes = await db.recipes.bulkGet(recipes.map((r) => r.id))
     const newItems = items.filter((_, n) => !existingItems[n])
@@ -117,7 +127,7 @@ export const TAFEL_META_KEY = 'seededTafel'
 export async function seedTafelIfNeeded(db: MealMatrixDB, today: Date = new Date()): Promise<number> {
   return db.transaction('rw', [db.recipes, db.meta], async () => {
     if (await db.meta.get(TAFEL_META_KEY)) return 0
-    const recipes = asSeed(createTafelRecipes(today))
+    const recipes = asSeedRecipes(createTafelRecipes(today))
     const existing = await db.recipes.bulkGet(recipes.map((r) => r.id))
     const fresh = recipes.filter((_, n) => !existing[n])
     await db.recipes.bulkAdd(fresh)
@@ -137,11 +147,38 @@ export const BLOCK_RECIPES_META_KEY = 'seededBlockRecipes'
 export async function seedBlockRecipesIfNeeded(db: MealMatrixDB, today: Date = new Date()): Promise<number> {
   return db.transaction('rw', [db.recipes, db.meta], async () => {
     if (await db.meta.get(BLOCK_RECIPES_META_KEY)) return 0
-    const recipes = asSeed(createBlockRecipes(today))
+    const recipes = asSeedRecipes(createBlockRecipes(today))
     const existing = await db.recipes.bulkGet(recipes.map((r) => r.id))
     const fresh = recipes.filter((_, n) => !existing[n])
     await db.recipes.bulkAdd(fresh)
     await db.meta.put({ key: BLOCK_RECIPES_META_KEY, value: today.toISOString() })
     return fresh.length
+  })
+}
+
+export const VEGGIE_SOURCE_META_KEY = 'vegetarianTagAndSources-v1'
+
+/**
+ * Einmalig: vergibt den eigenen Tag „Vegetarisch“ an alle Rezepte, deren
+ * Original kein Fleisch enthielt, und trägt bei eingebauten Rezepten ohne
+ * Quellenangabe die Quelle ein. Nur geänderte Rezepte bekommen ein neues
+ * `updatedAt` (→ Sync), unveränderte Seeds behalten ihren alten Stand.
+ * @returns Anzahl geänderter Rezepte.
+ */
+export async function tagVegetarianAndSourcesIfNeeded(db: MealMatrixDB, now: Date = new Date()): Promise<number> {
+  return db.transaction('rw', [db.recipes, db.meta], async () => {
+    if (await db.meta.get(VEGGIE_SOURCE_META_KEY)) return 0
+    const changed: Recipe[] = []
+    for (const r of await db.recipes.toArray()) {
+      if (r.deletedAt) continue
+      const tags = withVegetarianTag(r.tags)
+      // Eingebaute Rezepte bekommen ihre feste Quelle (bei Baukasten-Rezepten mit Link aufs Original).
+      const source = r.source ? undefined : builtinRecipeSource(r.id)
+      if (sameTags(tags, r.tags) && !source) continue
+      changed.push({ ...r, tags, ...(source ? { source } : {}), updatedAt: touchedAt(r, now.toISOString()) })
+    }
+    await db.recipes.bulkPut(changed)
+    await db.meta.put({ key: VEGGIE_SOURCE_META_KEY, value: now.toISOString() })
+    return changed.length
   })
 }

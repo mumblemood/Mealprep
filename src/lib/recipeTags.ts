@@ -108,6 +108,7 @@ export const TAG_GROUPS: TagGroup[] = [
       { tag: 'Grundrezept', emoji: '📐' },
       { tag: 'Schnell', emoji: '⚡', aliases: ['Quick', 'Quick Meal', 'Quick Meals', 'Quick-Meal'] },
       { tag: 'High-Protein', emoji: '💪', aliases: ['High Protein', 'Proteinreich', 'Eiweißreich'] },
+      { tag: 'Vegetarisch', emoji: '🥕', aliases: ['Veggie', 'Fleischlos', 'Vegetarian'] },
       { tag: 'Original mit Fleisch', emoji: '🥩' },
       { tag: 'Glutenfrei', emoji: '🌾' },
       { tag: 'Leicht', emoji: '🪶', aliases: ['Low-Fat', 'Gesund'] },
@@ -139,8 +140,16 @@ for (const g of TAG_GROUPS)
     ALIAS.set(normalizeSearch(d.tag), d.tag)
     for (const a of d.aliases ?? []) ALIAS.set(normalizeSearch(a), d.tag)
   }
-// Tags, die nichts mehr aussagen (alle Rezepte sind vegetarisch/vegan als Basis).
-const DROPPED = new Set(['vegetarisch', 'vegan', 'sonstiges'])
+/**
+ * Eigener Tag für Gerichte, die schon im Original vegetarisch sind. Die Basis
+ * aller Rezepte ist vegetarisch (`baseDiet`); umgebaute Fleischgerichte tragen
+ * stattdessen „Original mit Fleisch“ – beide Tags schließen sich aus.
+ */
+export const VEGETARIAN_TAG = 'Vegetarisch'
+export const MEAT_ORIGINAL_TAG = 'Original mit Fleisch'
+
+// Tags, die nichts mehr aussagen: „Vegan“ steht in `baseDiet`.
+const DROPPED = new Set(['vegan', 'sonstiges'])
 
 export function tagDef(tag: string): (TagDef & { group: TagGroupId }) | undefined {
   return DEF_BY_TAG.get(tag)
@@ -162,8 +171,9 @@ export function canonicalTag(tag: string): string {
 
 /**
  * Räumt eine Tag-Liste auf: Aliase zusammenführen, Dubletten und leere Tags
- * entfernen, „Vegan/Vegetarisch“ weglassen (steht in `baseDiet`), „Asiatisch“
- * weglassen, sobald eine konkrete asiatische Küche dasteht. Reihenfolge bleibt.
+ * entfernen, „Vegan“ weglassen (steht in `baseDiet`), „Vegetarisch“ weglassen,
+ * wenn das Original Fleisch enthielt, „Asiatisch“ weglassen, sobald eine
+ * konkrete asiatische Küche dasteht. Reihenfolge bleibt.
  */
 export function normalizeTags(tags: readonly string[]): string[] {
   const out: string[] = []
@@ -172,7 +182,17 @@ export function normalizeTags(tags: readonly string[]): string[] {
     if (!t || DROPPED.has(normalizeSearch(t)) || out.includes(t)) continue
     out.push(t)
   }
-  return out.some((t) => SPECIFIC_ASIAN.has(t)) ? out.filter((t) => t !== 'Asiatisch') : out
+  const meat = out.includes(MEAT_ORIGINAL_TAG)
+  return out.filter((t) => !(t === 'Asiatisch' && out.some((x) => SPECIFIC_ASIAN.has(x))) && !(meat && t === VEGETARIAN_TAG))
+}
+
+/**
+ * Ergänzt „Vegetarisch“ bei Rezepten, deren Original kein Fleisch enthielt
+ * (kein Tag „Original mit Fleisch“). Für Import und einmalige Migration.
+ */
+export function withVegetarianTag(tags: readonly string[]): string[] {
+  const tidy = normalizeTags(tags)
+  return tidy.includes(MEAT_ORIGINAL_TAG) || tidy.includes(VEGETARIAN_TAG) ? tidy : [...tidy, VEGETARIAN_TAG]
 }
 
 /** Stichwörter je Küche (auf normalisiertem Name + Beschreibung + Zutaten). */

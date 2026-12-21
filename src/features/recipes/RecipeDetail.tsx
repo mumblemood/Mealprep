@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, ChefHat, Clock, Copy, Download, Blocks, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChefHat, Clock, Copy, Download, Blocks, ExternalLink, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
 import { LANE_LABELS, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { db } from '../../db'
@@ -9,6 +9,7 @@ import { sharedBaseRecipes } from '../../lib/baukasten'
 import { downloadJson, slugify } from '../../lib/download'
 import { newId } from '../../lib/ids'
 import { nominalDuration } from '../../lib/recipeValidation'
+import { descriptionWithoutSource, recipeSource } from '../../lib/recipeSource'
 import { navigate } from '../../lib/useHashRoute'
 import { DietBadge } from './DietBadge'
 import { RecipeImage } from './RecipeImage'
@@ -78,9 +79,10 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
       <header>
         <RecipeImage recipe={recipe} className="mb-4 aspect-video w-full rounded-2xl" />
         <h2 className="text-2xl font-semibold leading-tight tracking-tight">{recipe.name}</h2>
-        <p className="mt-1 text-stone-600"><LinkifiedText text={recipe.description} /></p>
+        <p className="mt-1 text-stone-600"><LinkifiedText text={descriptionWithoutSource(recipe)} /></p>
+        <SourceLine recipe={recipe} />
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-stone-600">
-          <DietBadge diet={recipe.baseDiet} />
+          <DietBadge diet={recipe.baseDiet} tags={recipe.tags} hideVegetarianTag />
           {recipe.kind === 'component' && <span className="rounded-full bg-citrus-50 px-2 py-0.5 text-xs font-medium text-olive">🧱 Baustein</span>}
           {recipe.kind === 'platter' && <span className="rounded-full bg-terra-50 px-2 py-0.5 text-xs font-medium text-terra-600">🫕 Tafel</span>}
           <span className="inline-flex items-center gap-1"><Clock className="size-4" aria-hidden /> {nominalDuration(recipe)} Min.</span>
@@ -232,5 +234,33 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
         </section>
       )}
     </article>
+  )
+}
+
+function SourceLine({ recipe }: { recipe: Recipe }) {
+  const source = recipeSource(recipe)
+  if (!source)
+    return (
+      <p className="mt-1 text-sm text-stone-500">
+        <BookOpen className="mr-1 inline size-4 align-[-3px]" aria-hidden />
+        Quelle unbekannt –{' '}
+        <button type="button" className="underline underline-offset-2" onClick={() => navigate('recipes', recipe.id, 'edit')}>
+          nachtragen
+        </button>
+      </p>
+    )
+  return (
+    <p className="mt-1 text-sm text-stone-600">
+      <BookOpen className="mr-1 inline size-4 align-[-3px]" aria-hidden />
+      Quelle:{' '}
+      {source.url ? (
+        <a href={source.url} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2">
+          {source.name}
+          <ExternalLink className="ml-0.5 inline size-3.5 align-[-2px]" aria-hidden />
+        </a>
+      ) : (
+        <span className="font-medium">{source.name}</span>
+      )}
+    </p>
   )
 }

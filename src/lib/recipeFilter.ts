@@ -1,6 +1,7 @@
 import type { Recipe, RecipeKind } from '../types'
 import { recipeKind, shuffleRank, type SortMode } from './recipeKind'
 import { normalizeSearch, recipeMatchScore } from './recipeSearch'
+import { hasSource } from './recipeSource'
 import { nominalDuration } from './recipeValidation'
 import { CUISINES, TAG_GROUPS, tagDef, type TagGroupId } from './recipeTags'
 
@@ -41,16 +42,20 @@ export const GROUP_LABELS: Record<FacetGroupId, string> = {
   weitere: 'Weitere Tags',
 }
 
+/** Facette für Rezepte ohne Quellenangabe (zum Nachtragen). */
+export const NO_SOURCE_KEY = 'quelle:ohne'
+
 const STATIC_FACETS: Facet[] = [
   { key: 'diaet:vegan', group: 'diaet', label: 'Vegan', emoji: '🌱', aliases: ['pflanzlich'] },
   { key: 'zeit:20', group: 'zeit', label: 'Unter 20 Min', emoji: '⏱️', aliases: ['schnell', 'zeit', 'minuten'] },
   { key: 'zeit:45', group: 'zeit', label: 'Unter 45 Min', emoji: '🕒', aliases: ['zeit', 'minuten'] },
   { key: 'vorrat', group: 'vorrat', label: 'Mit Vorrat kochbar', emoji: '🧊', aliases: ['baukasten', 'tresor', 'vorrat'] },
   { key: 'fav', group: 'favorit', label: 'Favoriten', emoji: '❤️', aliases: ['lieblings', 'herz'] },
+  { key: NO_SOURCE_KEY, group: 'quelle', label: 'Ohne Quelle', emoji: '❔', aliases: ['quelle fehlt', 'unbekannt'] },
 ]
 
 /** Schnellfilter oben – die häufigsten Fragen an die Bibliothek. */
-export const QUICK_FACET_KEYS = ['diaet:vegan', 'zeit:20', 'vorrat', 'fav', 'tag:Meal-Prep'] as const
+export const QUICK_FACET_KEYS = ['tag:Vegetarisch', 'diaet:vegan', 'zeit:20', 'vorrat', 'fav', 'tag:Meal-Prep'] as const
 
 export const tagKey = (tag: string) => `tag:${tag}`
 
@@ -82,6 +87,7 @@ export function recipeFacetKeys(recipe: Recipe, ctx: FilterContext): Set<string>
   if (minutes > 0 && minutes <= 20) keys.add('zeit:20')
   if (minutes > 0 && minutes <= 45) keys.add('zeit:45')
   if (recipe.favorite) keys.add('fav')
+  if (!hasSource(recipe)) keys.add(NO_SOURCE_KEY)
   if (recipe.usablePrepBases.some((b) => (ctx.stock.get(b.prepItemId) ?? 0) >= b.unitsPerServing)) keys.add('vorrat')
   return keys
 }
