@@ -8,7 +8,9 @@ import { Sheet } from '../../components/ui/Sheet'
 import { addDays, toISODate } from '../../lib/dates'
 import { newId } from '../../lib/ids'
 import { formatDay, formatWeekday } from '../../lib/week'
-import { MEAL_SLOT_LABELS, MEAL_SLOTS, type MealSlot } from '../../types'
+import { MEAL_SLOT_LABELS, type MealSlot } from '../../types'
+import { slotForHour } from '../../lib/mealSlots'
+import { useEnabledMealSlots } from '../settings/useMealSlots'
 import type { ComboDraft } from './useComboDraft'
 
 interface Props {
@@ -23,7 +25,10 @@ export function PlanComboSheet({ draft, suggestion, onClose, onPlanned }: Props)
   const today = new Date()
   const days = Array.from({ length: 14 }, (_, i) => toISODate(addDays(today, i)))
   const [date, setDate] = useState(days[0]!)
-  const [slot, setSlot] = useState<MealSlot>(today.getHours() < 14 ? 'lunch' : 'dinner')
+  const slots = useEnabledMealSlots()
+  const [picked, setSlot] = useState<MealSlot | null>(null)
+  // Vorauswahl nach Uhrzeit, sobald die zugeschalteten Mahlzeiten geladen sind
+  const slot = picked ?? slotForHour(today.getHours(), slots)
   const [name, setName] = useState(suggestion)
   const [toShopping, setToShopping] = useState(false)
 
@@ -73,7 +78,7 @@ export function PlanComboSheet({ draft, suggestion, onClose, onPlanned }: Props)
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mahlzeit">
-          {MEAL_SLOTS.map((s) => (
+          {slots.map((s) => (
             <button key={s} type="button" role="radio" aria-checked={slot === s} onClick={() => setSlot(s)} className={`${chipClass(slot === s)} justify-center`}>
               {MEAL_SLOT_LABELS[s]}
             </button>

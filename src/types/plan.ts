@@ -2,10 +2,12 @@ import type { ID, ISODate, ISODateTime, SyncMeta } from './common'
 import type { ComboPicks, Focus, SpiceLevel } from './module'
 import type { Ingredient } from './recipe'
 
-export type MealSlot = 'lunch' | 'dinner'
+export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner'
 
 export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
+  breakfast: 'Frühstück',
   lunch: 'Mittag',
+  snack: 'Snack',
   dinner: 'Abend',
 }
 
@@ -53,7 +55,14 @@ export interface BatchConsumption {
   units: number
 }
 
-export const MEAL_SLOTS: MealSlot[] = ['lunch', 'dinner']
+/** Alle Mahlzeiten in Tagesreihenfolge. */
+export const MEAL_SLOTS: MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner']
+
+/** Immer sichtbar im Planer. */
+export const CORE_MEAL_SLOTS: MealSlot[] = ['lunch', 'dinner']
+
+/** Im Haushalt zuschaltbar (Einstellungen). */
+export const OPTIONAL_MEAL_SLOTS: MealSlot[] = ['breakfast', 'snack']
 
 /** Momentaufnahme eines Baukasten-Tellers in der Wochenplanung. */
 export interface PlannedCombo {

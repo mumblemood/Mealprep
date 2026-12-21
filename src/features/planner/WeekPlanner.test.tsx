@@ -12,6 +12,16 @@ beforeEach(async () => {
 afterEach(cleanup)
 
 describe('WeekPlanner', () => {
+  it('zeigt Frühstück und Snack erst, wenn sie zugeschaltet sind', async () => {
+    const { setExtraMealSlot } = await import('../../db/preferences')
+    render(<WeekPlanner params={['2026-12-14']} />)
+    expect(await screen.findAllByRole('button', { name: 'Mittag' })).toHaveLength(7)
+    expect(screen.queryAllByRole('button', { name: 'Frühstück' })).toHaveLength(0)
+    await setExtraMealSlot('breakfast', true)
+    expect(await screen.findAllByRole('button', { name: 'Frühstück' })).toHaveLength(7)
+    expect(screen.queryAllByRole('button', { name: 'Snack' })).toHaveLength(0)
+  })
+
   it('plant eine Mahlzeit mit Baukasten-Basis und Add-on ein', async () => {
     render(<WeekPlanner params={['2026-12-14']} />)
     expect(await screen.findByText('KW 51')).toBeTruthy()
