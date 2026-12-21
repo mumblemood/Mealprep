@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react'
-import { Minus, Pencil, Plus, Snowflake } from 'lucide-react'
+import { Blocks, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
 import { MEAL_SLOT_LABELS, type PlannedMeal, type PrepItem, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Switch } from '../../components/ui/Switch'
 import { deletePlannedMeal, savePlannedMeal } from '../../db/repositories'
 import { allocatePrep } from '../../lib/planning'
+import { pickedBlocks } from '../../lib/combo'
+import { encodeCombo } from '../../lib/comboShare'
+import { navigate } from '../../lib/useHashRoute'
+import { BUILDING_BLOCKS } from '../../seed/modules'
+import { PlatePreview } from '../builder/PlatePreview'
 import { lastPlannedDates } from '../../lib/recipeSearch'
 import { minutesSavedWithPrepBases } from '../../lib/schedule'
 import { formatLongDay } from '../../lib/week'
@@ -37,7 +42,47 @@ interface Props {
   onDone: () => void
 }
 
-export function MealEditor({ draft, isNew, recipes, prepItems, allMeals, today, onDone }: Props) {
+export function MealEditor(props: Props) {
+  return props.draft.combo ? <ComboMealEditor draft={props.draft} onDone={props.onDone} /> : <RecipeMealEditor {...props} />
+}
+
+/** Eingeplanter Baukasten-Teller: Portionen ändern, im Baukasten öffnen oder entfernen. */
+function ComboMealEditor({ draft, onDone }: Pick<Props, 'draft' | 'onDone'>) {
+  const [servings, setServings] = useState(draft.servings)
+  const combo = draft.combo!
+  const blocks = pickedBlocks(combo.picks, BUILDING_BLOCKS)
+  const format = blocks.find((b) => b.slot === 'base')?.format ?? 'bowl'
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-stone-500">
+        {formatLongDay(draft.date)} · {MEAL_SLOT_LABELS[draft.slot]}
+      </p>
+      <div className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
+        <PlatePreview blocks={blocks} format={format} className="size-16 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-stone-500">Baukasten-Teller</p>
+          <p className="font-semibold leading-snug">{combo.name}</p>
+          <p className="truncate text-xs text-stone-500">{blocks.map((b) => b.name).join(' · ')}</p>
+        </div>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-stone-600">Portionen</span>
+        <Stepper label="Portionen" value={servings} min={1} max={20} onChange={setServings} />
+      </div>
+      <Button variant="secondary" className="w-full" onClick={() => navigate('build', 'c', encodeCombo({ ...combo, servings }))}>
+        <Blocks className="size-4" /> Im Baukasten öffnen
+      </Button>
+      <div className="flex justify-between gap-2 pt-2">
+        <Button variant="danger" onClick={() => void deletePlannedMeal(draft.id).then(onDone)}>
+          Entfernen
+        </Button>
+        <Button onClick={() => void savePlannedMeal({ ...draft, servings }).then(onDone)}>Speichern</Button>
+      </div>
+    </div>
+  )
+}
+
+function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, onDone }: Props) {
   const [meal, setMeal] = useState(draft)
   // Frisch angelegtes Rezept, bis die Live-Query es nachliefert
   const [created, setCreated] = useState<Recipe | null>(null)

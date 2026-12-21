@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
+import { Blocks, CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
 import { MEAL_SLOT_LABELS, MEAL_SLOTS, type MealSlot, type PlannedMeal } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Sheet } from '../../components/ui/Sheet'
 import { listAllMeals, listPrepItems, listRecipes, markMealCooked, unmarkMealCooked } from '../../db/repositories'
 import { addDays, parseISODate, toISODate } from '../../lib/dates'
 import { newId } from '../../lib/ids'
+import { encodeCombo } from '../../lib/comboShare'
 import { allocatePrep } from '../../lib/planning'
 import { minutesSavedWithPrepBases } from '../../lib/schedule'
 import { navigate } from '../../lib/useHashRoute'
@@ -142,9 +143,14 @@ export function WeekPlanner({ params }: { params: string[] }) {
                               {MEAL_SLOT_LABELS[slot]} · {meal.servings} Port.
                             </p>
                             <p className={`font-medium leading-snug ${meal.cookedAt ? 'text-stone-500 line-through' : ''}`}>
-                              {recipe?.name ?? 'Rezept gelöscht'}
+                              {meal.combo?.name ?? recipe?.name ?? 'Rezept gelöscht'}
                             </p>
                             <div className="mt-1 flex flex-wrap gap-1 text-xs">
+                              {meal.combo && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-terra-50 px-2 py-0.5 text-terra-600">
+                                  <Blocks className="size-3" aria-hidden /> Baukasten
+                                </span>
+                              )}
                               {meal.usePrepBase && (
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${prepOk ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}
@@ -160,13 +166,17 @@ export function WeekPlanner({ params }: { params: string[] }) {
                               ))}
                             </div>
                           </button>
-                          {recipe && (
+                          {(recipe || meal.combo) && (
                             <div className="mt-2 flex gap-1">
                               {!meal.cookedAt && (
                                 <Button
                                   variant="secondary"
                                   className="min-h-9 flex-1 px-2 text-xs"
-                                  onClick={() => navigate('recipes', recipe.id, 'cook', `p${prepOk ? 1 : 0}-a${meal.addonSelections.length ? 1 : 0}`)}
+                                  onClick={() =>
+                                    meal.combo
+                                      ? navigate('build', 'cook', encodeCombo({ ...meal.combo, servings: meal.servings }))
+                                      : recipe && navigate('recipes', recipe.id, 'cook', `p${prepOk ? 1 : 0}-a${meal.addonSelections.length ? 1 : 0}`)
+                                  }
                                 >
                                   <ChefHat className="size-4" /> Kochen
                                 </Button>

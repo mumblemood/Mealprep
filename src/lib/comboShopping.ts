@@ -71,3 +71,18 @@ export function comboShoppingList(
   list.sort((a, b) => a.category.localeCompare(b.category, 'de') || a.name.localeCompare(b.name, 'de'))
   return { items: list, fromPrep: [...prepNeed.values()] }
 }
+
+const fmtAmount = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 2 })
+
+/**
+ * Einkaufszeilen eines Tellers für „Eigene Artikel“ der Einkaufsliste,
+ * z. B. „150 g Jasminreis (Dienstags-Bowl)“. Vorgekochte Bausteine im Vorrat entfallen.
+ */
+export function comboShoppingLines(
+  entry: ComboEntry,
+  label: string,
+  catalog: Catalog,
+  stock: readonly Pick<PrepItem, 'id' | 'name' | 'portionsAvailable' | 'deletedAt'>[] = [],
+): string[] {
+  return comboShoppingList([entry], catalog, stock).items.map((i) => `${fmtAmount(i.amount)} ${i.unit} ${i.name} (${label})`)
+}

@@ -1,4 +1,5 @@
 import type { ID, ISODate, ISODateTime, SyncMeta } from './common'
+import type { ComboPicks, Focus, SpiceLevel } from './module'
 
 export type MealSlot = 'lunch' | 'dinner'
 
@@ -18,7 +19,13 @@ export interface PlannedMeal extends SyncMeta {
   id: ID
   date: ISODate
   slot: MealSlot
+  /** Leer (`''`), wenn ein Baukasten-Teller (`combo`) eingeplant ist. */
   recipeId: ID
+  /**
+   * Baukasten-Teller direkt aus der Bauküche eingeplant – ohne ihn als Rezept
+   * oder im Rezeptbuch zu speichern. Die Portionen stehen in `servings`.
+   */
+  combo?: PlannedCombo
   servings: number
   addonSelections: AddonSelection[]
   /** "Vorhandene Baukasten-Basis verwenden" ist aktiv. */
@@ -42,3 +49,11 @@ export interface BatchConsumption {
 }
 
 export const MEAL_SLOTS: MealSlot[] = ['lunch', 'dinner']
+
+/** Momentaufnahme eines Baukasten-Tellers in der Wochenplanung. */
+export interface PlannedCombo {
+  name: string
+  picks: ComboPicks
+  spice: SpiceLevel
+  focus: Focus
+}
