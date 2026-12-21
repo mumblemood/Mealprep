@@ -14,15 +14,18 @@ export function recipeNameKey(name: string): string {
 }
 
 /**
- * Herkunft laut ID: Importquelle (`cw`, `mg`, `me`), eingebautes Rezept
- * (`recipe-…`) oder selbst angelegt. Mehrere Rezepte einer Importquelle dürfen
+ * Herkunft laut ID: eingebautes Rezept (`recipe-…`), selbst angelegt (UUID)
+ * oder Importquelle (Präfix vor dem ersten Bindestrich: `cw`, `mg`, `me`, `bme` …). Mehrere Rezepte einer Importquelle dürfen
  * sich einen Link teilen (eine Mike-G-Seite enthält oft mehrere Rezepte).
  */
 export function recipeOrigin(id: string): string {
-  const m = /^(cw|mg|me)-/.exec(id)
-  if (m?.[1]) return m[1]
-  return id.startsWith('recipe-') ? 'builtin' : 'own'
+  if (id.startsWith('recipe-')) return 'builtin'
+  // In der App angelegte Rezepte haben eine UUID als ID.
+  if (UUID_RX.test(id)) return 'own'
+  return /^([a-z0-9]+)-/i.exec(id)?.[1]?.toLowerCase() ?? 'own'
 }
+
+const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Gleicher Quellen-Link heißt nur dann „doppelt“, wenn eins der Rezepte

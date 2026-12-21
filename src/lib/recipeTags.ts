@@ -105,6 +105,7 @@ export const TAG_GROUPS: TagGroup[] = [
     label: 'Eigenschaften',
     tags: [
       { tag: 'Meal-Prep', emoji: '🍱', aliases: ['Mealprep', 'Vorkochen'] },
+      { tag: 'Baukasten', emoji: '🧱' },
       { tag: 'Grundrezept', emoji: '📐' },
       { tag: 'Schnell', emoji: '⚡', aliases: ['Quick', 'Quick Meal', 'Quick Meals', 'Quick-Meal'] },
       { tag: 'High-Protein', emoji: '💪', aliases: ['High Protein', 'Proteinreich', 'Eiweißreich'] },
@@ -122,10 +123,10 @@ export const TAG_GROUPS: TagGroup[] = [
     id: 'quelle',
     label: 'Quelle',
     tags: [
-      { tag: 'Baukasten', emoji: '🧱' },
       { tag: 'Cookwell', emoji: '📗' },
       { tag: 'Mike G', emoji: '🎬' },
       { tag: 'Middle Eats', emoji: '📙' },
+      { tag: 'Brot mit Ei', emoji: '🥚' },
       { tag: 'YouTube', emoji: '▶️' },
     ],
   },

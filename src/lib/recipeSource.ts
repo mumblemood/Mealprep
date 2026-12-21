@@ -77,3 +77,18 @@ export function sourceUrlKey(recipe: Pick<Recipe, 'source' | 'description'>): st
 }
 
 export const hasSource = (recipe: Pick<Recipe, 'source' | 'description'>): boolean => recipeSource(recipe) !== undefined
+
+/**
+ * Schlüssel für den Autor-/Quellen-Filter: Name ohne Klammerzusatz, klein,
+ * ohne Akzente – „Ethan Chlebowski (Cookwell)“ und „Ethan Chlebowski“ sind
+ * dieselbe Quelle, „Brot mit Ei (Tim Armann)“ heißt „brot mit ei“.
+ */
+export function sourceAuthorKey(name: string): string {
+  return name
+    .replace(/\(.*?\)/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9&]+/g, ' ')
+    .trim()
+}

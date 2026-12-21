@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Recipe } from '../types'
-import { findDuplicateRecipes, planRecipeImport, preferredDuplicate, recipeNameKey } from './recipeDuplicates'
+import { recipeOrigin, findDuplicateRecipes, planRecipeImport, preferredDuplicate, recipeNameKey } from './recipeDuplicates'
 
 const recipe = (id: string, name: string, extra: Partial<Recipe> = {}): Recipe => ({
   id,
@@ -15,6 +15,15 @@ const recipe = (id: string, name: string, extra: Partial<Recipe> = {}): Recipe =
   steps: [],
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...extra,
+})
+
+describe('recipeOrigin', () => {
+  it('erkennt eingebaut, eigene (UUID) und Importquellen am Präfix', () => {
+    expect(recipeOrigin('recipe-bk-x')).toBe('builtin')
+    expect(recipeOrigin('3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b')).toBe('own')
+    expect(recipeOrigin('bme-menemen')).toBe('bme')
+    expect(recipeOrigin('mg-yt-abc-1')).toBe('mg')
+  })
 })
 
 describe('recipeNameKey', () => {
