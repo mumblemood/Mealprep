@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Blocks, CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
-import { MEAL_SLOT_LABELS, MEAL_SLOTS, type MealSlot, type PlannedMeal } from '../../types'
+import { MEAL_SLOT_LABELS, type MealSlot, type PlannedMeal } from '../../types'
+import { slotsForDay } from '../../lib/mealSlots'
+import { useExtraMealSlots } from '../settings/useMealSlots'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Sheet } from '../../components/ui/Sheet'
 import { listAllMeals, listPrepItems, listRecipes, markMealCooked, setMealsOnShoppingList, unmarkMealCooked } from '../../db/repositories'
@@ -27,6 +29,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const prepList = useLiveQuery(() => listPrepItems(), [])
   const allMeals = useLiveQuery(() => listAllMeals(), [])
   const defaultServings = useDefaultServingsOr()
+  const extraSlots = useExtraMealSlots()
   const [editing, setEditing] = useState<{ draft: Omit<PlannedMeal, 'updatedAt'>; isNew: boolean } | null>(null)
   // Richtung des letzten Wochenwechsels – steuert die Einblend-Animation der neuen Woche.
   const [enterFrom, setEnterFrom] = useState<'left' | 'right' | null>(null)
@@ -108,7 +111,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
               {date === today && <span className="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">heute</span>}
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
-              {MEAL_SLOTS.map((slot) => {
+              {slotsForDay(extraSlots, allMeals.filter((m) => m.date === date).map((m) => m.slot)).map((slot) => {
                 const meals = mealsAt(date, slot)
                 if (meals.length === 0) {
                   return (

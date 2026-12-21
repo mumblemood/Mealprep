@@ -33,7 +33,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `src/lib/` | Pure Fachlogik (Datum, Haltbarkeits-Ampel, später Zeitplan & Einkaufsliste) |
 | `src/components/` | Wiederverwendbare UI-Bausteine |
 | `src/features/cook/` | Swimlane-Kochmodus: Zeitstrahl, Fokus-Ansicht, parallele Timer (Ton, Vibration, Wake-Lock) |
-| `src/features/planner/` | Wochenplaner (Mo–So × Mittag/Abend), Mahlzeit-Editor, „Gekocht“ bucht Basen ab |
+| `src/features/planner/` | Wochenplaner (Mo–So × Mittag/Abend, Frühstück und Snack zuschaltbar), Mahlzeit-Editor, „Gekocht“ bucht Basen ab |
 | `src/features/shopping/` | Einkaufsliste mit Zeitraumwahl, Kategorien, Abhaken |
 | `src/features/settings/` | Sync-Konfiguration & -Status, JSON-Backup, PWA-Installation |
 | `src/components/ui/` | Button, Field, Sheet, PageHeader |
