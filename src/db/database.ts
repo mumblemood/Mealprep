@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { AppSettings, HouseholdMember, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, CustomBlock, SavedCombo, ShoppingCheck, ShoppingExtra, Spice, StockBatch, StockMovement } from '../types'
+import type { Menu, AppSettings, HouseholdMember, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, CustomBlock, SavedCombo, ShoppingCheck, ShoppingExtra, Spice, StockBatch, StockMovement } from '../types'
 import { legacyMovementFor } from '../lib/stock'
 import { initialBatchFor } from './stockMigration'
 
@@ -31,6 +31,7 @@ export class MealMatrixDB extends Dexie {
   members!: EntityTable<HouseholdMember, 'id'>
   spices!: EntityTable<Spice, 'id'>
   customBlocks!: EntityTable<CustomBlock, 'id'>
+  menus!: EntityTable<Menu, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -89,6 +90,8 @@ export class MealMatrixDB extends Dexie {
     this.version(7).stores({ spices: 'id, name, updatedAt' })
     // v8: eigene Bausteine der Bauküche (auch aus Rezepten markiert).
     this.version(8).stores({ customBlocks: 'id, slot, recipeId, updatedAt' })
+    // v9: Menüs (Vorspeise + Hauptspeise verknüpft).
+    this.version(9).stores({ menus: 'id, starterRecipeId, mainRecipeId, updatedAt' })
   }
 }
 

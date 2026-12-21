@@ -146,3 +146,14 @@ Gerichte bestehen aus fünf Slots: **Basis, Protein, Gemüse, Sauce, Finish** (F
 ## Standard-Portionen
 
 Ein gemeinsamer Wert des Haushalts in der synchronisierten Tabelle `settings` (Zeile `household`, Dexie v4, remote `app_settings`; Zugriff über `src/db/preferences.ts`), einstellbar unter Optionen. Startwert für Bauküche (Entwurf übernimmt neue Werte einmal je Änderung über `baseServings`), neue Mahlzeiten im Planer, Rezeptansicht von Gerichten und Tafeln (Bausteine zeigen ihre Rezeptmenge) und neue Rezepte. Lesen über `useDefaultServings`.
+
+## Menüs: Vorspeise + Hauptspeise (`src/lib/menu.ts`)
+
+Erweiternde Schicht, Rezepte bleiben unverändert und abwärtskompatibel:
+
+- **Recipe.course** (`starter` | `main`, optional) und **Recipe.pairing** (`compatibleCourses`, `recommendedRecipeIds`, optional). Fehlt `course`, schätzt `classifyCourse` aus Typ und Tags (Salat, Suppe, Snack, Dip … = Vorspeise; Hauptgericht, Pasta, Burger, Schmorgericht … = Hauptspeise). Bausteine und unklare Rezepte lassen sich im Dialog manuell zuordnen („Alle Rezepte zeigen“).
+- **Menu** (Tabelle `menus`, Dexie v9, remote `menus`): `starterRecipeId`, `mainRecipeId`, `targetServings`, `dietMode` (`vegan` | `vegetarian` | `with-addons`, optional Auswahl je Gang), `timingMode` (`parallel` | `sequential` | `staged`), `starterOffsetMinutes`, `starterPrepAhead`, `notes`. Gelöschte Rezepte machen ein Menü „verwaist“ (`resolveMenu`), kein Absturz.
+- **Speiseplan:** Ein Menü belegt zwei normale `PlannedMeal`s im selben Slot mit `menuId` + `menuCourse`. Dadurch funktionieren Einkaufsliste (Skalierung je Gang mit `servings / recipe.servings`, Zusammenführen nach Name + Einheit), Vorrat und „Gekocht“ ohne Sonderfall. Der Planer zeigt beide als Klammer (gemeinsam kochen, skalieren, verschieben, entkoppeln); Mahlzeiten mit gelöschtem Menü gelten als entkoppelt.
+- **Timeline (`buildMenuTimeline`):** Schritt-, Add-on- und Zutaten-IDs bekommen ein Gang-Präfix (`v~`, `h~`); Add-on-Schritte nur für aktive Add-ons. Versatz je Modus (parallel = gleichzeitig fertig, nacheinander = Hauptspeise nach der Vorspeise, gestaffelt = Vorspeise 15 Min. vor Ende der Hauptspeise) plus zusätzliche `dependsOn`-Kanten für die Reihenfolge; das Ergebnis ist ein normales Rezept für `computeSchedule` und den Swimlane-Kochmodus. Zyklen werden geprüft.
+- **Konflikte (`detectMenuConflicts`):** überlappende Ofen-Schritte beider Gänge → Warnung mit Vorschlag für `starterOffsetMinutes` (Temperatur aus „200 °C“ im Text; bei ≤ 20 °C Unterschied nur Hinweis), mehr als vier gleichzeitige Herd-Schritte → Warnung. Diät-Prüfung (`checkMenuDiet`): veganes Menü mit vegetarischem Gang, uneinheitliche Add-ons.
+- Routen: `#/recipes/menu`, `#/recipes/menu/:id`, `#/recipes/menu/:id/cook`.

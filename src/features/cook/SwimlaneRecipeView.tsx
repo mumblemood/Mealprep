@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, BellOff, Clock, Pause, Play, RotateCcw, Snowflake, Zap } from 'lucide-react'
 import type { Recipe } from '../../types'
@@ -40,9 +40,15 @@ interface ViewProps {
   recipe: Recipe
   stock: Map<string, { name: string; unit: string; portionsAvailable: number }>
   presets: CookPresets
+  /** Zurück-Ziel (Standard: Rezept-Detailansicht). */
+  onBack?: () => void
+  /** Überschrift über dem Namen (Standard: „Kochmodus“). */
+  kicker?: string
+  /** Zusätzliche Inhalte unter dem Kopf, z. B. der Menü-Umschalter. */
+  header?: ReactNode
 }
 
-export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
+export function SwimlaneRecipeView({ recipe, stock, presets, onBack, kicker = 'Kochmodus', header }: ViewProps) {
   const bases = recipe.usablePrepBases.map((b) => {
     const item = stock.get(b.prepItemId)
     const need = b.unitsPerServing * recipe.servings
@@ -81,15 +87,18 @@ export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
   return (
     <article className="space-y-4">
       <div className="flex items-center gap-2">
-        <IconButton label="Zurück zum Rezept" onClick={() => navigate('recipes', recipe.id)} className="-ml-2">
+        <IconButton label={onBack ? 'Zurück' : 'Zurück zum Rezept'} onClick={onBack ?? (() => navigate('recipes', recipe.id))} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-green-800">Kochmodus</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-green-800">{kicker}</p>
           <h2 className="truncate text-xl font-semibold leading-tight">{recipe.name}</h2>
         </div>
       </div>
 
+      {header}
+
+      {(bases.length > 0 || recipe.optionalAddons.length > 0) && (
       <section className="space-y-1 rounded-2xl border border-stone-200 bg-white p-3">
         {bases.length > 0 && (
           <Switch
@@ -109,6 +118,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
           <Switch checked={showAddons} onChange={setShowAddons} label="Add-ons anzeigen" hint={recipe.optionalAddons.map((a) => a.name).join(', ')} />
         )}
       </section>
+      )}
 
       <div className="sticky top-14 z-10 -mx-4 border-b border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur">
       <section className="flex items-center gap-3">

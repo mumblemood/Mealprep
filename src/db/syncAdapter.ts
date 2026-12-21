@@ -1,6 +1,6 @@
 import type { PullResult, SyncAdapter, SyncConfig, SyncTableName, SyncTables } from '../types'
 
-export const SYNC_TABLES: SyncTableName[] = ['prepItems', 'recipes', 'plannedMeals', 'shoppingChecks', 'stockBatches', 'savedCombos', 'shoppingExtras', 'settings', 'stockMovements', 'favorites', 'members', 'spices', 'customBlocks']
+export const SYNC_TABLES: SyncTableName[] = ['prepItems', 'recipes', 'plannedMeals', 'shoppingChecks', 'stockBatches', 'savedCombos', 'shoppingExtras', 'settings', 'stockMovements', 'favorites', 'members', 'spices', 'customBlocks', 'menus']
 
 const REMOTE_TABLE: Record<SyncTableName, string> = {
   prepItems: 'prep_items',
@@ -16,6 +16,7 @@ const REMOTE_TABLE: Record<SyncTableName, string> = {
   members: 'household_members',
   spices: 'spice_rack',
   customBlocks: 'custom_blocks',
+  menus: 'menus',
 }
 
 export const emptyTables = (): SyncTables => ({
@@ -32,6 +33,7 @@ export const emptyTables = (): SyncTables => ({
   members: [],
   spices: [],
   customBlocks: [],
+  menus: [],
 })
 
 /**
