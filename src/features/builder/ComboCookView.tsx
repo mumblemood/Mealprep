@@ -1,6 +1,5 @@
 import { ArrowLeft, BookOpen, Check, Pause, Play, RotateCcw } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
-import { BUILDING_BLOCKS } from '../../seed/modules'
 import { pickedBlocks } from '../../lib/combo'
 import { comboCookPlan, type ComboCookStep } from '../../lib/comboCook'
 import { encodeCombo, type ComboState } from '../../lib/comboShare'
@@ -8,10 +7,11 @@ import { navigate } from '../../lib/useHashRoute'
 import { StepTimerControl } from '../cook/StepTimerControl'
 import { useCookSession, type CookSession } from '../cook/useCookSession'
 import { useBlockRecipes } from './useBlockRecipes'
+import { useBlockCatalog } from './useBlockCatalog'
 
 /** Koch-Modus: Schritte nach Parallelität gruppiert, mit synchronisierten Timern. */
 export function ComboCookView({ state }: { state: ComboState }) {
-  const blocks = pickedBlocks(state.picks, BUILDING_BLOCKS)
+  const blocks = pickedBlocks(state.picks, useBlockCatalog())
   const plan = comboCookPlan(blocks, state.servings, state.focus)
   const session = useCookSession()
   const running = session.started

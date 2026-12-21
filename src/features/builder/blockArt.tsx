@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { BuildingBlock } from '../../types'
+import type { BlockArtChoice, BuildingBlock, PieceKind, SauceKind } from '../../types'
 
 /**
  * Illustrationen der Bausteine: jedes Lebensmittel als kleines, „freigestelltes“
@@ -7,20 +7,9 @@ import type { BuildingBlock } from '../../types'
  * Kartenbilder in der Auswahl und die Teller-Vorschau.
  */
 
-export type PieceKind =
-  | 'grain' | 'quinoa' | 'bulgur' | 'chickpea' | 'bean' | 'lentil' | 'pea' | 'kernel' | 'aril'
-  | 'tofu' | 'tempeh' | 'feta' | 'egg' | 'salmon' | 'chicken'
-  | 'wedge' | 'potato' | 'noodle' | 'soba' | 'wrap'
-  | 'leaf' | 'spinach' | 'broccoli' | 'cauliflower' | 'cucumber' | 'zucchini' | 'tomato' | 'avocado'
-  | 'pepper' | 'cabbage' | 'carrot' | 'kimchi'
-  | 'sesame' | 'walnut' | 'pumpkinseed' | 'onion' | 'zaatar' | 'chili' | 'herb' | 'lime'
+export type { PieceKind, SauceKind } from '../../types'
 
-export type SauceKind = 'smooth' | 'herby' | 'chunky' | 'glaze' | 'creamy'
-
-interface Art {
-  piece?: PieceKind
-  sauce?: SauceKind
-}
+type Art = BlockArtChoice
 
 const ART: Record<string, Art> = {
   'b-jasminreis': { piece: 'grain' },
@@ -76,7 +65,7 @@ const ART: Record<string, Art> = {
 }
 
 export function artFor(block: BuildingBlock): Art {
-  return ART[block.id] ?? (block.slot === 'sauce' ? { sauce: 'smooth' } : { piece: block.slot === 'base' ? 'grain' : 'pea' })
+  return ART[block.id] ?? block.art ?? (block.slot === 'sauce' ? { sauce: 'smooth' } : { piece: block.slot === 'base' ? 'grain' : 'pea' })
 }
 
 // ---------------------------------------------------------------------------

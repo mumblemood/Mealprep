@@ -5,7 +5,6 @@ import { db } from '../../db'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { TextInput } from '../../components/ui/Field'
-import { BUILDING_BLOCKS } from '../../seed/modules'
 import { SLOT_LABELS, type ComboPicks } from '../../types'
 import { catalogForDiet, fridgeSuggestions, fridgeTagOptions, normalizeTag, pickedBlocks } from '../../lib/combo'
 import { recipesByPrepItem } from '../../lib/baukasten'
@@ -15,8 +14,8 @@ import { daysText } from '../vault/stockUi'
 import { MatchBadge } from './MatchBadge'
 import { PlatePreview } from './PlatePreview'
 import type { ComboDraft } from './useComboDraft'
+import { useBlockCatalog } from './useBlockCatalog'
 
-const C = BUILDING_BLOCKS
 const KEY = 'baukueche.fridge'
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -30,6 +29,7 @@ function loadTags(): string[] {
 
 /** Kühlschrank-Radar: vorhandene Reste antippen → passende Kombis mit 1–2 Ergänzungen. */
 export function FridgeRadar({ draft, onUse }: { draft: ComboDraft; onUse: (picks: ComboPicks) => void }) {
+  const C = useBlockCatalog()
   const [tags, setTagsState] = useState<string[]>(loadTags)
   const [custom, setCustom] = useState('')
   const setTags = (next: string[]) => {
@@ -41,13 +41,13 @@ export function FridgeRadar({ draft, onUse }: { draft: ComboDraft; onUse: (picks
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [], [])
   const batches = useLiveQuery(() => db.stockBatches.toArray(), [], [])
   const recipes = useLiveQuery(() => db.recipes.toArray(), [], [])
-  const stock = useMemo(() => radarStock(batches, new Map(prepItems.map((p) => [p.id, p])), C), [batches, prepItems])
+  const stock = useMemo(() => radarStock(batches, new Map(prepItems.map((p) => [p.id, p])), C), [batches, prepItems, C])
   const stockTags = useMemo(() => [...new Set(stock.flatMap((s) => s.tags))], [stock])
   const urgentTags = useMemo(() => urgentRadarTags(stock), [stock])
   const recipesFor = useMemo(() => recipesByPrepItem(recipes), [recipes])
   const addTags = (more: readonly string[]) => setTags([...new Set([...tags, ...more])])
   const options = fridgeTagOptions(C)
-  const suggestions = useMemo(() => fridgeSuggestions(tags, catalogForDiet(C, draft.diet ?? 'all'), draft.spice), [tags, draft.spice, draft.diet])
+  const suggestions = useMemo(() => fridgeSuggestions(tags, catalogForDiet(C, draft.diet ?? 'all'), draft.spice), [tags, draft.spice, draft.diet, C])
 
   return (
     <div className="space-y-5">

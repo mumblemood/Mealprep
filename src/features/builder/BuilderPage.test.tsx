@@ -101,4 +101,18 @@ describe('BuilderPage', () => {
     expect(screen.getByRole('option', { name: /Ofen-Feta/ })).toBeTruthy()
     expect(screen.queryByRole('option', { name: /Ofen-Lachs/ })).toBeNull()
   })
+
+  it('legt einen eigenen Baustein an und setzt ihn auf den Teller', async () => {
+    await db.open()
+    render(<BuilderPage params={[]} />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Eigener Baustein' })[1]!)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Räuchertofu' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Tofu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Baustein anlegen' }))
+    await screen.findByRole('heading', { name: /Protein\s*Räuchertofu/ })
+    expect(screen.getByRole('option', { name: /Räuchertofu/ })).toBeTruthy()
+    const [saved] = await db.customBlocks.toArray()
+    expect(saved).toMatchObject({ slot: 'protein', name: 'Räuchertofu', art: { piece: 'tofu' } })
+    await db.customBlocks.clear()
+  })
 })

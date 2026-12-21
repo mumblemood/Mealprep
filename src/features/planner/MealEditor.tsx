@@ -8,7 +8,7 @@ import { allocatePrep } from '../../lib/planning'
 import { pickedBlocks } from '../../lib/combo'
 import { encodeCombo } from '../../lib/comboShare'
 import { navigate } from '../../lib/useHashRoute'
-import { BUILDING_BLOCKS } from '../../seed/modules'
+import { useBlockCatalog } from '../builder/useBlockCatalog'
 import { PlatePreview } from '../builder/PlatePreview'
 import { lastPlannedDates } from '../../lib/recipeSearch'
 import { minutesSavedWithPrepBases } from '../../lib/schedule'
@@ -120,7 +120,8 @@ function CustomMealEditor({ draft, isNew, onDone, onCancel }: Pick<Props, 'draft
 function ComboMealEditor({ draft, onDone }: Pick<Props, 'draft' | 'onDone'>) {
   const [servings, setServings] = useState(draft.servings)
   const combo = draft.combo!
-  const blocks = pickedBlocks(combo.picks, BUILDING_BLOCKS)
+  const catalog = useBlockCatalog()
+  const blocks = pickedBlocks(combo.picks, catalog)
   const format = blocks.find((b) => b.slot === 'base')?.format ?? 'bowl'
   return (
     <div className="space-y-4">
