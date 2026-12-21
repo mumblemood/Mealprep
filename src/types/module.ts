@@ -125,6 +125,8 @@ export interface BuildingBlock {
   format?: DishFormat
   /** Optionaler Verweis auf einen vorgekochten Baustein im Vorrat. */
   prepItemId?: ID
+  /** Rezept, das zeigt, wie der Baustein von Grund auf zubereitet wird. */
+  recipeId?: ID
 }
 
 export type ComboPicks = Partial<Record<Slot, ID>>

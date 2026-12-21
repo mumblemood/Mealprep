@@ -1,6 +1,7 @@
 import { sameTags, tidyRecipeTags } from '../lib/recipeTags'
 import { guessRecipeKind } from '../lib/recipeKind'
 import { createTafelRecipes } from '../seed/tafel'
+import { createBlockRecipes } from '../seed/blockRecipes'
 import { createInitialPrepItems, createInitialRecipes } from '../seed/initialData'
 import { createBaukastenPrepItems, createBaukastenRecipes } from '../seed/baukasten'
 import type { MealMatrixDB } from './database'
@@ -121,6 +122,26 @@ export async function seedTafelIfNeeded(db: MealMatrixDB, today: Date = new Date
     const fresh = recipes.filter((_, n) => !existing[n])
     await db.recipes.bulkAdd(fresh)
     await db.meta.put({ key: TAFEL_META_KEY, value: today.toISOString() })
+    return fresh.length
+  })
+}
+
+export const BLOCK_RECIPES_META_KEY = 'seededBlockRecipes'
+
+/**
+ * Ergänzt einmalig die Rezepte der aufwendigeren Bauküche-Bausteine (Saucen,
+ * Röst-Proteine, Pickles …), auch in bestehenden Datenbanken. Vorhandene IDs
+ * – auch gelöschte oder per Sync angekommene – bleiben unangetastet.
+ * @returns Anzahl neu angelegter Rezepte.
+ */
+export async function seedBlockRecipesIfNeeded(db: MealMatrixDB, today: Date = new Date()): Promise<number> {
+  return db.transaction('rw', [db.recipes, db.meta], async () => {
+    if (await db.meta.get(BLOCK_RECIPES_META_KEY)) return 0
+    const recipes = asSeed(createBlockRecipes(today))
+    const existing = await db.recipes.bulkGet(recipes.map((r) => r.id))
+    const fresh = recipes.filter((_, n) => !existing[n])
+    await db.recipes.bulkAdd(fresh)
+    await db.meta.put({ key: BLOCK_RECIPES_META_KEY, value: today.toISOString() })
     return fresh.length
   })
 }

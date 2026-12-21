@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
-import { classifyRecipeKindsIfNeeded, SEED_UPDATED_AT, seedBaukastenIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
+import { BLOCK_RECIPE_IDS, createBlockRecipes } from '../seed/blockRecipes'
+import { classifyRecipeKindsIfNeeded, SEED_UPDATED_AT, seedBaukastenIfNeeded, seedBlockRecipesIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
 import { TAFEL_RECIPE_IDS } from '../seed/tafel'
 import { BAUKASTEN_PREP_IDS, BAUKASTEN_RECIPE_IDS, createBaukastenRecipes } from '../seed/baukasten'
 import { createSnapshot, isSnapshot, mergeTables } from './snapshot'
@@ -36,6 +37,7 @@ describe('Seed auf einem neuen Haushaltsgerät', () => {
     await seedIfNeeded(db)
     await seedBaukastenIfNeeded(db)
     await seedTafelIfNeeded(db)
+    await seedBlockRecipesIfNeeded(db)
     await tidyRecipeTagsIfNeeded(db)
     await classifyRecipeKindsIfNeeded(db)
     const recipes = await db.recipes.toArray()
@@ -164,5 +166,18 @@ describe('seedTafelIfNeeded', () => {
     expect(raclette?.components?.map((c) => c.recipeId)).toEqual([TAFEL_RECIPE_IDS.pellkartoffeln, TAFEL_RECIPE_IDS.kraeuterquark])
     await db.recipes.delete(TAFEL_RECIPE_IDS.raclette)
     expect(await seedTafelIfNeeded(db)).toBe(0)
+  })
+})
+
+describe('seedBlockRecipesIfNeeded', () => {
+  it('legt die Baustein-Rezepte einmalig an und lässt vorhandene IDs in Ruhe', async () => {
+    const mine = { ...createBlockRecipes()[0]!, name: 'Meine Kichererbsen' }
+    await db.recipes.put(mine)
+    const total = createBlockRecipes().length
+    expect(await seedBlockRecipesIfNeeded(db)).toBe(total - 1)
+    expect((await db.recipes.get(mine.id))?.name).toBe('Meine Kichererbsen')
+    expect((await db.recipes.get(BLOCK_RECIPE_IDS.chimichurri))?.kind).toBe('component')
+    await db.recipes.delete(BLOCK_RECIPE_IDS.chimichurri)
+    expect(await seedBlockRecipesIfNeeded(db)).toBe(0)
   })
 })
