@@ -10,7 +10,7 @@ import { newId } from '../../lib/ids'
 import { formatDay, formatWeekday } from '../../lib/week'
 import { MEAL_SLOT_LABELS, type MealSlot } from '../../types'
 import { slotForHour } from '../../lib/mealSlots'
-import { useEnabledMealSlots } from '../settings/useMealSlots'
+import { useMealSlots } from '../settings/useMealSlots'
 import type { ComboDraft } from './useComboDraft'
 
 interface Props {
@@ -25,7 +25,7 @@ export function PlanComboSheet({ draft, suggestion, onClose, onPlanned }: Props)
   const today = new Date()
   const days = Array.from({ length: 14 }, (_, i) => toISODate(addDays(today, i)))
   const [date, setDate] = useState(days[0]!)
-  const slots = useEnabledMealSlots()
+  const slots = useMealSlots()
   const [picked, setSlot] = useState<MealSlot | null>(null)
   // Vorauswahl nach Uhrzeit, sobald die zugeschalteten Mahlzeiten geladen sind
   const slot = picked ?? slotForHour(today.getHours(), slots)

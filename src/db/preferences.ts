@@ -1,6 +1,6 @@
 import { HOUSEHOLD_SETTINGS_ID, type AppSettings, type MealSlot } from '../types'
 import { nowISO } from '../lib/dates'
-import { normalizeExtraSlots } from '../lib/mealSlots'
+import { normalizeExtraSlots, resolveMealSlots, toggleSlot } from '../lib/mealSlots'
 import type { MealMatrixDB } from './database'
 import { db as defaultDb } from './database'
 
@@ -30,20 +30,21 @@ export async function setDefaultServings(n: number, db: MealMatrixDB = defaultDb
   return value
 }
 
-/** Zugeschaltete Mahlzeiten (Frühstück, Snack) – für alle Geräte im Haushalt. */
-export async function getExtraMealSlots(db: MealMatrixDB = defaultDb): Promise<MealSlot[]> {
-  return normalizeExtraSlots((await getHouseholdSettings(db))?.extraMealSlots)
+/** Eingeschaltete Mahlzeiten im Planer – für alle Geräte im Haushalt. */
+export async function getMealSlots(db: MealMatrixDB = defaultDb): Promise<MealSlot[]> {
+  return resolveMealSlots(await getHouseholdSettings(db))
 }
 
-export async function setExtraMealSlot(slot: MealSlot, enabled: boolean, db: MealMatrixDB = defaultDb): Promise<MealSlot[]> {
+/** Schaltet eine Mahlzeit um; die letzte eingeschaltete bleibt an. */
+export async function setMealSlot(slot: MealSlot, enabled: boolean, db: MealMatrixDB = defaultDb): Promise<MealSlot[]> {
   const current = await getHouseholdSettings(db)
-  const now = normalizeExtraSlots(current?.extraMealSlots).filter((s) => s !== slot)
-  const next = normalizeExtraSlots(enabled ? [...now, slot] : now)
+  const next = toggleSlot(resolveMealSlots(current), slot, enabled)
   await db.settings.put({
     ...current,
     id: HOUSEHOLD_SETTINGS_ID,
     defaultServings: current?.defaultServings ?? FALLBACK_SERVINGS,
-    extraMealSlots: next,
+    mealSlots: next,
+    extraMealSlots: normalizeExtraSlots(next),
     updatedAt: nowISO(),
   })
   return next

@@ -12,14 +12,17 @@ beforeEach(async () => {
 afterEach(cleanup)
 
 describe('WeekPlanner', () => {
-  it('zeigt Frühstück und Snack erst, wenn sie zugeschaltet sind', async () => {
-    const { setExtraMealSlot } = await import('../../db/preferences')
+  it('zeigt nur die eingeschalteten Mahlzeiten', async () => {
+    const { setMealSlot } = await import('../../db/preferences')
     render(<WeekPlanner params={['2026-12-14']} />)
     expect(await screen.findAllByRole('button', { name: 'Mittag' })).toHaveLength(7)
     expect(screen.queryAllByRole('button', { name: 'Frühstück' })).toHaveLength(0)
-    await setExtraMealSlot('breakfast', true)
+    await setMealSlot('breakfast', true)
     expect(await screen.findAllByRole('button', { name: 'Frühstück' })).toHaveLength(7)
     expect(screen.queryAllByRole('button', { name: 'Snack' })).toHaveLength(0)
+    await setMealSlot('lunch', false)
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Mittag' })).toHaveLength(0))
+    expect(screen.getAllByRole('button', { name: 'Abend' })).toHaveLength(7)
   })
 
   it('plant eine Mahlzeit mit Baukasten-Basis und Add-on ein', async () => {

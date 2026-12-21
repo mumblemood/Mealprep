@@ -58,10 +58,10 @@ export interface BatchConsumption {
 /** Alle Mahlzeiten in Tagesreihenfolge. */
 export const MEAL_SLOTS: MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner']
 
-/** Immer sichtbar im Planer. */
+/** Standardmäßig im Planer eingeschaltet. */
 export const CORE_MEAL_SLOTS: MealSlot[] = ['lunch', 'dinner']
 
-/** Im Haushalt zuschaltbar (Einstellungen). */
+/** Standardmäßig ausgeschaltet. */
 export const OPTIONAL_MEAL_SLOTS: MealSlot[] = ['breakfast', 'snack']
 
 /** Momentaufnahme eines Baukasten-Tellers in der Wochenplanung. */
