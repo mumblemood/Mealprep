@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
+import { absorbBaukastenOriginals } from './baukastenMerge'
 import { BLOCK_RECIPE_IDS, createBlockRecipes } from '../seed/blockRecipes'
 import { classifyRecipeKindsIfNeeded, SEED_UPDATED_AT, seedBaukastenIfNeeded, seedBlockRecipesIfNeeded, seedIfNeeded, seedTafelIfNeeded, tagVegetarianAndSourcesIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
 import { TAFEL_RECIPE_IDS } from '../seed/tafel'
@@ -205,5 +206,33 @@ describe('tagVegetarianAndSourcesIfNeeded', () => {
     expect(own?.tags).toEqual(['Suppe', 'Vegetarisch'])
     expect(own?.source).toBeUndefined()
     expect(await tagVegetarianAndSourcesIfNeeded(db)).toBe(0)
+  })
+})
+
+describe('absorbBaukastenOriginals', () => {
+  it('lässt Baukasten-Rezepte im Cookwell-Original aufgehen und hängt Verweise um', async () => {
+    await seedBaukastenIfNeeded(db)
+    const bkId = BAUKASTEN_RECIPE_IDS.teriyaki
+    const cwId = 'cw-teriyaki-chicken-and-cucumber-rice-bowl'
+    const at = '2026-12-01T10:00:00.000Z'
+    await db.recipes.put({
+      id: cwId, name: 'Teriyaki-Hähnchen mit Gurken-Reis-Bowl', description: '', baseDiet: 'vegetarian', servings: 2, tags: ['Cookwell'],
+      ingredients: [{ id: 'i0', name: 'Jasminreis', amount: 150, unit: 'g', category: 'Trockenvorrat' }],
+      optionalAddons: [], usablePrepBases: [], steps: [], updatedAt: at,
+    })
+    await db.plannedMeals.put({ id: 'm1', date: '2026-12-22', slot: 'dinner', recipeId: bkId, servings: 2, addonSelections: [{ addonId: 'bt-addon-haehnchen', servings: 1 }], usePrepBase: true, updatedAt: at })
+    await db.favorites.put({ id: `markus:${bkId}`, person: 'Markus', recipeId: bkId, favorite: true, updatedAt: at })
+
+    expect(await absorbBaukastenOriginals(db, new Date('2026-12-21T21:00:00.000Z'))).toBe(1)
+    expect((await db.recipes.get(bkId))?.deletedAt).toBeTruthy()
+    const cw = await db.recipes.get(cwId)
+    expect(cw?.usablePrepBases.map((b) => b.prepItemId)).toEqual([BAUKASTEN_PREP_IDS.jasminreis, BAUKASTEN_PREP_IDS.teriyaki])
+    expect(cw?.ingredients[0]?.coveredByPrepBaseId).toBe(BAUKASTEN_PREP_IDS.jasminreis)
+    expect(await db.plannedMeals.get('m1')).toMatchObject({ recipeId: cwId, addonSelections: [], usePrepBase: true })
+    expect(await db.favorites.get(`markus:${cwId}`)).toMatchObject({ recipeId: cwId, favorite: true })
+    expect((await db.favorites.get(`markus:${bkId}`))?.deletedAt).toBeTruthy()
+    // ohne Original passiert nichts, zweiter Lauf ist ein No-op
+    expect((await db.recipes.get(BAUKASTEN_RECIPE_IDS.fajita))?.deletedAt).toBeUndefined()
+    expect(await absorbBaukastenOriginals(db)).toBe(0)
   })
 })

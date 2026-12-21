@@ -22,6 +22,7 @@ import { recomputeStock } from './stockAggregate'
 import { getPersonName, myFavoriteIds, setDeviceFavorite, setMyFavorite, withFavorites } from './person'
 import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
 import { withVegetarianTag } from '../lib/recipeTags'
+import { absorbBaukastenOriginals } from './baukastenMerge'
 
 /** Nur nicht gelöschte Einträge (Soft-Delete für den Sync). */
 export const isActive = (row: { deletedAt?: string }) => !row.deletedAt
@@ -319,13 +320,16 @@ export async function importRecipes(
   db: MealMatrixDB = defaultDb,
   images: Record<string, string> = {},
 ): Promise<ImportPlan> {
-  return db.transaction('rw', db.recipes, async () => {
+  const result = await db.transaction('rw', db.recipes, async () => {
     const tidied = recipes.map((r) => ({ ...r, tags: withVegetarianTag(r.tags) }))
     const plan = planRecipeImport(await db.recipes.toArray(), tidied, images)
     const now = nowISO()
     await db.recipes.bulkPut(plan.save.map(({ deletedAt: _d, ...r }) => ({ ...r, updatedAt: now })))
     return plan
   })
+  // Importierte Cookwell-Originale nehmen ihr Baukasten-Rezept sofort auf.
+  await absorbBaukastenOriginals(db)
+  return result
 }
 
 // ---------- Wochenplan ----------
