@@ -108,3 +108,28 @@ describe('Vorschläge und Küchen-Kacheln', () => {
     expect(cuisinePreviews(all).has(tagKey('Indisch'))).toBe(false)
   })
 })
+
+describe('Filter nach Quelle / Autor', () => {
+  const ethan1 = recipe('cw-a', ['Cookwell'], { description: 'A. Quelle: Ethan Chlebowski, https://app.cookwell.com/recipe/a' })
+  const ethan2 = recipe('cw-b', ['Cookwell'], { description: 'B. Quelle: Ethan Chlebowski, https://app.cookwell.com/recipe/b' })
+  const bk = recipe('recipe-bk-x', ['Baukasten'], { source: { name: 'Ethan Chlebowski (Cookwell)' } })
+  const tim = recipe('bme-menemen', ['Brot mit Ei'], { description: 'Quelle: Brot mit Ei (Tim Armann), https://www.youtube.com/watch?v=x' })
+  const none = recipe('ohne', [])
+  const list = [ethan1, ethan2, bk, tim, none]
+  const fs = buildFacets(list)
+
+  it('baut je Autor eine Facette mit der häufigsten Schreibweise, meiste zuerst', () => {
+    const sources = fs.filter((f) => f.group === 'quelle')
+    expect(sources.map((f) => f.label)).toEqual(['Ethan Chlebowski', 'Brot mit Ei (Tim Armann)', 'Ohne Quelle'])
+    expect(sources[0]?.aliases).toEqual(expect.arrayContaining(['Ethan Chlebowski (Cookwell)', 'Cookwell']))
+    expect(fs.some((f) => f.key === tagKey('Cookwell'))).toBe(false)
+  })
+
+  it('filtert nach Autor und findet ihn über die Suche', () => {
+    const ethan = fs.find((f) => f.label === 'Ethan Chlebowski')!
+    const { recipes, counts } = filterRecipes(list, fs, [ethan.key], '', ctx)
+    expect(recipes.map((r) => r.id).sort()).toEqual(['cw-a', 'cw-b', 'recipe-bk-x'])
+    expect(counts.get('quelle:ohne')).toBe(1)
+    expect(suggestFacets('tim', fs, counts, []).map((f) => f.label)).toContain('Brot mit Ei (Tim Armann)')
+  })
+})

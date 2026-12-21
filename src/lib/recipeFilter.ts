@@ -1,7 +1,7 @@
 import type { Recipe, RecipeKind } from '../types'
 import { recipeKind, shuffleRank, type SortMode } from './recipeKind'
 import { normalizeSearch, recipeMatchScore } from './recipeSearch'
-import { hasSource } from './recipeSource'
+import { recipeSource, sourceAuthorKey } from './recipeSource'
 import { nominalDuration } from './recipeValidation'
 import { CUISINES, TAG_GROUPS, tagDef, type TagGroupId } from './recipeTags'
 
@@ -34,7 +34,7 @@ export const GROUP_LABELS: Record<FacetGroupId, string> = {
   art: 'Gerichtart',
   zubereitung: 'Zubereitung',
   eigenschaft: 'Eigenschaften',
-  quelle: 'Quelle',
+  quelle: 'Quelle / Autor',
   diaet: 'Ernährung',
   zeit: 'Zeit',
   favorit: 'Favoriten',
@@ -59,19 +59,56 @@ export const QUICK_FACET_KEYS = ['tag:Vegetarisch', 'diaet:vegan', 'zeit:20', 'v
 
 export const tagKey = (tag: string) => `tag:${tag}`
 
+/** Facetten-Schlüssel der Quelle (Autor) eines Rezepts, z. B. `quelle:life by mike g`. */
+export function sourceFacetKey(recipe: Pick<Recipe, 'source' | 'description'>): string | undefined {
+  const name = recipeSource(recipe)?.name
+  const key = name ? sourceAuthorKey(name) : ''
+  return key ? `quelle:${key}` : undefined
+}
+
+/**
+ * Facetten je Quelle/Autor aus den Quellenangaben der Rezepte, meiste Rezepte
+ * zuerst. Angezeigt wird die häufigste Schreibweise; die alten Quellen-Tags
+ * (Cookwell, Mike G …) der Rezepte dienen als Suchbegriffe und Symbol.
+ */
+function sourceFacets(recipes: readonly Recipe[]): Facet[] {
+  const groups = new Map<string, { n: number; labels: Map<string, number>; tags: Set<string> }>()
+  for (const r of recipes) {
+    const name = recipeSource(r)?.name
+    const key = sourceFacetKey(r)
+    if (!name || !key) continue
+    const g = groups.get(key) ?? { n: 0, labels: new Map(), tags: new Set() }
+    g.n++
+    g.labels.set(name, (g.labels.get(name) ?? 0) + 1)
+    for (const t of r.tags) if (tagDef(t)?.group === 'quelle') g.tags.add(t)
+    groups.set(key, g)
+  }
+  return [...groups]
+    .sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0], 'de'))
+    .map(([key, g]) => {
+      const labels = [...g.labels].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)
+      const label = labels[0]?.[0] ?? key
+      const tags = [...g.tags]
+      const emoji = tags.map((t) => tagDef(t)?.emoji).find((e) => e && e !== '▶️') ?? '📖'
+      return { key, group: 'quelle' as const, label, emoji, aliases: [...labels.map(([l]) => l).filter((l) => l !== label), ...tags] }
+    })
+}
+
 /**
  * Alle Facetten für einen Rezeptbestand: feste Facetten, alle bekannten Tags
  * (auch ohne Treffer, damit Küchen-Kacheln stabil stehen) und unbekannte Tags
  * aus den Rezepten unter „Weitere Tags“.
  */
 export function buildFacets(recipes: readonly Recipe[]): Facet[] {
-  const facets = [...STATIC_FACETS]
+  const facets = STATIC_FACETS.filter((f) => f.key !== NO_SOURCE_KEY)
   const known = new Set<string>()
   for (const g of TAG_GROUPS)
     for (const d of g.tags) {
       known.add(d.tag)
-      facets.push({ key: tagKey(d.tag), group: g.id, label: d.tag, emoji: d.emoji, aliases: d.aliases ?? [] })
+      // Quellen kommen aus den Quellenangaben (s. u.), nicht aus den alten Quellen-Tags.
+      if (g.id !== 'quelle') facets.push({ key: tagKey(d.tag), group: g.id, label: d.tag, emoji: d.emoji, aliases: d.aliases ?? [] })
     }
+  facets.push(...sourceFacets(recipes), ...STATIC_FACETS.filter((f) => f.key === NO_SOURCE_KEY))
   const extra = new Map<string, number>()
   for (const r of recipes) for (const t of r.tags) if (!known.has(t)) extra.set(t, (extra.get(t) ?? 0) + 1)
   for (const [t] of [...extra].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')))
@@ -87,7 +124,8 @@ export function recipeFacetKeys(recipe: Recipe, ctx: FilterContext): Set<string>
   if (minutes > 0 && minutes <= 20) keys.add('zeit:20')
   if (minutes > 0 && minutes <= 45) keys.add('zeit:45')
   if (recipe.favorite) keys.add('fav')
-  if (!hasSource(recipe)) keys.add(NO_SOURCE_KEY)
+  const source = sourceFacetKey(recipe)
+  keys.add(source ?? NO_SOURCE_KEY)
   if (recipe.usablePrepBases.some((b) => (ctx.stock.get(b.prepItemId) ?? 0) >= b.unitsPerServing)) keys.add('vorrat')
   return keys
 }
