@@ -7,7 +7,7 @@ import { Switch } from '../../components/ui/Switch'
 import { db } from '../../db'
 import { computeSchedule } from '../../lib/schedule'
 import { formatClock } from '../../lib/timers'
-import { navigate } from '../../lib/useHashRoute'
+import { navigateBack } from '../../lib/useHashRoute'
 import { formatAmount } from '../recipes/listUtils'
 import { StepCard } from './StepCard'
 import { SwimlaneTimeline } from './SwimlaneTimeline'
@@ -91,7 +91,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets, onBack, kicker = 'K
   return (
     <article className="space-y-4">
       <div className="flex items-center gap-2">
-        <IconButton label={onBack ? 'Zurück' : 'Zurück zum Rezept'} onClick={onBack ?? (() => navigate('recipes', recipe.id))} className="-ml-2">
+        <IconButton label={onBack ? 'Zurück' : 'Zurück zum Rezept'} onClick={onBack ?? (() => navigateBack('recipes', recipe.id))} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
         <div className="min-w-0 flex-1">

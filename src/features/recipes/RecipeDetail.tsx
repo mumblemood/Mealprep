@@ -10,7 +10,7 @@ import { downloadJson, slugify } from '../../lib/download'
 import { newId } from '../../lib/ids'
 import { nominalDuration } from '../../lib/recipeValidation'
 import { descriptionWithoutSource, recipeSource } from '../../lib/recipeSource'
-import { navigate } from '../../lib/useHashRoute'
+import { navigate, navigateBack } from '../../lib/useHashRoute'
 import { DietBadge } from './DietBadge'
 import { RecipeImage } from './RecipeImage'
 import { LinkifiedText } from '../../components/ui/LinkifiedText'
@@ -67,7 +67,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
   return (
     <article className="space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <IconButton label="Zurück" onClick={() => navigate('recipes')} className="-ml-2">
+        <IconButton label="Zurück" onClick={() => navigateBack('recipes')} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
         <div className="flex gap-1">
