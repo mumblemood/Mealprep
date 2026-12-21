@@ -5,3 +5,4 @@ export { createSyncAdapter, hasSupabaseConfig, LocalSyncAdapter, SupabaseSyncAda
 export { deleteCombo, listSavedCombos, saveCombo } from './combos'
 export { getPersonName, listHouseholdNames, setPersonName } from './person'
 export { ensureMembership, leaveHousehold, listHouseholdMembers, type MemberView } from './members'
+export { addRestockToShopping, addSpices, deleteSpice, editSpice, listSpices, setSpiceStock, type AddSpicesResult } from './spices'

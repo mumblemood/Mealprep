@@ -24,9 +24,10 @@ import { IntakeForm } from './IntakeForm'
 import { PrepItemCard } from './PrepItemCard'
 import { emptyPrepItem, PrepItemForm } from './PrepItemForm'
 import { StockOverview } from './StockOverview'
+import { SpiceRack } from '../spices/SpiceRack'
 import { ChipRow, formatQty } from './stockUi'
 
-type View = 'items' | 'locations'
+type View = 'items' | 'locations' | 'spices'
 type KindFilter = 'all' | StockKind
 type StatusFilter = 'all' | ShelfStatus | 'empty'
 type Editing =
@@ -135,11 +136,12 @@ export function PrepVault() {
         </section>
       )}
 
-      <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-stone-200 p-1" role="tablist" aria-label="Ansicht">
+      <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-stone-200 p-1" role="tablist" aria-label="Ansicht">
         {(
           [
             ['items', 'Lebensmittel'],
             ['locations', 'Lagerorte'],
+            ['spices', 'Gewürzregal'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -155,65 +157,71 @@ export function PrepVault() {
         ))}
       </div>
 
-      <ChipRow<KindFilter>
-        label="Nach Art filtern"
-        value={kind}
-        onChange={setKind}
-        options={[
-          { id: 'all', label: 'Alles' },
-          { id: 'prep', label: 'Baukasten' },
-          { id: 'product', label: 'Produkte' },
-        ]}
-      />
-
-      {view === 'items' ? (
-        <ChipRow<StatusFilter>
-          label="Nach Haltbarkeit filtern"
-          value={status}
-          onChange={setStatus}
-          options={[
-            { id: 'all', label: 'Alle', count: counts.all },
-            { id: 'expired', label: 'Abgelaufen', count: counts.expired },
-            { id: 'useSoon', label: 'Bald verbrauchen', count: counts.useSoon },
-            { id: 'fresh', label: 'Frisch', count: counts.fresh },
-            { id: 'empty', label: 'Leer', count: counts.empty },
-          ]}
-        />
+      {view === 'spices' ? (
+        <SpiceRack />
       ) : (
-        <ChipRow<StorageLocation | 'all'>
-          label="Nach Lagerort filtern"
-          value={location}
-          onChange={setLocation}
-          options={[
-            { id: 'all', label: 'Alle Orte' },
-            ...STORAGE_LOCATIONS.map((l) => ({ id: l, label: STORAGE_LOCATION_LABELS[l], count: kindBatches.filter((b) => b.location === l).length })),
-          ]}
-        />
-      )}
+        <>
+          <ChipRow<KindFilter>
+            label="Nach Art filtern"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { id: 'all', label: 'Alles' },
+              { id: 'prep', label: 'Baukasten' },
+              { id: 'product', label: 'Produkte' },
+            ]}
+          />
 
-      {loading ? (
-        <p className="text-stone-500">Lade …</p>
-      ) : view === 'locations' ? (
-        <StockOverview batches={kindBatches} items={itemMap} location={location} onOpenBatch={(b) => setEditing({ type: 'batch', batch: b })} />
-      ) : visible.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-500">
-          {rows.length === 0 ? 'Noch nichts im Vorrat.' : 'Nichts in diesem Filter.'}
-        </p>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {visible.map(({ item, batches: list }) => (
-            <PrepItemCard
-              key={item.id}
-              item={item}
-              batches={list}
-              recipeNames={usedIn.get(item.id)?.map((r) => r.name)}
-              ownRecipe={ownRecipe(item)}
-              onEdit={() => setEditing({ type: 'item', item, isNew: false })}
-              onStore={() => setEditing({ type: 'batch', itemId: item.id })}
-              onOpenBatch={(b) => setEditing({ type: 'batch', batch: b })}
+          {view === 'items' ? (
+            <ChipRow<StatusFilter>
+              label="Nach Haltbarkeit filtern"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { id: 'all', label: 'Alle', count: counts.all },
+                { id: 'expired', label: 'Abgelaufen', count: counts.expired },
+                { id: 'useSoon', label: 'Bald verbrauchen', count: counts.useSoon },
+                { id: 'fresh', label: 'Frisch', count: counts.fresh },
+                { id: 'empty', label: 'Leer', count: counts.empty },
+              ]}
             />
-          ))}
-        </div>
+          ) : (
+            <ChipRow<StorageLocation | 'all'>
+              label="Nach Lagerort filtern"
+              value={location}
+              onChange={setLocation}
+              options={[
+                { id: 'all', label: 'Alle Orte' },
+                ...STORAGE_LOCATIONS.map((l) => ({ id: l, label: STORAGE_LOCATION_LABELS[l], count: kindBatches.filter((b) => b.location === l).length })),
+              ]}
+            />
+          )}
+
+          {loading ? (
+            <p className="text-stone-500">Lade …</p>
+          ) : view === 'locations' ? (
+            <StockOverview batches={kindBatches} items={itemMap} location={location} onOpenBatch={(b) => setEditing({ type: 'batch', batch: b })} />
+          ) : visible.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-500">
+              {rows.length === 0 ? 'Noch nichts im Vorrat.' : 'Nichts in diesem Filter.'}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {visible.map(({ item, batches: list }) => (
+                <PrepItemCard
+                  key={item.id}
+                  item={item}
+                  batches={list}
+                  recipeNames={usedIn.get(item.id)?.map((r) => r.name)}
+                  ownRecipe={ownRecipe(item)}
+                  onEdit={() => setEditing({ type: 'item', item, isNew: false })}
+                  onStore={() => setEditing({ type: 'batch', itemId: item.id })}
+                  onOpenBatch={(b) => setEditing({ type: 'batch', batch: b })}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {editing?.type === 'item' && (
