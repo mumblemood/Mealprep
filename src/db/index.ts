@@ -9,3 +9,4 @@ export { addRestockToShopping, addSpices, deleteSpice, editSpice, listSpices, se
 export { deleteCustomBlock, listCustomBlocks, saveCustomBlock } from './customBlocks'
 export { getFeatures, setFeature } from './features'
 export { clearPantry, listPantry, setPantry, togglePantry } from './pantry'
+export { absorbBaukastenOriginals } from './baukastenMerge'

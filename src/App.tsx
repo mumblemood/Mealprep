@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { classifyRecipeKindsIfNeeded, db, ensureMembership, seedBaukastenIfNeeded, seedBlockRecipesIfNeeded, seedIfNeeded, seedTafelIfNeeded, tagVegetarianAndSourcesIfNeeded, tidyRecipeTagsIfNeeded } from './db'
+import { absorbBaukastenOriginals, classifyRecipeKindsIfNeeded, db, ensureMembership, seedBaukastenIfNeeded, seedBlockRecipesIfNeeded, seedIfNeeded, seedTafelIfNeeded, tagVegetarianAndSourcesIfNeeded, tidyRecipeTagsIfNeeded } from './db'
 import { AppShell } from './components/AppShell'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { PersonPrompt } from './features/household/PersonPrompt'
@@ -35,6 +35,7 @@ export default function App() {
       .then(() => tidyRecipeTagsIfNeeded(db))
       .then(() => classifyRecipeKindsIfNeeded(db))
       .then(() => tagVegetarianAndSourcesIfNeeded(db))
+      .then(() => absorbBaukastenOriginals(db))
       .then(() => ensureMembership(db))
       .catch((err: unknown) => console.error('Seed fehlgeschlagen', err))
       .finally(() => {
