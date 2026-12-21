@@ -4,3 +4,4 @@ export { createSnapshot, isSnapshot, mergeTables, readAllTables } from './snapsh
 export { createSyncAdapter, hasSupabaseConfig, LocalSyncAdapter, SupabaseSyncAdapter } from './syncAdapter'
 export { deleteCombo, listSavedCombos, saveCombo } from './combos'
 export { getPersonName, listHouseholdNames, setPersonName } from './person'
+export { ensureMembership, leaveHousehold, listHouseholdMembers, type MemberView } from './members'

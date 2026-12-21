@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { AppSettings, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, SavedCombo, ShoppingCheck, ShoppingExtra, StockBatch, StockMovement } from '../types'
+import type { AppSettings, HouseholdMember, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, SavedCombo, ShoppingCheck, ShoppingExtra, StockBatch, StockMovement } from '../types'
 import { legacyMovementFor } from '../lib/stock'
 import { initialBatchFor } from './stockMigration'
 
@@ -7,6 +7,9 @@ export const DB_NAME = 'mealmatrix'
 
 /** Gerätelokal: Rezept-IDs mit Herz aus der Zeit vor den Favoriten pro Person. */
 export const LEGACY_FAVORITES_KEY = 'legacyFavorites'
+
+/** Gerätelokal (nicht synchronisiert): Wer nutzt dieses Gerät? */
+export const PERSON_NAME_KEY = 'personName'
 
 /**
  * Lokale IndexedDB-Datenbank – primärer Datenspeicher (local-first).
@@ -25,6 +28,7 @@ export class MealMatrixDB extends Dexie {
   settings!: EntityTable<AppSettings, 'id'>
   stockMovements!: EntityTable<StockMovement, 'id'>
   favorites!: EntityTable<RecipeFavorite, 'id'>
+  members!: EntityTable<HouseholdMember, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -68,6 +72,16 @@ export class MealMatrixDB extends Dexie {
         const recipes = (await tx.table('recipes').toArray()) as Recipe[]
         const favs = recipes.filter((r) => r.favorite && !r.deletedAt).map((r) => r.id)
         if (favs.length) await tx.table('meta').put({ key: LEGACY_FAVORITES_KEY, value: favs })
+      })
+    // v6: Haushaltsmitglieder. Ein schon eingetragener Name meldet dieses Gerät an.
+    this.version(6)
+      .stores({ members: 'id, updatedAt' })
+      .upgrade(async (tx) => {
+        const name = (await tx.table('meta').get(PERSON_NAME_KEY))?.value
+        if (typeof name !== 'string' || !name.trim()) return
+        const now = new Date().toISOString()
+        const id = name.trim().toLocaleLowerCase('de')
+        await tx.table('members').put({ id, name: name.trim(), joinedAt: now, updatedAt: now })
       })
   }
 }
