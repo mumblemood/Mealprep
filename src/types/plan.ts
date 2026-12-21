@@ -37,7 +37,7 @@ export interface PlannedMeal extends SyncMeta {
   onShoppingList?: boolean
   /** Gesetzt, sobald die Mahlzeit gekocht wurde (Basen sind dann abgebucht). */
   cookedAt?: ISODateTime
-  /** Tatsächlich aus dem Tresor abgebuchte Mengen – für „Rückgängig“. */
+  /** Tatsächlich aus dem Vorrat abgebuchte Mengen – für „Rückgängig“. */
   consumedPrep?: PrepConsumption[]
 }
 

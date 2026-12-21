@@ -103,6 +103,23 @@ describe('Haushalts-Sync: Favoriten pro Person', () => {
     await both()
     expect(await listHouseholdNames(b)).toEqual(['Markus'])
   })
+
+  it('merkt sich Herzen ohne Namen auf dem Gerät und übernimmt sie beim Eintragen des Namens', async () => {
+    const { setPersonName } = await import('./person')
+    const { listRecipes, setRecipeFavorite } = await import('./repositories')
+    const before = (await a.recipes.get(SEED_RECIPE_IDS.curry))!.updatedAt
+    await setRecipeFavorite(SEED_RECIPE_IDS.curry, true, a)
+    await setRecipeFavorite(SEED_RECIPE_IDS.falafel, true, a)
+    await setRecipeFavorite(SEED_RECIPE_IDS.falafel, false, a)
+    expect((await a.recipes.get(SEED_RECIPE_IDS.curry))!.updatedAt).toBe(before) // Rezept unverändert
+    const favs = async (db: MealMatrixDB) => (await listRecipes(db)).filter((r) => r.favorite).map((r) => r.id)
+    expect(await favs(a)).toEqual([SEED_RECIPE_IDS.curry])
+    await both()
+    expect(await favs(b)).toEqual([]) // bleibt auf dem Gerät
+    await setPersonName('Markus', a)
+    expect(await favs(a)).toEqual([SEED_RECIPE_IDS.curry])
+    expect(await a.favorites.get(`markus:${SEED_RECIPE_IDS.curry}`)).toMatchObject({ favorite: true })
+  })
 })
 
 describe('Update auf das Bewegungsbuch (Dexie v5)', () => {

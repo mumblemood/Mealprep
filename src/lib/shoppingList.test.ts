@@ -44,7 +44,7 @@ describe('buildShoppingList', () => {
   })
 
   it('kauft trotzdem ein, wenn der Bestand nicht reicht', () => {
-    // Kürbiscreme: 2 Portionen im Tresor, zwei Mahlzeiten à 2 → nur die erste ist abgedeckt
+    // Kürbiscreme: 2 Portionen im Vorrat, zwei Mahlzeiten à 2 → nur die erste ist abgedeckt
     const meals = [
       meal({ id: 'a', recipeId: SEED_RECIPE_IDS.spaetzle, usePrepBase: true, date: '2026-12-15' }),
       meal({ id: 'b', recipeId: SEED_RECIPE_IDS.spaetzle, usePrepBase: true, date: '2026-12-16' }),

@@ -170,7 +170,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
         />
       </Section>
 
-      <Section title="Baukasten-Basen" hint="Welche Basen aus dem Tresor kann dieses Rezept nutzen – und wie viel pro Portion?">
+      <Section title="Baukasten-Basen" hint="Welche Basen aus dem Vorrat kann dieses Rezept nutzen – und wie viel pro Portion?">
         <div className="space-y-2">
           {recipe.usablePrepBases.map((b, i) => {
             const item = allPrepItems.find((p) => p.id === b.prepItemId)
@@ -215,7 +215,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
                 update({ usablePrepBases: [...recipe.usablePrepBases, { prepItemId: e.target.value, unitsPerServing: 1 }] })
               }
             >
-              <option value="">+ Basis aus dem Tresor verknüpfen …</option>
+              <option value="">+ Basis aus dem Vorrat verknüpfen …</option>
               {unlinkedPrepItems.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}

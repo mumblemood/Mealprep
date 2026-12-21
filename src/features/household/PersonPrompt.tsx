@@ -1,14 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getPersonName } from '../../db'
+import { useSyncStatus } from '../settings/useSyncStatus'
 import { PersonForm } from './PersonForm'
 
 /**
- * Fragt einmal pro Gerät nach dem Namen – auch auf Geräten, die schon vor
- * dem Haushalts-Sync genutzt wurden. Ohne Namen lässt sich der Dialog nicht schließen.
+ * Fragt einmal pro Gerät nach dem Namen – aber erst, wenn der Sync an ist und
+ * die App also mit anderen geteilt wird. Allein genutzt braucht es keinen
+ * Namen. Ohne Namen lässt sich der Dialog nicht schließen.
  */
 export function PersonPrompt() {
+  const { mode } = useSyncStatus()
   const name = useLiveQuery(async () => (await getPersonName()) ?? null, [])
-  if (name !== null) return null // undefined = lädt noch, string = schon gesetzt
+  if (mode !== 'supabase' || name !== null) return null // undefined = lädt noch, string = schon gesetzt
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center">

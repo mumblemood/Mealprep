@@ -51,10 +51,10 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
   return (
     <section aria-label={SLOT_LABELS[slot]} className="animate-rise">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="flex items-baseline gap-2">
+        <h3 className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           <span className="text-xs font-semibold uppercase tracking-[0.14em] text-olive-500">{SLOT_LABELS[slot]}</span>
           {selected ? (
-            <span className="font-display text-lg leading-none">{selected.name}</span>
+            <span className="min-w-0 font-display text-lg leading-tight [overflow-wrap:anywhere]">{selected.name}</span>
           ) : (
             <span className="text-sm text-olive-500">{optional ? 'optional' : 'noch wählen'}</span>
           )}
@@ -66,7 +66,7 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
                 type="button"
                 onClick={() => navigate('recipes', selectedCard.recipeId!)}
                 aria-label={`Rezept für ${selected.name}`}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-olive-700 hover:bg-chalk-200"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-olive-700 hover:bg-chalk-200"
               >
                 <BookOpen className="size-4" aria-hidden /> Rezept
               </button>
@@ -74,7 +74,7 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
             <button
               type="button"
               onClick={onSwap}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-terra-600 hover:bg-terra-50"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-terra-600 hover:bg-terra-50"
             >
               <ArrowLeftRight className="size-4" aria-hidden /> Tauschen
             </button>

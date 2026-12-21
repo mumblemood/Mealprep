@@ -44,18 +44,26 @@ export async function listHouseholdNames(db: MealMatrixDB = defaultDb): Promise<
   return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'de'))
 }
 
-/** Rezept-IDs mit Herz der Person dieses Geräts. Ohne Namen: `null` (dann gilt das alte Rezeptfeld). */
-export async function myFavoriteIds(db: MealMatrixDB = defaultDb): Promise<Set<string> | null> {
+/** Herzen dieses Geräts, solange noch kein Name eingetragen ist (gerätelokal, nicht synchronisiert). */
+async function deviceFavoriteIds(db: MealMatrixDB): Promise<string[]> {
+  const value = (await db.meta.get(LEGACY_FAVORITES_KEY))?.value
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
+}
+
+/**
+ * Rezept-IDs mit Herz der Person dieses Geräts. Ohne Namen gelten die Herzen
+ * dieses Geräts – die App fragt erst nach dem Namen, wenn der Sync an ist.
+ */
+export async function myFavoriteIds(db: MealMatrixDB = defaultDb): Promise<Set<string>> {
   const name = await getPersonName(db)
-  if (!name) return null
+  if (!name) return new Set(await deviceFavoriteIds(db))
   const key = personKey(name)
   const rows = (await db.favorites.toArray()).filter((f) => f.favorite && !f.deletedAt && personKey(f.person) === key)
   return new Set(rows.map((f) => f.recipeId))
 }
 
 /** Setzt `favorite` jedes Rezepts auf den Stand der Person dieses Geräts. */
-export function withFavorites<T extends Pick<Recipe, 'id' | 'favorite'>>(recipes: T[], favorites: Set<string> | null): T[] {
-  if (!favorites) return recipes
+export function withFavorites<T extends Pick<Recipe, 'id' | 'favorite'>>(recipes: T[], favorites: Set<string>): T[] {
   return recipes.map((r) => {
     const favorite = favorites.has(r.id)
     if (favorite === !!r.favorite) return r
@@ -69,4 +77,17 @@ export async function setMyFavorite(recipeId: string, favorite: boolean, db: Mea
   const name = await getPersonName(db)
   if (!name) throw new Error('Bitte zuerst deinen Namen eintragen.')
   await db.favorites.put({ id: favoriteId(name, recipeId), person: name, recipeId, favorite, updatedAt: nowISO() })
+}
+
+/**
+ * Herz ohne Namen: bleibt auf diesem Gerät und wird beim Eintragen des Namens
+ * zu Favoriten dieser Person (`setPersonName`). Das Rezept bleibt unverändert.
+ */
+export async function setDeviceFavorite(recipeId: string, favorite: boolean, db: MealMatrixDB = defaultDb): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    const ids = new Set(await deviceFavoriteIds(db))
+    if (favorite) ids.add(recipeId)
+    else ids.delete(recipeId)
+    await db.meta.put({ key: LEGACY_FAVORITES_KEY, value: [...ids] })
+  })
 }

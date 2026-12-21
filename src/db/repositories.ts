@@ -19,7 +19,7 @@ import { newId } from '../lib/ids'
 import { computeExpiry, cookMovementId, normalizeItemName, planConsumption } from '../lib/stock'
 import { db as defaultDb, type MealMatrixDB } from './database'
 import { recomputeStock } from './stockAggregate'
-import { getPersonName, myFavoriteIds, setMyFavorite, withFavorites } from './person'
+import { getPersonName, myFavoriteIds, setDeviceFavorite, setMyFavorite, withFavorites } from './person'
 import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
 import { normalizeTags } from '../lib/recipeTags'
 
@@ -298,11 +298,12 @@ export async function deleteRecipe(id: string, db: MealMatrixDB = defaultDb): Pr
 
 /**
  * Herz setzen. Mit Namen: als Favorit dieser Person (eigene Tabelle), damit ein
- * Herz nie eine gleichzeitige Rezeptänderung im Haushalt überschreibt.
+ * Herz nie eine gleichzeitige Rezeptänderung im Haushalt überschreibt. Ohne
+ * Namen: gerätelokal, bis die Person ihren Namen einträgt.
  */
 export async function setRecipeFavorite(id: string, favorite: boolean, db: MealMatrixDB = defaultDb): Promise<void> {
   if (await getPersonName(db)) await setMyFavorite(id, favorite, db)
-  else await db.recipes.update(id, { favorite, updatedAt: nowISO() })
+  else await setDeviceFavorite(id, favorite, db)
 }
 
 /**
@@ -355,7 +356,7 @@ export async function deletePlannedMeal(id: string, db: MealMatrixDB = defaultDb
 
 /**
  * Markiert eine Mahlzeit als gekocht und bucht – falls aktiviert und vorhanden –
- * die Baukasten-Basen aus dem Tresor ab.
+ * die Baukasten-Basen aus dem Vorrat ab.
  */
 export async function markMealCooked(id: string, db: MealMatrixDB = defaultDb): Promise<PrepConsumption[]> {
   return db.transaction('rw', [db.plannedMeals, db.recipes, db.prepItems, db.stockBatches, db.stockMovements], async () => {

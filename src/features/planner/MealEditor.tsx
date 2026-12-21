@@ -291,7 +291,7 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
               />
               {!available && meal.usePrepBase && (
                 <p className="mt-1 flex items-center gap-1 px-1 text-xs text-amber-800">
-                  <Snowflake className="size-3.5" aria-hidden /> Nicht genug im Tresor – die Zutaten landen auf der Einkaufsliste.
+                  <Snowflake className="size-3.5" aria-hidden /> Nicht genug im Vorrat – die Zutaten landen auf der Einkaufsliste.
                 </p>
               )}
             </div>
