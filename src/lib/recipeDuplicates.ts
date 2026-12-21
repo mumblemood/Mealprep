@@ -83,12 +83,12 @@ export function findDuplicateRecipes(recipes: Recipe[]): Recipe[][] {
 }
 
 /**
- * Welches Rezept einer Dubletten-Gruppe man behalten sollte: eingebaute vor
- * selbst angelegten vor importierten, dann Favoriten, dann das mit Bild, dann
- * das zuletzt geänderte.
+ * Welches Rezept einer Dubletten-Gruppe man behalten sollte: selbst angelegte
+ * vor importierten (Originale aus der Quelle) vor eingebauten, dann Favoriten,
+ * dann das mit Bild, dann das zuletzt geänderte.
  */
 export function preferredDuplicate(group: readonly Recipe[]): Recipe | undefined {
-  const rank = (r: Recipe) => ({ builtin: 0, own: 1 } as Record<string, number>)[recipeOrigin(r.id)] ?? 2
+  const rank = (r: Recipe) => ({ own: 0, builtin: 2 } as Record<string, number>)[recipeOrigin(r.id)] ?? 1
   return [...group].sort(
     (a, b) =>
       rank(a) - rank(b) ||
@@ -119,8 +119,9 @@ export interface ImportPlan {
  *   beim erneuten Import derselben Datei).
  * - Anderer Datensatz mit gleichem Namen (aktiv oder weiter oben in der Datei)
  *   → Dublette, wird übersprungen. Ebenso ein Rezept mit demselben Quellen-Link
- *   wie ein aktives eingebautes oder eigenes Rezept (z. B. das Original eines
- *   eingebauten Baukasten-Rezepts).
+ *   wie ein aktives, selbst angelegtes Rezept. Originale eingebauter
+ *   Baukasten-Rezepte werden importiert (der Dubletten-Hinweis bietet dann an,
+ *   die Baukasten-Fassung zu löschen).
  * - `images` ergänzt Bilder vorhandener Rezepte, die noch keins haben.
  */
 export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images: Record<string, string> = {}): ImportPlan {
@@ -150,7 +151,7 @@ export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images:
     const key = recipeNameKey(r.name)
     const owner = nameOwner.get(key)
     const url = sourceUrlKey(r)
-    const urlClash = url !== undefined && (urlOwners.get(url) ?? []).some((id) => id !== r.id && urlDuplicatePair(id, r.id))
+    const urlClash = url !== undefined && (urlOwners.get(url) ?? []).some((id) => id !== r.id && recipeOrigin(id) === 'own' && recipeOrigin(r.id) !== 'own')
     if (saved.has(r.id) || (owner !== undefined && owner !== r.id) || urlClash) {
       skipped.push(r.name)
       continue
