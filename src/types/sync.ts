@@ -4,6 +4,7 @@ import type { SavedCombo } from './module'
 import type { PrepItem, StockBatch, StockMovement } from './prep'
 import type { Recipe } from './recipe'
 import type { HouseholdMember, RecipeFavorite } from './person'
+import type { Spice } from './spice'
 import type { ShoppingCheck, ShoppingExtra } from './shopping'
 import type { AppSettings } from './settings'
 
@@ -20,6 +21,7 @@ export interface SyncTables {
   stockMovements: StockMovement[]
   favorites: RecipeFavorite[]
   members: HouseholdMember[]
+  spices: Spice[]
 }
 export type SyncTableName = keyof SyncTables
 
