@@ -80,6 +80,21 @@ const mixWith = (hex: string, target: number, amount: number) =>
 export const tint = (hex: string, amount: number) => mixWith(hex, 255, amount)
 export const shade = (hex: string, amount: number) => mixWith(hex, 0, amount)
 
+/** Wie tint/shade, aber wieder als Hex – für Farben, die weiter gemischt werden. */
+export function shiftHex(hex: string, amount: number): string {
+  const target = amount >= 0 ? 255 : 0
+  const a = Math.abs(amount)
+  return `#${rgb(hex)
+    .map((c) => Math.round(c + (target - c) * a).toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
+/** Helligkeit 0–1 einer Hex-Farbe. */
+export function luminance(hex: string): number {
+  const [r, g, b] = rgb(hex)
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255
+}
+
 const HL = 'rgba(255,255,255,.55)'
 const SH = 'rgba(36,59,46,.18)'
 
@@ -117,7 +132,7 @@ export function Piece({ kind, color: c, i = 0 }: { kind: PieceKind; color: strin
         <g>
           <ellipse rx={5.2} ry={3.2} fill={c} />
           <path d="M-1.5 -1.8 q 1.5 1.2 3 0" fill="none" stroke="#E9E2D5" strokeWidth={0.8} strokeLinecap="round" />
-          <ellipse cx={-2} cy={-1.3} rx={1.4} ry={0.6} fill="rgba(255,255,255,.35)" />
+          <ellipse cx={-2} cy={-1.3} rx={1.6} ry={0.7} fill="rgba(255,214,170,.45)" />
         </g>
       )
     case 'lentil':
@@ -214,7 +229,7 @@ export function Piece({ kind, color: c, i = 0 }: { kind: PieceKind; color: strin
         <g fill="none" strokeLinecap="round">
           <path d="M-11 -2 C -6 -8, -3 6, 2 -1 S 9 -6, 11 2" stroke={shade(c, 0.15)} strokeWidth={kind === 'soba' ? 2.2 : 3.2} />
           <path d="M-11 -2 C -6 -8, -3 6, 2 -1 S 9 -6, 11 2" stroke={c} strokeWidth={kind === 'soba' ? 1.4 : 2.2} />
-          <path d="M-8 -4 C -6 -6 -5 -3 -4 -2" stroke={HL} strokeWidth={0.8} />
+          <path d="M-8 -4 C -6 -6 -5 -3 -4 -2" stroke="rgba(255,226,190,.75)" strokeWidth={0.8} />
         </g>
       )
     case 'wrap':
@@ -435,6 +450,7 @@ export function PieceCluster({
   count,
   scale = 1,
   seed = 0,
+  vary = false,
 }: {
   kind: PieceKind
   color: string
@@ -444,16 +460,26 @@ export function PieceCluster({
   count: number
   scale?: number
   seed?: number
+  /** Stücke leicht unterschiedlich drehen, skalieren und tönen. */
+  vary?: boolean
 }) {
   const s = scale * DENSITY[kind].scale
   return (
     <g>
       {POURABLE.includes(kind) && <ellipse cx={cx} cy={cy + 1} rx={radius * 1.08} ry={radius * 0.95} fill={tint(color, kind === 'grain' ? 0.55 : 0.2)} />}
-      {scatter(count, radius, seed).map((p, n) => (
-        <g key={n} transform={`translate(${(cx + p.x).toFixed(1)} ${(cy + p.y).toFixed(1)}) rotate(${p.r}) scale(${s})`}>
-          <Piece kind={kind} color={color} i={n} />
-        </g>
-      ))}
+      {scatter(count, radius, seed).map((p, n) => {
+        // Kleine Abweichungen je Stück, damit kein Stempelmuster entsteht
+        const h = (n * 53 + seed * 17) % 97
+        const jx = vary ? ((h % 9) - 4) * radius * 0.018 : 0
+        const jy = vary ? (((h >> 2) % 9) - 4) * radius * 0.018 : 0
+        const js = vary ? 0.84 + (h % 31) / 100 : 1
+        const c = vary ? (n % 3 === 0 ? shiftHex(color, 0.1) : n % 3 === 1 ? shiftHex(color, -0.08) : color) : color
+        return (
+          <g key={n} transform={`translate(${(cx + p.x + jx).toFixed(1)} ${(cy + p.y + jy).toFixed(1)}) rotate(${vary ? (p.r + h) % 360 : p.r}) scale(${(s * js).toFixed(2)})`}>
+            <Piece kind={kind} color={c} i={vary ? n + seed : n} />
+          </g>
+        )
+      })}
     </g>
   )
 }
