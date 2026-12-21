@@ -1,14 +1,12 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Blocks, Clock, Copy, Download, Plus, Shuffle, SlidersHorizontal, AlertTriangle, X } from 'lucide-react'
+import { Blocks, Clock, Copy, Plus, Shuffle, SlidersHorizontal, AlertTriangle, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { deleteRecipe, importRecipes, listPrepItems, listRecipes } from '../../db/repositories'
-import { downloadJson } from '../../lib/download'
 import { nominalDuration, parseRecipeImport } from '../../lib/recipeValidation'
 import { navigate } from '../../lib/useHashRoute'
-import { toISODate } from '../../lib/dates'
 import { findDuplicateRecipes, preferredDuplicate } from '../../lib/recipeDuplicates'
 import { descriptionWithoutSource, recipeSource } from '../../lib/recipeSource'
 import {
@@ -118,11 +116,6 @@ export function RecipeList() {
     setMessage({ kind: errors.length ? 'error' : 'ok', text: parts.join(' ') })
   }
 
-  const onExport = () => {
-    if (!recipes?.length) return
-    downloadJson(`baukueche-rezepte-${toISODate(new Date())}.json`, { app: 'mealmatrix', recipes })
-  }
-
   return (
     <section>
       <PageHeader
@@ -143,9 +136,6 @@ export function RecipeList() {
                 {duplicates.length}
               </button>
             )}
-            <Button variant="secondary" onClick={onExport} disabled={!recipes?.length}>
-              <Download className="size-4" /> Export
-            </Button>
             <Button onClick={() => setAddOpen(true)} aria-label="Rezept hinzufügen" title="Rezept hinzufügen">
               <Plus className="size-5" aria-hidden />
             </Button>
