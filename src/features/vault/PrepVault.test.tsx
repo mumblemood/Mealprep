@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { db, seedIfNeeded } from '../../db'
+import { db, seedBlockRecipesIfNeeded, seedIfNeeded } from '../../db'
+import { BLOCK_RECIPE_IDS } from '../../seed/blockRecipes'
 import { SEED_PREP_IDS } from '../../seed/initialData'
 import { PrepVault } from './PrepVault'
 
@@ -63,5 +64,21 @@ describe('PrepVault', () => {
     expect(items.find((i) => i.name === 'Brötchen')).toMatchObject({ kind: 'product', portionsAvailable: 10 })
     const batch = await db.stockBatches.where('itemId').equals(items.find((i) => i.name === 'Paprika')!.id).first()
     expect(batch).toMatchObject({ source: 'foodsharing', location: 'freezer', quantity: 1 })
+  })
+
+  it('verknüpft einen Eintrag mit einem Rezept zum Selbermachen', async () => {
+    await seedBlockRecipesIfNeeded(db)
+    render(<PrepVault />)
+    await screen.findByRole('heading', { name: 'Kürbiscreme' })
+    expect(within(card('Kürbiscreme')).queryByLabelText('Rezept für Kürbiscreme')).toBeNull()
+    fireEvent.click(within(card('Kürbiscreme')).getByLabelText('Kürbiscreme bearbeiten'))
+    const dialog = await screen.findByRole('dialog', { name: 'Lebensmittel bearbeiten' })
+    fireEvent.change(within(dialog).getByLabelText('Rezept zum Selbermachen'), { target: { value: BLOCK_RECIPE_IDS.kokoscurry } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    await waitFor(async () => expect((await db.prepItems.get(SEED_PREP_IDS.kuerbis))!.recipeId).toBe(BLOCK_RECIPE_IDS.kokoscurry))
+    const link = await within(card('Kürbiscreme')).findByLabelText('Rezept für Kürbiscreme')
+    expect(link.textContent).toContain('Kokos-Curry-Sauce')
+    fireEvent.click(link)
+    expect(window.location.hash).toBe(`#/recipes/${BLOCK_RECIPE_IDS.kokoscurry}`)
   })
 })

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Minus, Pencil, Plus } from 'lucide-react'
+import { BookOpen, Minus, Pencil, Plus } from 'lucide-react'
+import { navigate } from '../../lib/useHashRoute'
 import { STOCK_KIND_LABELS, type PrepItem, type StockBatch } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { consumeItem } from '../../db/repositories'
@@ -16,12 +17,14 @@ interface Props {
   batches: StockBatch[]
   /** Rezepte, in denen dieser Baustein verwendet werden kann. */
   recipeNames?: string[]
+  /** Rezept zum Selbermachen. */
+  ownRecipe?: { id: string; name: string }
   onEdit: () => void
   onStore: () => void
   onOpenBatch: (batch: StockBatch) => void
 }
 
-export function PrepItemCard({ item, batches, recipeNames, onEdit, onStore, onOpenBatch }: Props) {
+export function PrepItemCard({ item, batches, recipeNames, ownRecipe, onEdit, onStore, onOpenBatch }: Props) {
   const [expanded, setExpanded] = useState(false)
   const sorted = [...batches].sort(compareBatchesFifo)
   const first = sorted[0]
@@ -55,6 +58,18 @@ export function PrepItemCard({ item, batches, recipeNames, onEdit, onStore, onOp
       </div>
 
       {item.notes && <p className="mt-2 line-clamp-2 text-sm text-stone-600">{item.notes}</p>}
+
+      {ownRecipe && (
+        <button
+          type="button"
+          onClick={() => navigate('recipes', ownRecipe.id)}
+          aria-label={`Rezept für ${item.name}`}
+          className="-ml-1 mt-1 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full px-2 text-sm font-medium text-green-800 hover:bg-green-50"
+        >
+          <BookOpen className="size-4 shrink-0" aria-hidden />
+          <span className="truncate">Rezept: {ownRecipe.name}</span>
+        </button>
+      )}
 
       {recipeNames && recipeNames.length > 0 && (
         <p className="mt-1 line-clamp-2 text-xs text-stone-500">

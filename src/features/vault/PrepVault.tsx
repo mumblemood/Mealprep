@@ -15,6 +15,8 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { Sheet } from '../../components/ui/Sheet'
 import { listPrepItems, listRecipes, listStockBatches } from '../../db/repositories'
 import { recipesByPrepItem } from '../../lib/baukasten'
+import { prepItemRecipeId } from '../../lib/blockRecipes'
+import { DEFAULT_PREP_RECIPES } from '../../seed/prepRecipes'
 import { compareBatchesFifo, getBatchShelfInfo, isBatchActive, urgentBatches } from '../../lib/stock'
 import { BatchForm } from './BatchForm'
 import { BatchRow } from './BatchRow'
@@ -39,6 +41,12 @@ export function PrepVault() {
   const batches = useLiveQuery(() => listStockBatches(), [])
   const recipes = useLiveQuery(() => listRecipes(), [])
   const usedIn = useMemo(() => recipesByPrepItem(recipes ?? []), [recipes])
+  const recipeById = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
+  const ownRecipe = (item: PrepItem) => {
+    const id = prepItemRecipeId(item, recipes ?? [], DEFAULT_PREP_RECIPES)
+    const r = id ? recipeById.get(id) : undefined
+    return r && { id: r.id, name: r.name }
+  }
   const [view, setView] = useState<View>('items')
   const [kind, setKind] = useState<KindFilter>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -199,6 +207,7 @@ export function PrepVault() {
               item={item}
               batches={list}
               recipeNames={usedIn.get(item.id)?.map((r) => r.name)}
+              ownRecipe={ownRecipe(item)}
               onEdit={() => setEditing({ type: 'item', item, isNew: false })}
               onStore={() => setEditing({ type: 'batch', itemId: item.id })}
               onOpenBatch={(b) => setEditing({ type: 'batch', batch: b })}
@@ -209,7 +218,7 @@ export function PrepVault() {
 
       {editing?.type === 'item' && (
         <Sheet title={editing.isNew ? 'Neues Lebensmittel' : 'Lebensmittel bearbeiten'} onClose={close}>
-          <PrepItemForm initial={editing.item} isNew={editing.isNew} compartments={compartments} onDone={close} />
+          <PrepItemForm initial={editing.item} isNew={editing.isNew} compartments={compartments} recipes={recipes ?? []} onDone={close} />
         </Sheet>
       )}
       {editing?.type === 'batch' && (

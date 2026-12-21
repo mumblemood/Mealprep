@@ -1,6 +1,6 @@
-import type { BuildingBlock, Recipe } from '../types'
+import type { BuildingBlock, PrepItem, Recipe } from '../types'
 
-type RecipeRef = Pick<Recipe, 'id' | 'name' | 'kind' | 'deletedAt'>
+export type RecipeRef = Pick<Recipe, 'id' | 'name' | 'kind' | 'deletedAt'>
 
 const normalize = (s: string) =>
   s
@@ -30,4 +30,23 @@ export function blockRecipeMap(blocks: readonly BuildingBlock[], recipes: readon
     if (id) result.set(b.id, id)
   }
   return result
+}
+
+/**
+ * Rezept zum Selbermachen für einen Vorrat-Eintrag: zuerst das am Eintrag
+ * gewählte, dann die Vorgabe (z. B. für Baukasten-Seeds), sonst ein
+ * gleichnamiges Baustein-Rezept. Gelöschte Rezepte zählen nicht.
+ */
+export function prepItemRecipeId(
+  item: Pick<PrepItem, 'id' | 'name' | 'recipeId'>,
+  recipes: readonly RecipeRef[],
+  defaults: Readonly<Record<string, string>> = {},
+): string | undefined {
+  const active = recipes.filter((r) => !r.deletedAt)
+  const exists = (id?: string): id is string => Boolean(id && active.some((r) => r.id === id))
+  if (exists(item.recipeId)) return item.recipeId
+  const fallback = defaults[item.id]
+  if (exists(fallback)) return fallback
+  const key = normalize(item.name)
+  return active.find((r) => r.kind === 'component' && normalize(r.name) === key)?.id
 }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { PREP_CATEGORIES, STOCK_KIND_LABELS, type PrepCategory, type PrepItem, type StockKind, type StorageLocation } from '../../types'
+import { PREP_CATEGORIES, STOCK_KIND_LABELS, type PrepCategory, type PrepItem, type Recipe, type StockKind, type StorageLocation } from '../../types'
+import { recipeKind } from '../../lib/recipeKind'
 import { Button } from '../../components/ui/Button'
 import { Field, NumberInput, Select, TextArea, TextInput } from '../../components/ui/Field'
 import { deletePrepItem, savePrepItem, storeBatch } from '../../db/repositories'
@@ -27,10 +28,12 @@ interface Props {
   initial: Omit<PrepItem, 'updatedAt'>
   isNew: boolean
   compartments: Record<StorageLocation, string[]>
+  /** Aktive Rezepte für die Auswahl „Rezept zum Selbermachen“. */
+  recipes?: Recipe[]
   onDone: () => void
 }
 
-export function PrepItemForm({ initial, isNew, compartments, onDone }: Props) {
+export function PrepItemForm({ initial, isNew, compartments, recipes = [], onDone }: Props) {
   const [item, setItem] = useState(initial)
   const set = <K extends keyof typeof item>(key: K, value: (typeof item)[K]) => setItem((p) => ({ ...p, [key]: value }))
   // Erste Einlagerung (nur beim Anlegen)
@@ -38,6 +41,8 @@ export function PrepItemForm({ initial, isNew, compartments, onDone }: Props) {
   const [location, setLocation] = useState<StorageLocation>('freezer')
   const [compartment, setCompartment] = useState('')
   const kind = item.kind ?? 'prep'
+  // Baustein-Rezepte zuerst; ein bereits gewähltes Gericht bleibt wählbar.
+  const recipeOptions = recipes.filter((r) => recipeKind(r) === 'component' || r.id === item.recipeId)
   const valid = item.name.trim() !== '' && item.shelfLifeDays > 0 && quantity >= 0
 
   const submit = async (e: FormEvent) => {
@@ -116,6 +121,18 @@ export function PrepItemForm({ initial, isNew, compartments, onDone }: Props) {
           ))}
         </Select>
       </Field>
+      {kind === 'prep' && (
+        <Field label="Rezept zum Selbermachen" className="col-span-2">
+          <Select value={item.recipeId ?? ''} onChange={(e) => set('recipeId', e.target.value || undefined)}>
+            <option value="">Automatisch (passendes Baustein-Rezept)</option>
+            {recipeOptions.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <Field label="Notizen" className="col-span-2">
         <TextArea value={item.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />
       </Field>
