@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Recipe } from '../types'
-import { CUISINES, TAG_GROUPS, canonicalTag, detectCuisines, normalizeTags, tidyRecipeTags } from './recipeTags'
+import { CUISINES, TAG_GROUPS, canonicalTag, detectCuisines, normalizeTags, tidyRecipeTags, withVegetarianTag } from './recipeTags'
 
 const ing = (name: string) => ({ id: name, name, amount: 1, unit: 'g', category: 'Gemüse' as const })
 const r = (name: string, extra: Partial<Pick<Recipe, 'description' | 'ingredients' | 'tags'>> = {}) => ({
@@ -36,6 +36,22 @@ describe('Tag-Ordnung', () => {
           seen.set(key, g.id)
         }
     expect(CUISINES.every((c) => c.emoji && c.tint)).toBe(true)
+  })
+})
+
+describe('Tag „Vegetarisch“', () => {
+  it('bleibt beim Aufräumen erhalten, Aliase werden zusammengeführt', () => {
+    expect(normalizeTags(['Veggie', 'vegetarisch', 'Schnell'])).toEqual(['Vegetarisch', 'Schnell'])
+  })
+
+  it('verträgt sich nicht mit „Original mit Fleisch“', () => {
+    expect(normalizeTags(['Vegetarisch', 'Original mit Fleisch'])).toEqual(['Original mit Fleisch'])
+  })
+
+  it('wird ergänzt, wenn das Original kein Fleisch enthielt', () => {
+    expect(withVegetarianTag(['Indisch', 'Curry'])).toEqual(['Indisch', 'Curry', 'Vegetarisch'])
+    expect(withVegetarianTag(['Burger', 'Original mit Fleisch'])).toEqual(['Burger', 'Original mit Fleisch'])
+    expect(withVegetarianTag(['Vegetarisch'])).toEqual(['Vegetarisch'])
   })
 })
 

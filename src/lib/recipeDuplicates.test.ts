@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Recipe } from '../types'
-import { findDuplicateRecipes, planRecipeImport, recipeNameKey } from './recipeDuplicates'
+import { findDuplicateRecipes, planRecipeImport, preferredDuplicate, recipeNameKey } from './recipeDuplicates'
 
 const recipe = (id: string, name: string, extra: Partial<Recipe> = {}): Recipe => ({
   id,
@@ -34,6 +34,35 @@ describe('findDuplicateRecipes', () => {
     ])
     expect(groups.map((g) => g.map((r) => r.id))).toEqual([['a', 'b']])
   })
+
+  it('findet gleiche Quellen-Links bei unterschiedlicher Herkunft', () => {
+    const url = 'https://app.cookwell.com/recipe/chicken-fajita-bowl'
+    const groups = findDuplicateRecipes([
+      recipe('recipe-bk-fajita-bowl', 'Fajita-Bowl mit schwarzen Bohnen', { source: { name: 'Ethan', url } }),
+      recipe('cw-chicken-fajita-bowl', 'Hähnchen-Fajita-Bowl', { description: `Bowl. Quelle: Ethan Chlebowski, ${url}` }),
+      // mehrere Rezepte einer Mike-G-Seite sind keine Dubletten
+      recipe('mg-seite-1', 'Reis', { description: 'Quelle: Life by Mike G, https://lifebymikeg.com/s' }),
+      recipe('mg-seite-2', 'Salsa', { description: 'Quelle: Life by Mike G, https://lifebymikeg.com/s' }),
+    ])
+    expect(groups.map((g) => g.map((r) => r.id))).toEqual([['recipe-bk-fajita-bowl', 'cw-chicken-fajita-bowl']])
+  })
+
+  it('verbindet Name- und Link-Treffer zu einer Gruppe', () => {
+    const groups = findDuplicateRecipes([
+      recipe('a', 'Dal', { source: { name: 'X', url: 'https://x.de/dal' } }),
+      recipe('cw-dal', 'Linsen-Dal', { source: { name: 'X', url: 'https://x.de/dal' } }),
+      recipe('mg-dal', 'Dal'),
+    ])
+    expect(groups.map((g) => g.map((r) => r.id).sort())).toEqual([['a', 'cw-dal', 'mg-dal']])
+  })
+})
+
+describe('preferredDuplicate', () => {
+  it('eingebaut vor eigenem vor importiertem, dann Favorit und Bild', () => {
+    expect(preferredDuplicate([recipe('cw-a', 'A'), recipe('recipe-a', 'A')])?.id).toBe('recipe-a')
+    expect(preferredDuplicate([recipe('cw-a', 'A'), recipe('cw-b', 'A', { favorite: true })])?.id).toBe('cw-b')
+    expect(preferredDuplicate([recipe('cw-a', 'A'), recipe('cw-b', 'A', { imageUrl: 'https://b.jpg' })])?.id).toBe('cw-b')
+  })
 })
 
 describe('planRecipeImport', () => {
@@ -44,6 +73,22 @@ describe('planRecipeImport', () => {
     )
     expect(plan.save.map((r) => r.id)).toEqual(['x'])
     expect(plan.skipped).toEqual(['Gemüse Korma', 'Dal', 'Dal'])
+  })
+
+  it('in der App gelöschte Rezepte bleiben beim erneuten Import gelöscht', () => {
+    const plan = planRecipeImport([recipe('cw-a', 'A', { deletedAt: '2026-02-01T00:00:00.000Z' })], [recipe('cw-a', 'A')])
+    expect(plan.save).toEqual([])
+    expect(plan.keptDeleted).toEqual(['A'])
+  })
+
+  it('überspringt das Original eines eingebauten Rezepts (gleicher Quellen-Link)', () => {
+    const url = 'https://app.cookwell.com/recipe/x'
+    const plan = planRecipeImport(
+      [recipe('recipe-bk-x', 'Veggie-X', { source: { name: 'Ethan', url } })],
+      [recipe('cw-x', 'Hähnchen-X', { description: `Quelle: Ethan Chlebowski, ${url}` }), recipe('cw-y', 'Y', { description: 'Quelle: E, https://app.cookwell.com/recipe/y' })],
+    )
+    expect(plan.save.map((r) => r.id)).toEqual(['cw-y'])
+    expect(plan.skipped).toEqual(['Hähnchen-X'])
   })
 
   it('aktualisiert gleiche IDs und behält ein in der App gesetztes Bild', () => {

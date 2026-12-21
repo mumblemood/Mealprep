@@ -1,5 +1,5 @@
 export { db, MealMatrixDB, DB_NAME } from './database'
-export { classifyRecipeKindsIfNeeded, seedBaukastenIfNeeded, seedBlockRecipesIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
+export { classifyRecipeKindsIfNeeded, seedBaukastenIfNeeded, seedBlockRecipesIfNeeded, seedIfNeeded, seedTafelIfNeeded, tagVegetarianAndSourcesIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
 export { createSnapshot, isSnapshot, mergeTables, readAllTables } from './snapshot'
 export { createSyncAdapter, hasSupabaseConfig, LocalSyncAdapter, SupabaseSyncAdapter } from './syncAdapter'
 export { deleteCombo, listSavedCombos, saveCombo } from './combos'

@@ -82,6 +82,14 @@ export interface RecipeStep {
   addonId?: ID
 }
 
+/** Herkunft eines Rezepts (Kochbuch, Website, Video, eigenes Rezept). */
+export interface RecipeSource {
+  /** Wer/was, z. B. „Life by Mike G“ oder „Ethan Chlebowski (Cookwell)“. */
+  name: string
+  /** Link zur Originalseite, falls vorhanden. */
+  url?: string
+}
+
 export interface Recipe extends SyncMeta {
   id: ID
   name: string
@@ -105,4 +113,9 @@ export interface Recipe extends SyncMeta {
   components?: PlatterComponent[]
   /** Favorit in der Rezeptbibliothek (Herz). */
   favorite?: boolean
+  /**
+   * Quelle. Fehlt sie, liest die App eine „Quelle: …“-Angabe am Ende der
+   * Beschreibung (so liefern es die Importdateien), siehe `recipeSource`.
+   */
+  source?: RecipeSource
 }

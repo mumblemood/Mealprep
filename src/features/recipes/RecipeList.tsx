@@ -4,12 +4,13 @@ import { Blocks, Clock, Copy, Download, Plus, Shuffle, SlidersHorizontal, Upload
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { PageHeader } from '../../components/ui/PageHeader'
-import { importRecipes, listPrepItems, listRecipes } from '../../db/repositories'
+import { deleteRecipe, importRecipes, listPrepItems, listRecipes } from '../../db/repositories'
 import { downloadJson } from '../../lib/download'
 import { nominalDuration, parseRecipeImport } from '../../lib/recipeValidation'
 import { navigate } from '../../lib/useHashRoute'
 import { toISODate } from '../../lib/dates'
-import { findDuplicateRecipes } from '../../lib/recipeDuplicates'
+import { findDuplicateRecipes, preferredDuplicate } from '../../lib/recipeDuplicates'
+import { descriptionWithoutSource, recipeSource } from '../../lib/recipeSource'
 import {
   QUICK_FACET_KEYS,
   buildFacets,
@@ -18,6 +19,7 @@ import {
   rankedCuisines,
   suggestFacets,
   type FilterContext,
+  type Facet,
 } from '../../lib/recipeFilter'
 import { cuisinesOf, tagDef } from '../../lib/recipeTags'
 import { SORT_LABELS, recipeKind, type SortMode } from '../../lib/recipeKind'
@@ -67,7 +69,7 @@ export function RecipeList() {
   const cuisines = useMemo(() => rankedCuisines(facets, totals).filter((f) => (totals.get(f.key) ?? 0) > 0 || active.includes(f.key)), [facets, totals, active])
   const previews = useMemo(() => cuisinePreviews(all), [all])
   const suggestions = useMemo(() => suggestFacets(query, facets, counts, active), [query, facets, counts, active])
-  const quick = facets.filter((f) => (QUICK_FACET_KEYS as readonly string[]).includes(f.key))
+  const quick = QUICK_FACET_KEYS.map((k) => facets.find((f) => f.key === k)).filter((f): f is Facet => f !== undefined)
   const panelActive = active.filter((k) => !k.startsWith('tag:') || tagDef(k.slice(4))?.group !== 'kueche').filter((k) => !(QUICK_FACET_KEYS as readonly string[]).includes(k)).length
   const resetPaging = () => setShown(PAGE)
   const onToggle = (key: string) => {
@@ -90,6 +92,7 @@ export function RecipeList() {
     const parts = [`${imported} ${imported === 1 ? 'Rezept' : 'Rezepte'} importiert.`]
     if (plan.imagesAdded) parts.push(`${plan.imagesAdded} vorhandene Rezepte haben ein Bild bekommen.`)
     if (plan.skipped.length) parts.push(`${plan.skipped.length} Dubletten übersprungen: ${plan.skipped.join(', ')}.`)
+    if (plan.keptDeleted.length) parts.push(`${plan.keptDeleted.length} in der App gelöschte Rezepte bleiben gelöscht.`)
     if (errors.length) parts.push(`${errors.length} fehlerhaft: ${errors.join(' | ')}`)
     setMessage({ kind: errors.length ? 'error' : 'ok', text: parts.join(' ') })
   }
@@ -134,20 +137,38 @@ export function RecipeList() {
           <p className="flex items-center gap-1.5 font-medium">
             <Copy className="size-4" aria-hidden /> {duplicates.length === 1 ? 'Ein Rezept ist' : `${duplicates.length} Rezepte sind`} doppelt vorhanden:
           </p>
-          <ul className="mt-1 space-y-0.5">
-            {duplicates.map((group) => (
-              <li key={group[0]?.id}>
-                {group[0]?.name} ({group.length}×) –{' '}
-                {group.map((r, n) => (
-                  <span key={r.id}>
-                    {n > 0 && ', '}
-                    <button type="button" className="underline underline-offset-2" onClick={() => navigate('recipes', r.id)}>
-                      {n + 1}. öffnen
-                    </button>
-                  </span>
-                ))}
-              </li>
-            ))}
+          <p className="mt-0.5 text-amber-900">Gleicher Name oder gleiche Quelle. Behalte eins (Vorschlag markiert) und lösche die anderen.</p>
+          <ul className="mt-2 space-y-2">
+            {duplicates.map((group) => {
+              const keep = preferredDuplicate(group)
+              return (
+                <li key={group[0]?.id}>
+                  <ul className="space-y-1">
+                    {group.map((r) => (
+                      <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <button type="button" className="min-h-11 text-left underline underline-offset-2" onClick={() => navigate('recipes', r.id)}>
+                          {r.name}
+                        </button>
+                        <span className="text-xs text-amber-800">{recipeSource(r)?.name ?? 'ohne Quelle'}</span>
+                        {r.id === keep?.id ? (
+                          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">behalten</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="min-h-11 rounded-full px-3 text-xs font-medium text-red-700 hover:bg-red-50"
+                            onClick={() => {
+                              if (window.confirm(`„${r.name}“ (${recipeSource(r)?.name ?? 'ohne Quelle'}) löschen?`)) void deleteRecipe(r.id)
+                            }}
+                          >
+                            Löschen
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              )
+            })}
           </ul>
         </div>
       )}
@@ -296,9 +317,9 @@ export function RecipeList() {
                         </p>
                       )}
                       <h3 className="font-display text-lg leading-snug">{r.name}</h3>
-                      <p className="line-clamp-2 text-sm text-olive-700">{r.description}</p>
+                      <p className="line-clamp-2 text-sm text-olive-700">{descriptionWithoutSource(r)}</p>
                       <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-olive-700">
-                        <DietBadge diet={r.baseDiet} />
+                        <DietBadge diet={r.baseDiet} tags={r.tags} />
                         <span className="inline-flex items-center gap-1">
                           <Clock className="size-3.5" aria-hidden /> {nominalDuration(r)} Min.
                         </span>

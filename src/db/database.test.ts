@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
 import { BLOCK_RECIPE_IDS, createBlockRecipes } from '../seed/blockRecipes'
-import { classifyRecipeKindsIfNeeded, SEED_UPDATED_AT, seedBaukastenIfNeeded, seedBlockRecipesIfNeeded, seedIfNeeded, seedTafelIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
+import { classifyRecipeKindsIfNeeded, SEED_UPDATED_AT, seedBaukastenIfNeeded, seedBlockRecipesIfNeeded, seedIfNeeded, seedTafelIfNeeded, tagVegetarianAndSourcesIfNeeded, tidyRecipeTagsIfNeeded } from './seed'
 import { TAFEL_RECIPE_IDS } from '../seed/tafel'
 import { BAUKASTEN_PREP_IDS, BAUKASTEN_RECIPE_IDS, createBaukastenRecipes } from '../seed/baukasten'
 import { createSnapshot, isSnapshot, mergeTables } from './snapshot'
@@ -40,6 +40,7 @@ describe('Seed auf einem neuen Haushaltsgerät', () => {
     await seedBlockRecipesIfNeeded(db)
     await tidyRecipeTagsIfNeeded(db)
     await classifyRecipeKindsIfNeeded(db)
+    await tagVegetarianAndSourcesIfNeeded(db)
     const recipes = await db.recipes.toArray()
     const items = await db.prepItems.toArray()
     const batches = await db.stockBatches.toArray()
@@ -179,5 +180,30 @@ describe('seedBlockRecipesIfNeeded', () => {
     expect((await db.recipes.get(BLOCK_RECIPE_IDS.chimichurri))?.kind).toBe('component')
     await db.recipes.delete(BLOCK_RECIPE_IDS.chimichurri)
     expect(await seedBlockRecipesIfNeeded(db)).toBe(0)
+  })
+})
+
+describe('tagVegetarianAndSourcesIfNeeded', () => {
+  it('vergibt „Vegetarisch“ und Quellen einmalig, Fleisch-Originale bleiben ohne', async () => {
+    const at = '2026-12-01T10:00:00.000Z'
+    const base = { description: '', baseDiet: 'vegetarian' as const, servings: 2, ingredients: [], optionalAddons: [], usablePrepBases: [], steps: [], updatedAt: at }
+    await db.recipes.bulkPut([
+      { ...base, id: 'recipe-bk-fajita-bowl', name: 'Fajita-Bowl', tags: ['Bowl'], description: 'Bowl. Nach einem Rezept von Ethan Chlebowski (Cookwell).' },
+      { ...base, id: 'recipe-spaetzle-kuerbis', name: 'Spätzle', tags: ['Deutsch', 'Vegetarisch'] },
+      { ...base, id: 'cw-burger', name: 'Burger', tags: ['Burger', 'Original mit Fleisch'], description: 'Quelle: Ethan Chlebowski, https://app.cookwell.com/recipe/burger' },
+      { ...base, id: 'eigen', name: 'Omas Suppe', tags: ['Suppe'] },
+    ])
+    expect(await tagVegetarianAndSourcesIfNeeded(db, new Date('2026-12-21T12:00:00.000Z'))).toBe(3)
+    const bowl = await db.recipes.get('recipe-bk-fajita-bowl')
+    expect(bowl?.tags).toEqual(['Bowl', 'Vegetarisch'])
+    expect(bowl?.source?.url).toBe('https://app.cookwell.com/recipe/chicken-fajita-bowl')
+    expect(bowl?.updatedAt).toBe('2026-12-21T12:00:00.000Z')
+    const spaetzle = await db.recipes.get('recipe-spaetzle-kuerbis')
+    expect(spaetzle?.source).toEqual({ name: 'Bauküche' })
+    expect((await db.recipes.get('cw-burger'))?.updatedAt).toBe(at)
+    const own = await db.recipes.get('eigen')
+    expect(own?.tags).toEqual(['Suppe', 'Vegetarisch'])
+    expect(own?.source).toBeUndefined()
+    expect(await tagVegetarianAndSourcesIfNeeded(db)).toBe(0)
   })
 })
