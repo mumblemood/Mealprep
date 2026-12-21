@@ -1,43 +1,46 @@
 import type { ReactNode } from 'react'
 import type { BuildingBlock, DishFormat, Slot } from '../../types'
-import { artFor, NoodleNest, Piece, PieceCluster, pieceDensity, SauceDrizzle, scatter, shade, tint } from './blockArt'
+import { artFor, NoodleNest, Piece, PieceCluster, pieceDensity, SaucePool, scatter, shade, tint } from './blockArt'
 
 /**
- * Bereiche auf dem Teller (viewBox 240 × 240). Die Portionen sind bewusst groß
- * und überlappen sich, damit der Teller voll und angerichtet wirkt.
+ * Bereiche auf dem Teller (viewBox 240 × 240), geschichtet wie eine Bowl:
+ * Die Basis liegt als breites Bett unten, Protein und Gemüse liegen
+ * überlappend darauf, darüber eine glänzende Sauce und feine Toppings.
  */
 const REGION = {
-  base: { cx: 90, cy: 124, r: 60 },
-  protein: { cx: 156, cy: 84, r: 42 },
-  veg: { cx: 154, cy: 160, r: 42 },
+  base: { cx: 108, cy: 124, r: 76 },
+  protein: { cx: 156, cy: 84, r: 44 },
+  veg: { cx: 154, cy: 162, r: 44 },
 } as const
 
-const SAUCE_PATH = 'M46 118 C 74 92, 100 144, 126 116 S 170 90, 198 122'
+/** Saucenspiegel: glatter, glänzender Klecks zwischen Basis und Toppings. */
+const SAUCE = { cx: 122, cy: 122, rx: 50, ry: 28 } as const
+const SAUCE_PATH = `M${SAUCE.cx - SAUCE.rx} ${SAUCE.cy} a${SAUCE.rx} ${SAUCE.ry} 0 1 0 ${SAUCE.rx * 2} 0 a${SAUCE.rx} ${SAUCE.ry} 0 1 0 ${-SAUCE.rx * 2} 0`
 
 function Placeholder({ d, label }: { d: string; label: string }) {
   return <path d={d} fill="none" stroke="#E5DED3" strokeWidth={2} strokeDasharray="5 5" aria-label={`${label} fehlt`} />
 }
 
 const PLACEHOLDERS: { slot: Slot; d: string }[] = [
-  { slot: 'base', d: 'M90 70 a54 54 0 1 0 0.1 0' },
-  { slot: 'protein', d: 'M156 48 a36 36 0 1 0 0.1 0' },
-  { slot: 'veg', d: 'M154 124 a36 36 0 1 0 0.1 0' },
+  { slot: 'base', d: 'M108 56 a68 68 0 1 0 0.1 0' },
+  { slot: 'protein', d: 'M156 46 a38 38 0 1 0 0.1 0' },
+  { slot: 'veg', d: 'M154 124 a38 38 0 1 0 0.1 0' },
   { slot: 'sauce', d: SAUCE_PATH },
 ]
 
-function Cluster({ block, region, seed }: { block: BuildingBlock; region: { cx: number; cy: number; r: number }; seed: number }) {
+function Cluster({ block, region, seed, bed = false }: { block: BuildingBlock; region: { cx: number; cy: number; r: number }; seed: number; bed?: boolean }) {
   const art = artFor(block)
   if (!art.piece) return null
   const f = plateFill(pieceDensity(art.piece).plate)
   return (
     <g>
-      {f.count > 1 && <Mound color={block.color} cx={region.cx} cy={region.cy} r={region.r * 0.92} seed={seed} />}
+      {bed && f.count > 1 && <Mound color={block.color} cx={region.cx} cy={region.cy} r={region.r * 0.92} seed={seed} />}
       <PieceCluster kind={art.piece} color={block.color} cx={region.cx} cy={region.cy} radius={region.r * f.spread} count={f.count} scale={f.scale} seed={seed} />
     </g>
   )
 }
 
-/** Weicher Haufen unter den Stücken, damit eine Portion als volle Fläche liest. */
+/** Weiches Bett unter der Basis, damit sie als volle Fläche unter allem liegt. */
 function Mound({ color, cx, cy, r, seed }: { color: string; cx: number; cy: number; r: number; seed: number }) {
   const pts = Array.from({ length: 10 }, (_, k) => {
     const a = (k / 10) * Math.PI * 2
@@ -75,20 +78,20 @@ function BaseLayer({ block, format }: { block: BuildingBlock; format: DishFormat
   if (format === 'wrap' && art.piece === 'wrap')
     return (
       <g>
-        <g transform="translate(96 96) rotate(-18) scale(2.6)">
+        <g transform="translate(92 92) rotate(-24) scale(2.7)">
           <Piece kind="wrap" color={block.color} />
         </g>
-        <g transform="translate(90 132) rotate(-14) scale(2.6)">
+        <g transform="translate(86 128) rotate(-18) scale(2.7)">
           <Piece kind="wrap" color={block.color} i={1} />
         </g>
-        <g transform="translate(86 168) rotate(-20) scale(2.6)">
+        <g transform="translate(84 164) rotate(-22) scale(2.7)">
           <Piece kind="wrap" color={block.color} i={2} />
         </g>
       </g>
     )
   if (art.piece === 'noodle' || art.piece === 'soba')
     return <NoodleNest kind={art.piece} color={block.color} cx={REGION.base.cx} cy={REGION.base.cy} radius={REGION.base.r * 0.9} scale={2.1} count={26} />
-  return <Cluster block={block} region={REGION.base} seed={1} />
+  return <Cluster block={block} region={REGION.base} seed={1} bed />
 }
 
 function FinishLayer({ block }: { block: BuildingBlock }) {
@@ -98,16 +101,16 @@ function FinishLayer({ block }: { block: BuildingBlock }) {
   if (big)
     return (
       <g>
-        <g transform="translate(194 194) rotate(-30) scale(2)">
+        <g transform="translate(70 168) rotate(200) scale(1.9)">
           <Piece kind="lime" color={block.color} />
         </g>
       </g>
     )
-  const n = Math.min(30, Math.round(pieceDensity(art.piece).plate * 1.1))
+  const n = Math.min(24, pieceDensity(art.piece).plate)
   return (
     <g>
-      {scatter(n, 70, 2).map((p, k) => (
-        <g key={k} transform={`translate(${(120 + p.x).toFixed(1)} ${(122 + p.y).toFixed(1)}) rotate(${p.r}) scale(${art.piece === 'herb' ? 1.5 : 1.3})`}>
+      {scatter(n, 66, 2).map((p, k) => (
+        <g key={k} transform={`translate(${(124 + p.x).toFixed(1)} ${(122 + p.y).toFixed(1)}) rotate(${p.r}) scale(${art.piece === 'herb' ? 1.25 : 1.05})`}>
           <Piece kind={art.piece!} color={block.color} i={k} />
         </g>
       ))}
@@ -141,11 +144,14 @@ export function PlatePreview({ blocks, format, className = '' }: { blocks: reado
           <stop offset="85%" stopColor="#FFFFFF" stopOpacity={0} />
           <stop offset="100%" stopColor="#E2DACB" stopOpacity={0.7} />
         </radialGradient>
+        <filter id="plate-shadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation={5} />
+        </filter>
         <filter id="piece-shadow" x="-10%" y="-10%" width="120%" height="130%">
           <feDropShadow dx={0} dy={1.5} stdDeviation={1.2} floodColor="#243B2E" floodOpacity={0.22} />
         </filter>
       </defs>
-      <ellipse cx={124} cy={132} rx={112} ry={106} fill="rgba(36,59,46,0.14)" />
+      <ellipse cx={122} cy={128} rx={110} ry={106} fill="rgba(36,59,46,0.2)" filter="url(#plate-shadow)" />
       <circle cx={120} cy={120} r={113} fill="url(#plate-face)" stroke="#E2DACB" strokeWidth={1.2} />
       <circle cx={120} cy={120} r={98} fill="#FFFFFF" />
       <circle cx={120} cy={120} r={98} fill="url(#plate-well)" />
@@ -153,14 +159,11 @@ export function PlatePreview({ blocks, format, className = '' }: { blocks: reado
       {PLACEHOLDERS.map(({ slot, d }) => (bySlot.has(slot) ? null : <Placeholder key={slot} d={d} label={slot} />))}
       <g filter="url(#piece-shadow)">
         {base && layer('base', <BaseLayer block={base} format={format} />)}
-        {protein && layer('protein', <Cluster block={protein} region={REGION.protein} seed={3} />)}
-        {veg && layer('veg', <Cluster block={veg} region={REGION.veg} seed={5} />)}
         {sauce &&
           sauceArt?.sauce &&
-          layer(
-            'sauce',
-            <SauceDrizzle color={sauce.color} kind={sauceArt.sauce} d={SAUCE_PATH} width={10} />,
-          )}
+          layer('sauce', <SaucePool color={sauce.color} kind={sauceArt.sauce} cx={SAUCE.cx} cy={SAUCE.cy} rx={SAUCE.rx} ry={SAUCE.ry} />)}
+        {protein && layer('protein', <Cluster block={protein} region={REGION.protein} seed={3} />)}
+        {veg && layer('veg', <Cluster block={veg} region={REGION.veg} seed={5} />)}
         {finish && layer('finish', <FinishLayer block={finish} />)}
       </g>
     </svg>
