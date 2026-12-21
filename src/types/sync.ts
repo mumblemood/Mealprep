@@ -3,7 +3,7 @@ import type { PlannedMeal } from './plan'
 import type { SavedCombo } from './module'
 import type { PrepItem, StockBatch, StockMovement } from './prep'
 import type { Recipe } from './recipe'
-import type { RecipeFavorite } from './person'
+import type { HouseholdMember, RecipeFavorite } from './person'
 import type { ShoppingCheck, ShoppingExtra } from './shopping'
 import type { AppSettings } from './settings'
 
@@ -19,6 +19,7 @@ export interface SyncTables {
   settings: AppSettings[]
   stockMovements: StockMovement[]
   favorites: RecipeFavorite[]
+  members: HouseholdMember[]
 }
 export type SyncTableName = keyof SyncTables
 

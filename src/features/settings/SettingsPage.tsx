@@ -15,6 +15,7 @@ import { decodeShareCode, encodeShareCode, ShareCodeError, wouldOverwrite } from
 import { DefaultServingsCard } from './DefaultServingsCard'
 import { usePwa } from './usePwa'
 import { HouseholdCard } from '../household/HouseholdCard'
+import { HouseholdMembersCard } from '../household/HouseholdMembersCard'
 import { useSyncStatus } from './useSyncStatus'
 
 const timeFmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' })
@@ -145,6 +146,7 @@ export function SettingsPage() {
       )}
 
       <HouseholdCard />
+      <HouseholdMembersCard />
       <Card title="Status" icon={<StatusIcon className={`size-5 ${status.state === 'syncing' ? 'animate-spin' : ''}`} />}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-stone-500">Modus</dt>

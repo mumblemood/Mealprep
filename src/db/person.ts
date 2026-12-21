@@ -1,9 +1,9 @@
 import type { Recipe, RecipeFavorite } from '../types'
 import { nowISO } from '../lib/dates'
-import { db as defaultDb, LEGACY_FAVORITES_KEY, type MealMatrixDB } from './database'
+import { db as defaultDb, LEGACY_FAVORITES_KEY, PERSON_NAME_KEY, type MealMatrixDB } from './database'
+import { joinHousehold } from './members'
 
-/** Gerätelokal (nicht synchronisiert): Wer nutzt dieses Gerät? */
-export const PERSON_NAME_KEY = 'personName'
+export { PERSON_NAME_KEY }
 
 /** Vergleichsschlüssel eines Namens: „ Markus“ und „markus“ sind dieselbe Person. */
 export const personKey = (name: string) => name.trim().toLocaleLowerCase('de')
@@ -22,8 +22,9 @@ export async function getPersonName(db: MealMatrixDB = defaultDb): Promise<strin
 export async function setPersonName(name: string, db: MealMatrixDB = defaultDb): Promise<void> {
   const trimmed = name.trim()
   if (!trimmed) throw new Error('Name fehlt')
-  await db.transaction('rw', [db.meta, db.favorites], async () => {
+  await db.transaction('rw', [db.meta, db.favorites, db.members], async () => {
     await db.meta.put({ key: PERSON_NAME_KEY, value: trimmed })
+    await joinHousehold(trimmed, db)
     const legacy = (await db.meta.get(LEGACY_FAVORITES_KEY))?.value
     if (!Array.isArray(legacy)) return
     const now = nowISO()
