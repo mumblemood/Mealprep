@@ -47,4 +47,28 @@ describe('BuilderPage', () => {
     await waitFor(() => expect(JSON.parse(localStorage.getItem('baukueche.draft') ?? '{}').servings).toBe(4))
     await db.settings.clear()
   })
+
+  it('plant den Teller ohne Speichern ein', async () => {
+    await db.open()
+    render(<BuilderPage params={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /Einplanen/ }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Abend' }))
+    fireEvent.click(screen.getAllByRole('button', { name: /Einplanen/ }).at(-1)!)
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Eingeplant für/), { timeout: 3000 })
+    const meals = await db.plannedMeals.toArray()
+    expect(meals).toHaveLength(1)
+    expect(meals[0]).toMatchObject({ slot: 'dinner', recipeId: '', combo: { picks: { base: 'b-quinoa' } } })
+    expect(await db.savedCombos.count()).toBe(0)
+    await db.plannedMeals.clear()
+  })
+
+  it('setzt die Zutaten direkt auf die Einkaufsliste', async () => {
+    await db.open()
+    render(<BuilderPage params={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /Einkaufsliste/ }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/stehen auf der Einkaufsliste/), { timeout: 3000 })
+    const extras = await db.shoppingExtras.toArray()
+    expect(extras.some((e) => /Quinoa/.test(e.text))).toBe(true)
+    await db.shoppingExtras.clear()
+  })
 })

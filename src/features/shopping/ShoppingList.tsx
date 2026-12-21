@@ -9,6 +9,7 @@ import { clearShoppingChecks, listAllMeals, listPrepItems, listRecipes, setShopp
 import { pushChanges } from '../../db/sync'
 import { addDays, parseISODate, toISODate } from '../../lib/dates'
 import { buildShoppingList, displayQuantity } from '../../lib/shoppingList'
+import { BUILDING_BLOCKS } from '../../seed/modules'
 import { navigate } from '../../lib/useHashRoute'
 import { chipClass } from '../../components/ui/Chip'
 import { formatRange, startOfWeek, weekDates } from '../../lib/week'
@@ -41,6 +42,7 @@ export function ShoppingList({ params }: { params: string[] }) {
       from,
       to,
       today,
+      catalog: BUILDING_BLOCKS,
     })
   }, [recipes, prepList, meals, from, to, today])
 

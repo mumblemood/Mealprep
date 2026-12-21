@@ -4,6 +4,8 @@ import { createInitialPrepItems, createInitialRecipes, SEED_PREP_IDS, SEED_RECIP
 import { allocatePrep } from './planning'
 import { buildShoppingList, displayQuantity, itemKey } from './shoppingList'
 import { createTafelRecipes, TAFEL_RECIPE_IDS } from '../seed/tafel'
+import { BUILDING_BLOCKS } from '../seed/modules'
+import { BAUKASTEN_PREP_IDS, createBaukastenPrepItems } from '../seed/baukasten'
 
 const recipes = new Map(createInitialRecipes().map((r) => [r.id, r]))
 const prepItems = new Map(createInitialPrepItems().map((p) => [p.id, p]))
@@ -81,6 +83,28 @@ describe('Tafel', () => {
     expect(find(res, 'Kleine festkochende Kartoffeln')?.sources).toEqual(['Raclette-Abend (Pellkartoffeln)'])
     // Kräuterquark: 0,5 Portionen pro Person → 3/4 × 500 g
     expect(find(res, 'Speisequark (20 %)')?.amount).toBe(375)
+  })
+})
+
+describe('Baukasten-Teller im Plan', () => {
+  const combo = { name: 'Reis-Bowl', picks: { base: 'b-jasminreis', protein: 'p-tofu', veg: 'v-gurke', sauce: 's-erdnuss' }, spice: 0 as const, focus: 'balanced' as const }
+
+  it('rechnet die Bausteine auf die geplanten Portionen hoch', () => {
+    const meals = [meal({ id: 'c1', recipeId: '', combo, servings: 3 })]
+    const res = buildShoppingList({ meals, recipes, prepItems, from: today, to: today, today, catalog: BUILDING_BLOCKS })
+    expect(res.mealCount).toBe(1)
+    expect(find(res, 'Jasminreis')?.amount).toBe(225)
+    expect(find(res, 'Jasminreis')?.sources).toEqual(['Reis-Bowl'])
+  })
+
+  it('lässt vorgekochte Bausteine aus dem Vorrat weg', () => {
+    const reis = createBaukastenPrepItems().find((p) => p.id === BAUKASTEN_PREP_IDS.jasminreis)!
+    const stock = new Map([...prepItems, [reis.id, { ...reis, portionsAvailable: 4 }]])
+    const meals = [meal({ id: 'c1', recipeId: '', combo, servings: 3 }), meal({ id: 'c2', recipeId: '', combo, servings: 3, slot: 'lunch' })]
+    const res = buildShoppingList({ meals, recipes, prepItems: stock, from: today, to: today, today, catalog: BUILDING_BLOCKS })
+    // 4 Portionen reichen nur für einen der beiden Teller
+    expect(find(res, 'Jasminreis')?.amount).toBe(225)
+    expect(res.coveredByPrep).toHaveLength(1)
   })
 })
 

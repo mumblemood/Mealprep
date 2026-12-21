@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, CalendarRange, ChefHat, Dices, Flame, Lightbulb, Minus, Plus, Save, Share2 } from 'lucide-react'
+import { AlertTriangle, CalendarPlus, CalendarRange, ChefHat, Dices, Flame, Lightbulb, Minus, Plus, Save, Share2, ShoppingCart } from 'lucide-react'
 import { db, saveCombo } from '../../db'
+import { addShoppingTexts } from '../../db/shoppingExtras'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { Field, TextInput } from '../../components/ui/Field'
 import { Sheet } from '../../components/ui/Sheet'
 import { BUILDING_BLOCKS } from '../../seed/modules'
-import { FOCUS_LABELS, FORMAT_LABELS, SLOTS, type Focus, type Slot, type SpiceLevel } from '../../types'
+import { FOCUS_LABELS, FORMAT_LABELS, MEAL_SLOT_LABELS, SLOTS, type Focus, type Slot, type SpiceLevel } from '../../types'
 import {
   batchSplit,
   blocksForSlot,
@@ -22,6 +23,9 @@ import {
 } from '../../lib/combo'
 import { comboCookPlan } from '../../lib/comboCook'
 import { encodeCombo } from '../../lib/comboShare'
+import { comboShoppingLines } from '../../lib/comboShopping'
+import { formatLongDay } from '../../lib/week'
+import { PlanComboSheet } from './PlanComboSheet'
 import { navigate } from '../../lib/useHashRoute'
 import { MatchBadge } from './MatchBadge'
 import { Confetti } from './Confetti'
@@ -49,7 +53,8 @@ export function BuilderView({ draft, setDraft }: Props) {
   const [swapSlot, setSwapSlot] = useState<Slot | null>(null)
   const [saving, setSaving] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [planning, setPlanning] = useState(false)
+  const [notice, setNotice] = useState<{ text: string; link?: { label: string; go: () => void } } | null>(null)
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [], [])
   const stockIds = useMemo(() => new Set(prepItems.filter((p) => !p.deletedAt && p.portionsAvailable > 0).map((p) => p.id)), [prepItems])
 
@@ -60,6 +65,7 @@ export function BuilderView({ draft, setDraft }: Props) {
   const complete = isComplete(draft.picks, C)
   const plan = complete ? comboCookPlan(blocks, draft.servings, draft.focus) : null
   const format = blocks.find((b) => b.slot === 'base')?.format ?? 'bowl'
+  const dishName = blocks.filter((b) => b.slot !== 'finish').map((b) => b.name).join(' · ')
 
   const cards = (slot: Slot): CarouselCard[] => {
     const ranked = rankForFocus(blocksForSlot(C, slot), draft.focus)
@@ -89,7 +95,18 @@ export function BuilderView({ draft, setDraft }: Props) {
 
   const share = async () => {
     const result = await shareCombo(draft, draft.savedName ?? `${match.label}-${FORMAT_LABELS[format]}`)
-    setNotice(result)
+    setNotice({ text: result })
+  }
+
+  // Zutaten direkt als eigene Artikel auf die Einkaufsliste – ohne Speichern oder Einplanen
+  const addToCart = async () => {
+    const lines = comboShoppingLines(draft, draft.savedName ?? dishName, C, prepItems)
+    if (lines.length === 0) {
+      setNotice({ text: 'Alles da – die Bausteine liegen schon im Vorrat.' })
+      return
+    }
+    await addShoppingTexts(lines.join('\n'))
+    setNotice({ text: `${lines.length} Zutaten stehen auf der Einkaufsliste.`, link: { label: 'Zur Einkaufsliste', go: () => navigate('shopping') } })
   }
 
   return (
@@ -105,7 +122,7 @@ export function BuilderView({ draft, setDraft }: Props) {
               {draft.savedName ?? 'Dein Teller'} · {FORMAT_LABELS[format]}
             </p>
             <h2 className="font-display text-2xl leading-tight sm:text-3xl">
-              {blocks.length ? blocks.filter((b) => b.slot !== 'finish').map((b) => b.name).join(' · ') : 'Leerer Teller'}
+              {blocks.length ? dishName : 'Leerer Teller'}
             </h2>
             <MatchBadge match={match} />
             {match.score > 0 && <p key={match.label} className="animate-rise font-display text-base italic text-olive-700">{fusionTagline(match)}</p>}
@@ -220,9 +237,15 @@ export function BuilderView({ draft, setDraft }: Props) {
       </section>
 
       {/* Aktionen */}
-      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Button className="col-span-2 sm:col-span-1" disabled={!complete} onClick={() => navigate('build', 'cook', encodeCombo(draft))}>
           <ChefHat className="size-4" aria-hidden /> Kochen
+        </Button>
+        <Button variant="secondary" disabled={!complete} onClick={() => setPlanning(true)}>
+          <CalendarPlus className="size-4" aria-hidden /> Einplanen
+        </Button>
+        <Button variant="secondary" disabled={!complete} onClick={() => void addToCart()}>
+          <ShoppingCart className="size-4" aria-hidden /> Einkaufsliste
         </Button>
         <Button variant="secondary" disabled={!complete} onClick={() => setSaving(true)}>
           <Save className="size-4" aria-hidden /> Speichern
@@ -234,10 +257,18 @@ export function BuilderView({ draft, setDraft }: Props) {
           <CalendarRange className="size-4" aria-hidden /> 3-Tage-Split
         </Button>
       </section>
-      {!complete && <p className="text-center text-sm text-olive-500">Für Kochen und Speichern fehlen noch: {missingLabel(draft.picks)}.</p>}
+      {!complete && <p className="text-center text-sm text-olive-500">Zum Kochen, Einplanen und Speichern fehlen noch: {missingLabel(draft.picks)}.</p>}
       {notice && (
         <p role="status" className="rounded-xl bg-citrus-50 px-3 py-2 text-center text-sm">
-          {notice}
+          {notice.text}
+          {notice.link && (
+            <>
+              {' '}
+              <button type="button" className="min-h-11 font-semibold text-terra underline underline-offset-2" onClick={notice.link.go}>
+                {notice.link.label}
+              </button>
+            </>
+          )}
         </p>
       )}
 
@@ -262,7 +293,21 @@ export function BuilderView({ draft, setDraft }: Props) {
           onSaved={(id, name) => {
             setDraft({ savedId: id, savedName: name })
             setSaving(false)
-            setNotice(`„${name}“ liegt im Rezeptbuch.`)
+            setNotice({ text: `„${name}“ liegt im Rezeptbuch.` })
+          }}
+        />
+      )}
+      {planning && (
+        <PlanComboSheet
+          draft={draft}
+          suggestion={draft.savedName ?? dishName}
+          onClose={() => setPlanning(false)}
+          onPlanned={(date, slot) => {
+            setPlanning(false)
+            setNotice({
+              text: `Eingeplant für ${formatLongDay(date)}, ${MEAL_SLOT_LABELS[slot]}.`,
+              link: { label: 'Zum Wochenplan', go: () => navigate('planner', date) },
+            })
           }}
         />
       )}
