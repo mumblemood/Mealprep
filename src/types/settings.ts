@@ -9,6 +9,11 @@ export interface AppSettings extends SyncMeta {
   id: typeof HOUSEHOLD_SETTINGS_ID
   /** Standard-Portionen (Haushaltsgröße) für Bauküche, Planer, Rezeptansicht und neue Rezepte. */
   defaultServings: number
-  /** Zusätzlich im Planer gezeigte Mahlzeiten (Frühstück, Snack). Fehlt bei älteren Ständen = keine. */
+  /** Im Planer eingeschaltete Mahlzeiten (alle schaltbar, mindestens eine). Fehlt bei älteren Ständen. */
+  mealSlots?: MealSlot[]
+  /**
+   * Alt (vor „alle schaltbar“): zugeschaltetes Frühstück/Snack zu Mittag und Abend.
+   * Wird weiter mitgeschrieben, damit Geräte mit älterer App-Version passend anzeigen.
+   */
   extraMealSlots?: MealSlot[]
 }
