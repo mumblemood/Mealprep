@@ -1,0 +1,409 @@
+import type { BaseDiet, Ingredient, Lane, Recipe, RecipeAddon, RecipeSource, RecipeStep, ShoppingCategory } from '../types'
+import { recipeNameKey } from './recipeDuplicates'
+import { isRecipeImageUrl } from './recipeImages'
+import { sourceUrlKey } from './recipeSource'
+import { MEAT_ORIGINAL_TAG, tidyRecipeTags, withVegetarianTag } from './recipeTags'
+
+/**
+ * Rezept-Import per Link: Die Edge Function `recipe-import` liefert die
+ * schema.org-Daten (JSON-LD) einer Rezeptseite, diese Funktionen machen daraus
+ * einen Rezept-Entwurf im App-Format – nach denselben Regeln wie die privaten
+ * Importdateien: vegetarische Basis, Fleisch/Fisch als Add-on „Original mit
+ * Fleisch/Fisch“ (pro Portion), Bild und Quelle der Seite, einfache Schrittkette.
+ */
+
+/** Antwort der Edge Function. */
+export interface FetchedRecipePage {
+  url: string
+  jsonld: unknown[]
+  meta: Record<string, string>
+}
+
+type Json = Record<string, unknown>
+
+const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
+const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v])
+
+/** Videos haben keine strukturierten Rezeptdaten. */
+export function isVideoLink(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\.|^m\./, '')
+    return ['youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'vimeo.com'].some((h) => host === h || host.endsWith('.' + h))
+  } catch {
+    return false
+  }
+}
+
+/** Prüft und vervollständigt eine eingegebene Adresse („chefkoch.de/…“ → https://…). */
+export function normalizeRecipeLink(input: string): string | undefined {
+  const t = input.trim().match(/https?:\/\/\S+/)?.[0] ?? input.trim()
+  if (!t) return undefined
+  try {
+    const url = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`)
+    return url.hostname.includes('.') ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function hasType(node: Json, type: string): boolean {
+  return asArray(node['@type']).some((t) => typeof t === 'string' && t.toLowerCase() === type.toLowerCase())
+}
+
+/** Sucht den ersten Knoten vom Typ `Recipe` (auch in `@graph`, Listen und verschachtelt). */
+export function findRecipeNode(blocks: unknown[]): Json | undefined {
+  const seen = new Set<unknown>()
+  const walk = (v: unknown, depth: number): Json | undefined => {
+    if (depth > 8 || seen.has(v)) return undefined
+    if (Array.isArray(v)) {
+      for (const x of v) {
+        const hit = walk(x, depth + 1)
+        if (hit) return hit
+      }
+      return undefined
+    }
+    if (!isObj(v)) return undefined
+    seen.add(v)
+    if (hasType(v, 'Recipe')) return v
+    for (const key of ['@graph', 'mainEntity', 'mainEntityOfPage', 'itemListElement', 'item']) {
+      const hit = walk(v[key], depth + 1)
+      if (hit) return hit
+    }
+    return undefined
+  }
+  return walk(blocks, 0)
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', frac12: '½', frac14: '¼', frac34: '¾', deg: '°', auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é', egrave: 'è' }
+
+/** HTML-Tags und -Entities entfernen, Leerraum zusammenfassen. */
+export function cleanText(v: unknown): string {
+  if (typeof v !== 'string' && typeof v !== 'number') return ''
+  let t = String(v).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ')
+  // doppelt kodierte Entities („&amp;#39;“) kommen vor
+  for (let i = 0; i < 2; i++)
+    t = t.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e: string) => {
+      if (e[0] === '#') {
+        const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
+        return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : m
+      }
+      return ENTITIES[e] ?? m
+    })
+  return t.replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim()
+}
+
+/** ISO-8601-Dauer („PT1H30M“) in Minuten. */
+export function parseIsoDuration(v: unknown): number | undefined {
+  if (typeof v !== 'string') return undefined
+  const m = /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i.exec(v.trim())
+  if (!m) return undefined
+  const min = Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) + Number(m[4] ?? 0) / 60
+  return min > 0 ? Math.round(min) : undefined
+}
+
+/** Portionen aus `recipeYield` („4“, „4 servings“, „Für 4 Personen“, [4, "4 Portionen"]). */
+export function parseYield(v: unknown): number | undefined {
+  for (const x of asArray(v)) {
+    const n = typeof x === 'number' ? x : Number(/(\d+(?:[.,]\d+)?)/.exec(String(x))?.[1]?.replace(',', '.'))
+    if (Number.isFinite(n) && n > 0 && n < 100) return Math.round(n)
+  }
+  return undefined
+}
+
+const UNICODE_FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875, '⅕': 0.2, '⅙': 1 / 6 }
+
+/** Einheit → [App-Einheit, Umrechnungsfaktor]. US-Maße werden metrisch. */
+const UNITS: [RegExp, string, number][] = [
+  [/^(g|gr|gramm|grams?)$/i, 'g', 1],
+  [/^(kg|kilo|kilogramm|kilograms?)$/i, 'kg', 1],
+  [/^(ml|milliliters?|millilitres?)$/i, 'ml', 1],
+  [/^(cl)$/i, 'ml', 10],
+  [/^(dl)$/i, 'ml', 100],
+  [/^(l|liter|litre|liters|litres)$/i, 'l', 1],
+  [/^(el|essl[öo]ffel|tbsp|tbs|tbl|tablespoons?)$/i, 'EL', 1],
+  [/^(tl|teel[öo]ffel|tsp|teaspoons?)$/i, 'TL', 1],
+  [/^(cups?|tassen?)$/i, 'ml', 240],
+  [/^(oz|ounces?)$/i, 'g', 28],
+  [/^(fl\.? ?oz)$/i, 'ml', 30],
+  [/^(lbs?|pounds?)$/i, 'g', 454],
+  [/^(prisen?|pinch(es)?)$/i, 'Prise', 1],
+  [/^(msp|messerspitzen?)$/i, 'Prise', 1],
+  [/^(bund|bunch(es)?)$/i, 'Bund', 1],
+  [/^(dosen?|cans?|tins?)$/i, 'Dose', 1],
+  [/^(p[äa]ckchen|pck|pkg|packungen?|packages?|packs?)$/i, 'Pck', 1],
+  [/^(zehen?|cloves?)$/i, 'Zehe', 1],
+  [/^(scheiben?|slices?)$/i, 'Scheibe', 1],
+  [/^(stück|stk|st|pieces?|pcs?)$/i, 'Stk', 1],
+  [/^(gl[äa]ser|glas|jars?)$/i, 'Glas', 1],
+  [/^(handvoll|handfuls?)$/i, 'Handvoll', 1],
+  [/^(köpfe|kopf|heads?)$/i, 'Kopf', 1],
+  [/^(stangen?|stalks?|sticks?)$/i, 'Stange', 1],
+  [/^(zweige?|sprigs?)$/i, 'Zweig', 1],
+  [/^(becher)$/i, 'Becher', 1],
+]
+
+function readNumber(s: string): number | undefined {
+  const t = s.trim().replace(',', '.')
+  if (t in UNICODE_FRACTIONS) return UNICODE_FRACTIONS[t]
+  const mixedUni = /^(\d+)\s*([½¼¾⅓⅔⅛⅜⅝⅞⅕⅙])$/.exec(t)
+  if (mixedUni) return Number(mixedUni[1]) + (UNICODE_FRACTIONS[mixedUni[2]!] ?? 0)
+  const mixed = /^(\d+)\s+(\d+)\/(\d+)$/.exec(t)
+  if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3])
+  const frac = /^(\d+)\/(\d+)$/.exec(t)
+  if (frac) return Number(frac[1]) / Number(frac[2])
+  const n = Number(t)
+  return Number.isFinite(n) ? n : undefined
+}
+
+export interface ParsedIngredientLine {
+  name: string
+  amount?: number
+  unit?: string
+}
+
+const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\s*[½¼¾⅓⅔⅛⅜⅝⅞⅕⅙]|\d+\/\d+|\d+(?:[.,]\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞⅕⅙])`
+
+/**
+ * Zerlegt eine Zutatenzeile: „1 ½ cups flour“ → 360 ml flour, „2-3 EL Öl“ → 3 EL Öl,
+ * „200g Feta“ → 200 g Feta, „1 (14 oz) can beans“ → 1 Dose beans. Ohne Zahl bleibt
+ * nur der Name.
+ */
+export function parseIngredientLine(line: string): ParsedIngredientLine {
+  let t = cleanText(line).replace(/\n/g, ' ').replace(/^[-•*▢□☐]\s*/, '').trim()
+  const m = new RegExp(String.raw`^(${NUM})(?:\s*(?:-|–|to|bis)\s*(${NUM}))?\s*(.*)$`, 'i').exec(t)
+  if (!m) return { name: t }
+  const amount = readNumber(m[2] ?? m[1]!)
+  t = (m[3] ?? '').trim()
+  // „(14 oz)“ o. Ä. direkt hinter der Zahl ist nur eine Packungsangabe
+  t = t.replace(/^\([^)]*\)\s*/, '')
+  const unitMatch = /^([a-zäöüß]+\.?(?: ?oz)?)\.?(?:\s+|$)(.*)$/i.exec(t)
+  if (unitMatch) {
+    const word = unitMatch[1]!.replace(/\.$/, '')
+    const rule = UNITS.find(([rx]) => rx.test(word))
+    if (rule && amount !== undefined) {
+      const name = (unitMatch[2] ?? '').replace(/^(of|von)\s+/i, '').trim()
+      const value = Math.round(amount * rule[2] * 100) / 100
+      return { name: name || word, amount: value, unit: rule[1] }
+    }
+  }
+  return { name: t.replace(/^(x|×)\s+/i, ''), ...(amount !== undefined ? { amount: Math.round(amount * 100) / 100, unit: 'Stk' } : {}) }
+}
+
+const CATEGORY_RULES: [ShoppingCategory, RegExp][] = [
+  ['Gewürze', /\b(salz|salt|pfeffer|pepper(?!s)|paprikapulver|paprika powder|kreuzk[üu]mmel|cumin|kurkuma|turmeric|zimt|cinnamon|muskat|nutmeg|oregano|thymian|thyme|chili ?flocken|chili flakes|chilipulver|chili powder|curry ?pulver|curry powder|garam masala|koriandersamen|coriander seeds?|lorbeer|bay lea|nelken|cloves? \(ground\)|kardamom|cardamom|vanille|vanilla|piment|allspice|cayenne|gewürz|spice|seasoning|za.?atar|sumach|sumac|fenchelsamen|fennel seeds?|senfsaat|mustard seeds?|rosmarin getrocknet|dried)/i],
+  ['Kühlregal', /(milch|milk|sahne|cream|butter|joghurt|yogh?urt|quark|k[äa]se|cheese|parmesan|mozzarella|feta|ricotta|mascarpone|schmand|cr[èe]me|ei(er)?\b|\beggs?\b|tofu|tempeh|hähnchen|huhn|chicken|rind|beef|schwein|pork|speck|bacon|schinken|ham\b|wurst|sausage|hack|lachs|salmon|fisch|fish|garnele|shrimp|prawn|halloumi|paneer|hefe frisch)/i],
+  ['Gemüse', /(zwiebel|onion|knoblauch|garlic|tomate|tomato|paprika|bell pepper|möhre|karotte|carrot|kartoffel|potato|zucchini|aubergine|eggplant|spinat|spinach|salat|lettuce|gurke|cucumber|kohl|cabbage|brokkoli|broccoli|blumenkohl|cauliflower|pilz|champignon|mushroom|lauch|leek|sellerie|celery|ingwer|ginger|chili|jalape|limette|lime|zitrone|lemon|apfel|apple|avocado|kräuter|petersilie|parsley|koriander|cilantro|basilikum|basil|minze|mint|dill|schnittlauch|chives|frühlingszwiebel|scallion|green onion|kürbis|squash|pumpkin|mais|corn|erbsen|peas|bohnen grün|green beans|rucola|arugula|radieschen|radish|frucht|fruit|beere|berr|banane|banana|orange|mango|ananas|pineapple|süßkartoffel|sweet potato|fenchel|fennel|spargel|asparagus|kale|grünkohl|mangold|chard|okra|rote bete|beet|schalotte|shallot|rosmarin|rosemary|salbei|sage)/i],
+  ['Trockenvorrat', /(mehl|flour|reis|rice|nudel|pasta|spaghetti|penne|noodle|zucker|sugar|honig|honey|sirup|syrup|öl|oil|essig|vinegar|brühe|broth|stock|fond|linsen|lentil|kichererbsen|chickpea|bohnen|beans|dose|canned|tomatenmark|tomato paste|passata|sojasauce|soy sauce|senf|mustard|ketchup|mayo|nüsse|nuts|mandel|almond|sesam|sesame|haferflocken|oats|brot|bread|tortilla|wrap|panko|semmelbrösel|breadcrumbs|backpulver|baking|natron|soda|stärke|starch|couscous|bulgur|quinoa|polenta|grieß|kokosmilch|coconut milk|wein|wine|schokolade|chocolate|kakao|cocoa|tahin|erdnuss|peanut|miso|gochujang|sriracha|sauce)/i],
+]
+
+export function guessCategory(name: string): ShoppingCategory {
+  return CATEGORY_RULES.find(([, rx]) => rx.test(name))?.[0] ?? 'Sonstiges'
+}
+
+// Fleisch und Fisch: wandern ins Add-on. Brühen werden zur Gemüsebrühe.
+const BROTH = /(hühner|huhn|hähnchen|rinder|rind|fleisch|fisch|kalbs|geflügel|chicken|beef|bone|fish|veal)\s*-?\s*(brühe|fond|bouillon|broth|stock)|(brühe|fond|bouillon|broth|stock)\s*\((hühner|rind|chicken|beef)/i
+const MEAT = /(hähnchen|hühn|huhn\b|hühnchen|pute\b|puten|truthahn|ente\b|entenbrust|gans\b|rindfleisch|rinder|rinderhack|steak|schwein|kalb|lamm|hackfleisch|\bhack\b|gehacktes|speck|schinken|salami|chorizo|wurst|würstchen|bratwurst|pancetta|guanciale|prosciutto|leber|lachs|thunfisch|forelle|kabeljau|dorsch|seelachs|garnele|krabbe|shrimp|muschel|tintenfisch|sardelle|anchovis|sardine|fischsauce|austernsauce|\bchicken\b|\bbeef\b|\bpork\b|\bbacon\b|\bham\b|\blamb\b|\bturkey\b|\bduck\b|\bveal\b|sausage|ground meat|mince|\bsalmon\b|\btuna\b|\bcod\b|\bfish\b|\bprawns?\b|\bshrimps?\b|\bcrab\b|anchov|clams?\b|mussels?\b|squid|calamari|fish sauce|oyster sauce|\bmeat\b|fleisch)/i
+const NOT_MEAT = /(vegan|vegetar|veggie|plant|soja|soy|tofu|seitan|jackfruit|fleischtomate|beefsteak tomato|eggplant)/i
+const PLANT_BASED = /(kokos|coconut|hafer|oat|soja|soy|mandel|almond|cashew|reis(milch|drink)|rice milk|vegan|pflanz|plant|erdnussbutter|peanut butter|kakaobutter|cocoa butter|eggplant)/i
+const ANIMAL = /(milch|milk|sahne|cream|butter|joghurt|yogh?urt|quark|käse|cheese|parmesan|mozzarella|feta|ricotta|mascarpone|schmand|crème|creme fraiche|\beier?\b|\beggs?\b|eigelb|yolk|eiweiß|honig|honey|ghee|gelatine|gelatin|paneer|halloumi|mayo)/i
+
+export function isMeatIngredient(name: string): boolean {
+  return MEAT.test(name) && !NOT_MEAT.test(name) && !BROTH.test(name)
+}
+
+const STEP_MINUTES = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to|bis)\s*(\d+(?:[.,]\d+)?))?\s*(min(?:ute[ns]?|s|\.)?|stunden?|std\.?|hours?|hrs?)\b/gi
+
+/** Dauer eines Schritts aus dem Text („10–12 Minuten“ → 12), sonst `undefined`. */
+export function minutesInText(text: string): number | undefined {
+  let total = 0
+  for (const m of text.matchAll(STEP_MINUTES)) {
+    const n = Number((m[2] ?? m[1]!).replace(',', '.'))
+    total += /^(st|h)/i.test(m[3]!) ? n * 60 : n
+  }
+  return total > 0 ? Math.min(Math.round(total), 24 * 60) : undefined
+}
+
+export function guessLane(text: string): Lane {
+  if (/(ofen|backofen|oven|airfryer|air fryer|heißluft|backen\b|bake|roast|rösten im|grill(?!pfanne)|broil|°)/i.test(text)) return 'oven'
+  if (/(pfanne|topf|wok|anbraten|braten|kochen|köcheln|dünsten|erhitzen|aufkochen|simmer|boil|saut|fry|pan\b|skillet|pot\b|heat|sear|melt|schmelzen|garen|blanch)/i.test(text)) return 'stove'
+  if (/(ruhen|rest\b|abkühlen|cool|servieren|serve|anrichten|garnish|garnieren|toppen)/i.test(text)) return 'finish'
+  return 'prep'
+}
+
+interface RawStep {
+  title?: string
+  text: string
+}
+
+function flattenInstructions(v: unknown, section?: string): RawStep[] {
+  if (typeof v === 'string') {
+    const text = cleanText(v)
+    const parts = text.split(/\n+|(?<=\.)\s+(?=\d+\.\s)/).map((s) => s.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean)
+    return parts.map((p) => ({ text: p, ...(section ? { title: section } : {}) }))
+  }
+  if (Array.isArray(v)) return v.flatMap((x) => flattenInstructions(x, section))
+  if (!isObj(v)) return []
+  if (hasType(v, 'HowToSection') || v.itemListElement !== undefined) {
+    const name = cleanText(v.name)
+    return flattenInstructions(v.itemListElement, name || section)
+  }
+  const text = cleanText(v.text ?? v.description ?? v.name)
+  if (!text) return []
+  const name = cleanText(v.name)
+  return [{ text, ...(name && name !== text && !text.startsWith(name) ? { title: name } : section ? { title: section } : {}) }]
+}
+
+function stepTitle(raw: RawStep): string {
+  if (raw.title && raw.title.length <= 60) return raw.title
+  const first = raw.text.split(/(?<=[.!?:])\s/)[0] ?? raw.text
+  return first.length <= 60 ? first.replace(/[.:]$/, '') : first.slice(0, 57).replace(/\s+\S*$/, '') + ' …'
+}
+
+function personName(v: unknown): string {
+  for (const x of asArray(v)) {
+    if (typeof x === 'string' && x.trim()) return cleanText(x)
+    if (isObj(x) && typeof x.name === 'string' && x.name.trim()) return cleanText(x.name)
+  }
+  return ''
+}
+
+function imageOf(v: unknown): string | undefined {
+  for (const x of asArray(v)) {
+    const url = typeof x === 'string' ? x : isObj(x) ? (typeof x.url === 'string' ? x.url : typeof x.contentUrl === 'string' ? x.contentUrl : undefined) : undefined
+    if (!url) continue
+    const https = url.trim().replace(/^\/\//, 'https://').replace(/^http:\/\//i, 'https://')
+    if (isRecipeImageUrl(https)) return https
+  }
+  return undefined
+}
+
+function hostLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+export interface LinkImportOptions {
+  /** Erzeugt IDs (Rezept, Zutaten, Schritte). */
+  newId: () => string
+  /** Portionen, falls die Seite keine nennt. */
+  defaultServings: number
+  now?: string
+}
+
+export interface LinkImportResult {
+  recipe: Recipe
+  /** Hinweise für die Vorschau (was automatisch umgebaut wurde). */
+  notes: string[]
+}
+
+/**
+ * Baut aus den Seitendaten einen Rezept-Entwurf. Gibt `undefined` zurück, wenn
+ * die Seite kein schema.org-Rezept enthält.
+ */
+export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions): LinkImportResult | undefined {
+  const node = findRecipeNode(page.jsonld)
+  if (!node) return undefined
+  const notes: string[] = []
+  const id = opts.newId()
+  const name = cleanText(node.name) || cleanText(page.meta['og:title']) || cleanText(page.meta.title) || 'Importiertes Rezept'
+  const servings = parseYield(node.recipeYield) ?? opts.defaultServings
+  if (parseYield(node.recipeYield) === undefined) notes.push(`Die Seite nennt keine Portionen – ${servings} angenommen.`)
+
+  const lines = asArray(node.recipeIngredient ?? node.ingredients).flatMap((x) => (typeof x === 'string' ? cleanText(x).split(/\n+/) : []))
+  const base: Ingredient[] = []
+  const meat: Ingredient[] = []
+  lines.forEach((line, n) => {
+    const p = parseIngredientLine(line)
+    if (!p.name) return
+    let ingName = p.name
+    if (BROTH.test(ingName) && !NOT_MEAT.test(ingName)) ingName = `Gemüsebrühe (Original: ${ingName})`
+    const category = guessCategory(ingName)
+    const fallbackUnit = category === 'Gewürze' ? 'Prise' : 'Stk'
+    const ing: Ingredient = { id: `${id}-i${n}`, name: ingName, amount: p.amount ?? 1, unit: p.unit ?? fallbackUnit, category }
+    if (isMeatIngredient(ingName)) meat.push({ ...ing, id: `${id}-a${n}`, amount: Math.round((ing.amount / servings) * 100) / 100 })
+    else base.push(ing)
+  })
+
+  const addons: RecipeAddon[] = []
+  if (meat.length) {
+    addons.push({ id: `${id}-addon`, name: 'Original mit Fleisch/Fisch', ingredients: meat })
+    notes.push(`${meat.length} ${meat.length === 1 ? 'Zutat' : 'Zutaten'} mit Fleisch/Fisch stehen im Add-on „Original mit Fleisch/Fisch“ (Menge pro Portion).`)
+  }
+
+  const raws = flattenInstructions(node.recipeInstructions)
+  const totalTime = parseIsoDuration(node.totalTime) ?? ((parseIsoDuration(node.prepTime) ?? 0) + (parseIsoDuration(node.cookTime) ?? 0) || undefined)
+  const fallbackMinutes = totalTime && raws.length ? Math.max(1, Math.round(totalTime / raws.length)) : 5
+  const steps: RecipeStep[] = []
+  let start = 0
+  raws.forEach((raw, n) => {
+    const minutes = minutesInText(raw.text) ?? fallbackMinutes
+    const prev = steps[steps.length - 1]
+    steps.push({
+      id: `${id}-s${n}`,
+      lane: guessLane(raw.text),
+      startMinute: start,
+      durationMinutes: Math.max(1, minutes),
+      title: stepTitle(raw),
+      description: raw.text,
+      dependsOn: prev ? [prev.id] : [],
+    })
+    start += Math.max(1, minutes)
+  })
+  if (!steps.length) notes.push('Die Seite enthält keine Zubereitungsschritte – bitte ergänzen.')
+  if (!lines.length) notes.push('Die Seite enthält keine Zutatenliste – bitte ergänzen.')
+
+  const author = personName(node.author)
+  const publisher = personName(node.publisher) || cleanText(page.meta['og:site_name'])
+  const sourceName = author && publisher && !publisher.toLowerCase().includes(author.toLowerCase()) ? `${author} (${publisher})` : author || publisher || hostLabel(page.url)
+  const source: RecipeSource = { name: sourceName, url: page.url }
+
+  const animal = base.some((i) => ANIMAL.test(i.name) && !PLANT_BASED.test(i.name))
+  const baseDiet: BaseDiet = !meat.length && !animal ? 'vegan' : 'vegetarian'
+  const description = cleanText(node.description) || cleanText(page.meta['og:description']) || cleanText(page.meta.description)
+  const cuisines = asArray(node.recipeCuisine).flatMap((c) => (typeof c === 'string' ? c.split(/[,;]/) : [])).map((c) => c.trim()).filter(Boolean)
+  const rawTags = [...cuisines, ...(meat.length ? [MEAT_ORIGINAL_TAG] : [])]
+  const tags = withVegetarianTag(tidyRecipeTags({ name, description, ingredients: base, tags: rawTags }))
+  const imageUrl = imageOf(node.image) ?? imageOf(page.meta['og:image'])
+  if (!imageUrl) notes.push('Kein Bild gefunden – du kannst unten eins hinzufügen.')
+
+  const recipe: Recipe = {
+    id,
+    name,
+    description,
+    baseDiet,
+    servings,
+    tags,
+    ingredients: base,
+    optionalAddons: addons,
+    usablePrepBases: [],
+    steps,
+    kind: 'dish',
+    source,
+    ...(imageUrl ? { imageUrl } : {}),
+    updatedAt: opts.now ?? new Date().toISOString(),
+  }
+  return { recipe, notes }
+}
+
+/** Vorhandene Rezepte mit gleichem Namen oder gleichem Quellen-Link (Dubletten-Hinweis). */
+export function matchingRecipes(draft: Pick<Recipe, 'name' | 'source' | 'description'>, recipes: readonly Recipe[]): Recipe[] {
+  const name = recipeNameKey(draft.name)
+  const url = sourceUrlKey(draft)
+  return recipes.filter((r) => !r.deletedAt && ((name && recipeNameKey(r.name) === name) || (url && sourceUrlKey(r) === url)))
+}
+
+/**
+ * Über „Teilen“ an die installierte App geschickter Link (Web Share Target:
+ * `?url=…&text=…&title=…`). Viele Apps packen den Link in `text`.
+ */
+export function sharedRecipeLink(search: string): string | undefined {
+  const q = new URLSearchParams(search)
+  for (const key of ['url', 'text', 'title']) {
+    const link = /https?:\/\/\S+/.exec(q.get(key) ?? '')?.[0]
+    if (link) return link
+  }
+  return undefined
+}

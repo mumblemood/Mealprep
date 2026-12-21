@@ -41,6 +41,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `src/features/vault/` | Vorrat: Lebensmittel-Karten mit Einlagerungen, Lagerort-/Gefrierübersicht, „Zuerst verbrauchen“, Einlagern, Schnellerfassung (Foodsharing) |
 | `src/lib/stock.ts` | Pure Vorratslogik: Haltbarkeits-Richtwerte, FIFO-Entnahme, Lagerort-Übersicht, Etiketten-Code |
 | `src/db/stockAggregate.ts` | Leitet Bestand/Datum der Lebensmittel aus den Einlagerungen ab |
+| `src/lib/recipeLinkImport.ts` + `src/db/recipeLink.ts` + `supabase/functions/recipe-import/` | Rezept per Link: Edge Function lädt die Seite (CORS) und liefert schema.org-JSON-LD; die App baut daraus einen Entwurf (Zutaten-Parser inkl. US-Maße, Fleisch/Fisch → Add-on, Fleischbrühe → Gemüsebrühe, Bild, Quelle, Schrittkette) und zeigt ihn im Editor. Zugang nur mit bekannter Sync-Raum-ID. Auch per „Teilen“ (Web Share Target `?url=`/`?text=`). |
 | `src/features/recipes/` | Rezeptbibliothek (Küchen-Kacheln, Schnellfilter, Facetten, Suche mit Tag-Vorschlägen, Favoriten, JSON-Import/-Export), Detail mit Swimlane-Vorschau, Editor |
 
 ## Datenmodell

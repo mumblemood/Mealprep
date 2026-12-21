@@ -59,7 +59,7 @@ export function RecipeEditorPage({ recipeId }: { recipeId?: string }) {
   return <RecipeEditor key={recipeId ?? 'new'} initial={existing ?? emptyRecipe(defaultServings)} isNew={!recipeId} />
 }
 
-export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boolean }) {
+export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew: boolean; title?: string }) {
   const [recipe, setRecipe] = useState<Recipe>(() => structuredClone(initial))
   const [tagsText, setTagsText] = useState(initial.tags.join(', '))
   const [showErrors, setShowErrors] = useState(false)
@@ -122,7 +122,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
         <IconButton label="Zurück" onClick={leave} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
-        <h2 className="flex-1 text-xl font-semibold">{isNew ? 'Neues Rezept' : 'Rezept bearbeiten'}</h2>
+        <h2 className="flex-1 text-xl font-semibold">{title ?? (isNew ? 'Neues Rezept' : 'Rezept bearbeiten')}</h2>
       </div>
 
       <Section title="Grunddaten">
