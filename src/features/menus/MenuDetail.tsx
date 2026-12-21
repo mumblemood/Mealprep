@@ -5,7 +5,7 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { deleteMenu, getMenu, planMenu, saveMenu, type MenuDraft } from '../../db/menus'
 import { listRecipes } from '../../db/repositories'
 import { resolveMenu, menuWarnings } from '../../lib/menu'
-import { navigate } from '../../lib/useHashRoute'
+import { navigate, navigateBack } from '../../lib/useHashRoute'
 import { formatLongDay } from '../../lib/week'
 import { COURSE_LABELS, MEAL_SLOT_LABELS, type Course, type MealSlot, type Menu } from '../../types'
 import { RecipeImage } from '../recipes/RecipeImage'
@@ -66,7 +66,7 @@ export function MenuDetail({ menuId }: { menuId: string }) {
   return (
     <article className="space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <IconButton label="Zurück" onClick={() => navigate('recipes', 'menu')} className="-ml-2">
+        <IconButton label="Zurück" onClick={() => navigateBack('recipes', 'menu')} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
         <IconButton

@@ -11,7 +11,7 @@ import { newId } from '../../lib/ids'
 import { nominalDuration, validateRecipe } from '../../lib/recipeValidation'
 import { parseSourceFromDescription } from '../../lib/recipeSource'
 import { VEGETARIAN_TAG } from '../../lib/recipeTags'
-import { navigate } from '../../lib/useHashRoute'
+import { navigate, navigateBack } from '../../lib/useHashRoute'
 import { IngredientRows } from './IngredientRows'
 import { PlatterComponentsField } from './PlatterComponentsField'
 import { removeAt, updateAt } from './listUtils'
@@ -89,7 +89,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
 
   const leave = () => {
     if (dirty && !window.confirm('Ungespeicherte Änderungen verwerfen?')) return
-    navigate('recipes', ...(isNew ? [] : [recipe.id]))
+    navigateBack('recipes', ...(isNew ? [] : [recipe.id]))
   }
 
   const submit = async (e: FormEvent) => {

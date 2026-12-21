@@ -4,7 +4,7 @@ import { IconButton } from '../../components/ui/Button'
 import { listMenus } from '../../db/menus'
 import { listRecipes } from '../../db/repositories'
 import { menuWarnings } from '../../lib/menu'
-import { navigate } from '../../lib/useHashRoute'
+import { navigateBack } from '../../lib/useHashRoute'
 import { MENU_DIET_LABELS, MENU_TIMING_LABELS } from '../../types'
 import { MenuCard } from './RecipeMenusSection'
 
@@ -17,7 +17,7 @@ export function MenuList() {
   return (
     <section className="space-y-4">
       <div className="flex items-center gap-2">
-        <IconButton label="Zurück zu den Rezepten" onClick={() => navigate('recipes')} className="-ml-2">
+        <IconButton label="Zurück zu den Rezepten" onClick={() => navigateBack('recipes')} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
         <h2 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
