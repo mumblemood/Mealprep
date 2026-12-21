@@ -5,6 +5,7 @@ import type { PrepItem, StockBatch, StockMovement } from './prep'
 import type { Recipe } from './recipe'
 import type { HouseholdMember, RecipeFavorite } from './person'
 import type { Spice } from './spice'
+import type { Menu } from './menu'
 import type { ShoppingCheck, ShoppingExtra } from './shopping'
 import type { AppSettings } from './settings'
 
@@ -23,6 +24,7 @@ export interface SyncTables {
   members: HouseholdMember[]
   spices: Spice[]
   customBlocks: CustomBlock[]
+  menus: Menu[]
 }
 export type SyncTableName = keyof SyncTables
 

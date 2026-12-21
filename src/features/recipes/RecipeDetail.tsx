@@ -24,6 +24,7 @@ import { recipeKind } from '../../lib/recipeKind'
 import { RecipeBlockMarker } from '../builder/RecipeBlockMarker'
 import { PlanRecipeSheet } from '../planner/PlanRecipeSheet'
 import { formatLongDay } from '../../lib/week'
+import { RecipeMenusSection } from '../menus/RecipeMenusSection'
 
 export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const recipe = useLiveQuery(() => getRecipe(recipeId), [recipeId])
@@ -132,6 +133,8 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
       </header>
 
       {recipe.kind !== 'platter' && <RecipeBlockMarker recipe={recipe} />}
+
+      <RecipeMenusSection recipe={recipe} recipes={allRecipes ?? []} servings={current} />
 
       {recipe.usablePrepBases.length > 0 && (
         <section className="rounded-2xl bg-sky-50 p-4 text-sm text-sky-950">

@@ -1,4 +1,5 @@
 import type { ID, ShoppingCategory, SyncMeta } from './common'
+import type { Course, RecipePairing } from './menu'
 
 export type BaseDiet = 'vegetarian' | 'vegan'
 
@@ -111,6 +112,10 @@ export interface Recipe extends SyncMeta {
   kind?: RecipeKind
   /** Nur bei Tafeln: Bausteine, die mit auf den Tisch kommen. */
   components?: PlatterComponent[]
+  /** Gang im Menü (Vorspeise/Hauptspeise); fehlt er, wird er aus Typ und Tags geschätzt. */
+  course?: Course
+  /** Optionale Paarungs-Hinweise für Menüs. */
+  pairing?: RecipePairing
   /** Favorit in der Rezeptbibliothek (Herz). */
   favorite?: boolean
   /**

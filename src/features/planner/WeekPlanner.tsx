@@ -16,6 +16,10 @@ import { navigate } from '../../lib/useHashRoute'
 import { useSwipe } from '../../lib/useSwipe'
 import { formatDay, formatRange, formatWeekday, isoWeekNumber, startOfWeek, weekDates } from '../../lib/week'
 import { MealEditor } from './MealEditor'
+import { PlannerMenuGroup } from '../menus/PlannerMenuGroup'
+import { groupSlotMeals } from '../../lib/menu'
+import { listMenus } from '../../db/menus'
+import { COURSE_LABELS } from '../../types'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
 
 export function WeekPlanner({ params }: { params: string[] }) {
@@ -28,6 +32,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const recipes = useLiveQuery(() => listRecipes(), [])
   const prepList = useLiveQuery(() => listPrepItems(), [])
   const allMeals = useLiveQuery(() => listAllMeals(), [])
+  const menus = useLiveQuery(() => listMenus(), [])
   const defaultServings = useDefaultServingsOr()
   const mealSlots = useMealSlots()
   const [editing, setEditing] = useState<{ draft: Omit<PlannedMeal, 'updatedAt'>; isNew: boolean } | null>(null)
@@ -44,9 +49,10 @@ export function WeekPlanner({ params }: { params: string[] }) {
 
   const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
   const prepItems = useMemo(() => new Map((prepList ?? []).map((p) => [p.id, p])), [prepList])
+  const menuMap = useMemo(() => new Map((menus ?? []).map((m) => [m.id, m])), [menus])
   const allocations = useMemo(() => allocatePrep(allMeals ?? [], recipeMap, prepItems, today), [allMeals, recipeMap, prepItems, today])
 
-  if (!recipes || !prepList || !allMeals) return <p className="text-stone-500">Lade …</p>
+  if (!recipes || !prepList || !allMeals || !menus) return <p className="text-stone-500">Lade …</p>
 
   // Mehrere Mahlzeiten pro Slot sind möglich (z. B. zwei Personen im Haushalt planen gleichzeitig) – alle anzeigen.
   const mealsAt = (date: string, slot: MealSlot) =>
@@ -70,6 +76,101 @@ export function WeekPlanner({ params }: { params: string[] }) {
       isNew: true,
       draft: { id: newId(), date, slot, recipeId: '', servings: defaultServings, addonSelections: [], usePrepBase: false },
     })
+
+  const renderMeal = (meal: PlannedMeal, slot: MealSlot) => {
+    const recipe = recipeMap.get(meal.recipeId)
+    const alloc = allocations.get(meal.id) ?? []
+    const prepOk = meal.usePrepBase && alloc.length > 0 && alloc.every((a) => a.covered)
+    const saved =
+      prepOk && recipe
+        ? minutesSavedWithPrepBases(
+            recipe,
+            alloc.map((a) => a.prepItemId),
+          )
+        : 0
+    const addons = meal.addonSelections
+      .map((s) => {
+        const a = recipe?.optionalAddons.find((x) => x.id === s.addonId)
+        return a ? `${a.name} ×${s.servings}` : null
+      })
+      .filter(Boolean)
+    return (
+      <div
+        key={meal.id}
+        className={`rounded-xl border p-2.5 ${meal.cookedAt ? 'border-green-200 bg-green-50/60' : 'border-stone-200 bg-stone-50'}`}
+      >
+        <button type="button" className="w-full text-left" onClick={() => setEditing({ draft: meal, isNew: false })}>
+          <p className="text-xs text-stone-500">
+            {meal.menuCourse && menuMap.has(meal.menuId ?? '') ? COURSE_LABELS[meal.menuCourse] : MEAL_SLOT_LABELS[slot]} · {meal.servings} Port.
+          </p>
+          <p className={`font-medium leading-snug ${meal.cookedAt ? 'text-stone-500 line-through' : ''}`}>
+            {meal.custom?.name ?? meal.combo?.name ?? recipe?.name ?? 'Rezept gelöscht'}
+          </p>
+          <div className="mt-1 flex flex-wrap gap-1 text-xs">
+            {meal.custom && (
+              <span className="rounded-full bg-stone-200 px-2 py-0.5 text-stone-700">
+                ohne Rezept{meal.custom.ingredients.length > 0 && ` · ${meal.custom.ingredients.length} ${meal.custom.ingredients.length === 1 ? 'Zutat' : 'Zutaten'}`}
+              </span>
+            )}
+            {meal.combo && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-terra-50 px-2 py-0.5 text-terra-600">
+                <Blocks className="size-3" aria-hidden /> Baukasten
+              </span>
+            )}
+            {meal.usePrepBase && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${prepOk ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}
+              >
+                <Snowflake className="size-3" aria-hidden />
+                {meal.cookedAt ? 'Basis abgebucht' : prepOk ? `Basis · spart ${saved} Min.` : 'Basis fehlt'}
+              </span>
+            )}
+            {addons.map((a) => (
+              <span key={a} className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">
+                + {a}
+              </span>
+            ))}
+          </div>
+        </button>
+        {(recipe || meal.combo || meal.custom) && (
+          <div className="mt-2 flex gap-1">
+            {!meal.cookedAt && (recipe || meal.combo) && (
+              <Button
+                variant="secondary"
+                className="min-h-9 flex-1 px-2 text-xs"
+                onClick={() =>
+                  meal.combo
+                    ? navigate('build', 'cook', encodeCombo({ ...meal.combo, servings: meal.servings }))
+                    : recipe && navigate('recipes', recipe.id, 'cook', `p${prepOk ? 1 : 0}-a${meal.addonSelections.length ? 1 : 0}`)
+                }
+              >
+                <ChefHat className="size-4" /> Kochen
+              </Button>
+            )}
+            {!meal.cookedAt && (
+              <IconButton
+                label={meal.onShoppingList ? 'Von der Einkaufsliste nehmen' : 'Auf die Einkaufsliste'}
+                aria-pressed={Boolean(meal.onShoppingList)}
+                onClick={() => void setMealsOnShoppingList([meal.id], !meal.onShoppingList)}
+                className={meal.onShoppingList ? 'bg-green-700 !text-white hover:bg-green-800' : 'bg-white ring-1 ring-inset ring-stone-300'}
+              >
+                <ShoppingCart className="size-4" />
+              </IconButton>
+            )}
+            {meal.cookedAt ? (
+              <Button variant="ghost" className="min-h-9 flex-1 px-2 text-xs" onClick={() => void unmarkMealCooked(meal.id)}>
+                <Undo2 className="size-4" /> Rückgängig
+              </Button>
+            ) : (
+              <Button variant="secondary" className="min-h-9 flex-1 px-2 text-xs" onClick={() => void markMealCooked(meal.id)}>
+                <CheckCircle2 className="size-4" /> Gekocht
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <section {...swipe} className="touch-pan-y">
@@ -127,100 +228,15 @@ export function WeekPlanner({ params }: { params: string[] }) {
                 }
                 return (
                   <div key={slot} className="space-y-2">
-                    {meals.map((meal) => {
-                      const recipe = recipeMap.get(meal.recipeId)
-                      const alloc = allocations.get(meal.id) ?? []
-                      const prepOk = meal.usePrepBase && alloc.length > 0 && alloc.every((a) => a.covered)
-                      const saved =
-                        prepOk && recipe
-                          ? minutesSavedWithPrepBases(
-                              recipe,
-                              alloc.map((a) => a.prepItemId),
-                            )
-                          : 0
-                      const addons = meal.addonSelections
-                        .map((s) => {
-                          const a = recipe?.optionalAddons.find((x) => x.id === s.addonId)
-                          return a ? `${a.name} ×${s.servings}` : null
-                        })
-                        .filter(Boolean)
-                      return (
-                        <div
-                          key={meal.id}
-                          className={`rounded-xl border p-2.5 ${meal.cookedAt ? 'border-green-200 bg-green-50/60' : 'border-stone-200 bg-stone-50'}`}
-                        >
-                          <button type="button" className="w-full text-left" onClick={() => setEditing({ draft: meal, isNew: false })}>
-                            <p className="text-xs text-stone-500">
-                              {MEAL_SLOT_LABELS[slot]} · {meal.servings} Port.
-                            </p>
-                            <p className={`font-medium leading-snug ${meal.cookedAt ? 'text-stone-500 line-through' : ''}`}>
-                              {meal.custom?.name ?? meal.combo?.name ?? recipe?.name ?? 'Rezept gelöscht'}
-                            </p>
-                            <div className="mt-1 flex flex-wrap gap-1 text-xs">
-                              {meal.custom && (
-                                <span className="rounded-full bg-stone-200 px-2 py-0.5 text-stone-700">
-                                  ohne Rezept{meal.custom.ingredients.length > 0 && ` · ${meal.custom.ingredients.length} ${meal.custom.ingredients.length === 1 ? 'Zutat' : 'Zutaten'}`}
-                                </span>
-                              )}
-                              {meal.combo && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-terra-50 px-2 py-0.5 text-terra-600">
-                                  <Blocks className="size-3" aria-hidden /> Baukasten
-                                </span>
-                              )}
-                              {meal.usePrepBase && (
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${prepOk ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}
-                                >
-                                  <Snowflake className="size-3" aria-hidden />
-                                  {meal.cookedAt ? 'Basis abgebucht' : prepOk ? `Basis · spart ${saved} Min.` : 'Basis fehlt'}
-                                </span>
-                              )}
-                              {addons.map((a) => (
-                                <span key={a} className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">
-                                  + {a}
-                                </span>
-                              ))}
-                            </div>
-                          </button>
-                          {(recipe || meal.combo || meal.custom) && (
-                            <div className="mt-2 flex gap-1">
-                              {!meal.cookedAt && (recipe || meal.combo) && (
-                                <Button
-                                  variant="secondary"
-                                  className="min-h-9 flex-1 px-2 text-xs"
-                                  onClick={() =>
-                                    meal.combo
-                                      ? navigate('build', 'cook', encodeCombo({ ...meal.combo, servings: meal.servings }))
-                                      : recipe && navigate('recipes', recipe.id, 'cook', `p${prepOk ? 1 : 0}-a${meal.addonSelections.length ? 1 : 0}`)
-                                  }
-                                >
-                                  <ChefHat className="size-4" /> Kochen
-                                </Button>
-                              )}
-                              {!meal.cookedAt && (
-                                <IconButton
-                                  label={meal.onShoppingList ? 'Von der Einkaufsliste nehmen' : 'Auf die Einkaufsliste'}
-                                  aria-pressed={Boolean(meal.onShoppingList)}
-                                  onClick={() => void setMealsOnShoppingList([meal.id], !meal.onShoppingList)}
-                                  className={meal.onShoppingList ? 'bg-green-700 !text-white hover:bg-green-800' : 'bg-white ring-1 ring-inset ring-stone-300'}
-                                >
-                                  <ShoppingCart className="size-4" />
-                                </IconButton>
-                              )}
-                              {meal.cookedAt ? (
-                                <Button variant="ghost" className="min-h-9 flex-1 px-2 text-xs" onClick={() => void unmarkMealCooked(meal.id)}>
-                                  <Undo2 className="size-4" /> Rückgängig
-                                </Button>
-                              ) : (
-                                <Button variant="secondary" className="min-h-9 flex-1 px-2 text-xs" onClick={() => void markMealCooked(meal.id)}>
-                                  <CheckCircle2 className="size-4" /> Gekocht
-                                </Button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
+                    {groupSlotMeals(meals, (id) => menuMap.has(id)).map((group) =>
+                      group.menuId ? (
+                        <PlannerMenuGroup key={group.menuId} menu={menuMap.get(group.menuId)!} recipes={recipeMap} meals={group.meals} date={date} slot={slot}>
+                          {group.meals.map((meal) => renderMeal(meal, slot))}
+                        </PlannerMenuGroup>
+                      ) : (
+                        renderMeal(group.meals[0]!, slot)
+                      ),
+                    )}
                     <button
                       type="button"
                       onClick={() => openNew(date, slot)}

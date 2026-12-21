@@ -5,12 +5,12 @@ import type { MealMatrixDB } from './database'
 /**
  * 2: Einlagerungen (`stockBatches`), 3: Bauküche-Kombis (`savedCombos`), 4: eigene Einkaufslisten-Einträge
  * (`shoppingExtras`) und Haushalts-Einstellungen (`settings`), 5: Bewegungsbuch (`stockMovements`) und
- * Favoriten pro Person (`favorites`), 6: Haushaltsmitglieder (`members`), 7: Gewürzregal (`spices`), 8: eigene Bausteine (`customBlocks`); ältere Sicherungen bleiben importierbar.
+ * Favoriten pro Person (`favorites`), 6: Haushaltsmitglieder (`members`), 7: Gewürzregal (`spices`), 8: eigene Bausteine (`customBlocks`), 9: Menüs (`menus`); ältere Sicherungen bleiben importierbar.
  */
-export const SNAPSHOT_SCHEMA_VERSION = 8
+export const SNAPSHOT_SCHEMA_VERSION = 9
 
 export async function readAllTables(db: MealMatrixDB): Promise<SyncTables> {
-  const [prepItems, recipes, plannedMeals, shoppingChecks, stockBatches, savedCombos, shoppingExtras, settings, stockMovements, favorites, members, spices, customBlocks] = await Promise.all([
+  const [prepItems, recipes, plannedMeals, shoppingChecks, stockBatches, savedCombos, shoppingExtras, settings, stockMovements, favorites, members, spices, customBlocks, menus] = await Promise.all([
     db.prepItems.toArray(),
     db.recipes.toArray(),
     db.plannedMeals.toArray(),
@@ -24,8 +24,9 @@ export async function readAllTables(db: MealMatrixDB): Promise<SyncTables> {
     db.members.toArray(),
     db.spices.toArray(),
     db.customBlocks.toArray(),
+    db.menus.toArray(),
   ])
-  return { prepItems, recipes, plannedMeals, shoppingChecks, stockBatches, savedCombos, shoppingExtras, settings, stockMovements, favorites, members, spices, customBlocks }
+  return { prepItems, recipes, plannedMeals, shoppingChecks, stockBatches, savedCombos, shoppingExtras, settings, stockMovements, favorites, members, spices, customBlocks, menus }
 }
 
 export async function createSnapshot(db: MealMatrixDB): Promise<MealMatrixSnapshot> {
@@ -55,7 +56,8 @@ export function isSnapshot(value: unknown): value is MealMatrixSnapshot {
     (v.favorites === undefined || Array.isArray(v.favorites)) &&
     (v.members === undefined || Array.isArray(v.members)) &&
     (v.spices === undefined || Array.isArray(v.spices)) &&
-    (v.customBlocks === undefined || Array.isArray(v.customBlocks))
+    (v.customBlocks === undefined || Array.isArray(v.customBlocks)) &&
+    (v.menus === undefined || Array.isArray(v.menus))
   )
 }
 
@@ -68,9 +70,9 @@ export async function mergeTables(db: MealMatrixDB, incoming: Partial<SyncTables
   let written = 0
   const touchedItems = new Set<string>()
   const incomingBatches: string[] = []
-  const tables = [db.prepItems, db.recipes, db.plannedMeals, db.shoppingChecks, db.stockBatches, db.savedCombos, db.shoppingExtras, db.settings, db.stockMovements, db.favorites, db.members, db.spices, db.customBlocks]
+  const tables = [db.prepItems, db.recipes, db.plannedMeals, db.shoppingChecks, db.stockBatches, db.savedCombos, db.shoppingExtras, db.settings, db.stockMovements, db.favorites, db.members, db.spices, db.customBlocks, db.menus]
   await db.transaction('rw', tables, async () => {
-    for (const name of ['prepItems', 'recipes', 'plannedMeals', 'shoppingChecks', 'stockBatches', 'savedCombos', 'shoppingExtras', 'settings', 'stockMovements', 'favorites', 'members', 'spices', 'customBlocks'] as const) {
+    for (const name of ['prepItems', 'recipes', 'plannedMeals', 'shoppingChecks', 'stockBatches', 'savedCombos', 'shoppingExtras', 'settings', 'stockMovements', 'favorites', 'members', 'spices', 'customBlocks', 'menus'] as const) {
       const rows = incoming[name] ?? []
       if (rows.length === 0) continue
       const table = db.table(name)

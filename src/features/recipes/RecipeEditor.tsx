@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import type { BaseDiet, Recipe, RecipeKind } from '../../types'
+import { COURSE_LABELS, type BaseDiet, type Course, type Recipe, type RecipeKind } from '../../types'
+import { classifyCourse } from '../../lib/menu'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, NumberInput, Select, TextArea, TextInput } from '../../components/ui/Field'
 import { db } from '../../db'
@@ -84,6 +85,7 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
     [allPrepItems, recipe.usablePrepBases],
   )
   const errors = validateRecipe(recipe)
+  const guessedCourse = classifyCourse({ ...recipe, course: undefined, tags: tagsText.split(',').map((t) => t.trim()).filter(Boolean) }).course
 
   const leave = () => {
     if (dirty && !window.confirm('Ungespeicherte Änderungen verwerfen?')) return
@@ -95,12 +97,12 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
     setShowErrors(true)
     if (errors.length) return
     const tags = tagsText.split(',').map((t) => t.trim()).filter(Boolean)
-    const { components, source, ...rest } = recipe
+    const { components, source, course, ...rest } = recipe
     const sourceName = source?.name.trim() ?? ''
     const sourceUrl = source?.url?.trim() ?? ''
     const cleanSource = sourceName || sourceUrl ? { source: { name: sourceName || sourceUrl, ...(sourceUrl ? { url: sourceUrl } : {}) } } : {}
     // Bausteine gibt es nur bei Tafeln
-    await saveRecipe({ ...rest, ...cleanSource, ...(recipe.kind === 'platter' && components?.length ? { components } : {}), name: recipe.name.trim(), tags })
+    await saveRecipe({ ...rest, ...cleanSource, ...(recipe.kind === 'platter' && components?.length ? { components } : {}), ...(course ? { course } : {}), name: recipe.name.trim(), tags })
     setDirty(false)
     navigate('recipes', recipe.id)
   }
@@ -145,6 +147,13 @@ export function RecipeEditor({ initial, isNew }: { initial: Recipe; isNew: boole
               <option value="dish">Gericht – vollständige Mahlzeit</option>
               {(features.componentRecipes || recipe.kind === 'component') && <option value="component">Baustein – Sauce, Grundrezept, Beilage …</option>}
               {(features.platters || recipe.kind === 'platter') && <option value="platter">Tafel – Raclette, Fondue, Tapas, Grillabend …</option>}
+            </Select>
+          </Field>
+          <Field label="Gang im Menü" className="col-span-2">
+            <Select value={recipe.course ?? ''} onChange={(e) => update({ course: (e.target.value || undefined) as Course | undefined })}>
+              <option value="">Automatisch{guessedCourse ? ` (erkannt: ${COURSE_LABELS[guessedCourse]})` : ' (nicht erkannt)'}</option>
+              <option value="starter">{COURSE_LABELS.starter}</option>
+              <option value="main">{COURSE_LABELS.main}</option>
             </Select>
           </Field>
           <Field label="Tags (kommagetrennt)" className="col-span-2">

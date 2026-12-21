@@ -1,5 +1,7 @@
 import {
   LANES,
+  type Course,
+  type RecipePairing,
   SHOPPING_CATEGORIES,
   type Ingredient,
   type Lane,
@@ -89,7 +91,25 @@ export function normalizeRecipe(v: unknown): Recipe {
             .filter((c) => c.recipeId !== ''),
         }
       : {}),
+    ...(o.course === 'starter' || o.course === 'main' ? { course: o.course } : {}),
+    ...normalizePairing(o.pairing),
     updatedAt: str(o.updatedAt) || new Date().toISOString(),
+  }
+}
+
+const isCourse = (v: unknown): v is Course => v === 'starter' || v === 'main'
+
+/** Übernimmt Paarungs-Hinweise nur, wenn sie etwas enthalten. */
+function normalizePairing(v: unknown): { pairing?: RecipePairing } {
+  if (!isObj(v)) return {}
+  const compatibleCourses = arr(v.compatibleCourses).filter(isCourse)
+  const recommendedRecipeIds = arr(v.recommendedRecipeIds).filter((id): id is string => typeof id === 'string' && id !== '')
+  if (!compatibleCourses.length && !recommendedRecipeIds.length) return {}
+  return {
+    pairing: {
+      ...(compatibleCourses.length ? { compatibleCourses } : {}),
+      ...(recommendedRecipeIds.length ? { recommendedRecipeIds } : {}),
+    },
   }
 }
 
