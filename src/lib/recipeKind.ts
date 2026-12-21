@@ -22,12 +22,13 @@ export function guessRecipeKind(recipe: Pick<Recipe, 'tags'>): RecipeKind {
   return isComponent ? 'component' : 'dish'
 }
 
-export type SortMode = 'random' | 'az' | 'time'
+export type SortMode = 'random' | 'az' | 'time' | 'stock'
 
 export const SORT_LABELS: Record<SortMode, string> = {
   random: 'Zufällig',
   az: 'A–Z',
   time: 'Schnellste zuerst',
+  stock: 'Meiste aus Vorrat',
 }
 
 /** Stabiler Pseudo-Zufallswert je Rezept und Mischung (FNV-1a), damit die Liste beim Filtern nicht springt. */

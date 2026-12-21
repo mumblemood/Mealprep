@@ -8,3 +8,4 @@ export { ensureMembership, leaveHousehold, listHouseholdMembers, type MemberView
 export { addRestockToShopping, addSpices, deleteSpice, editSpice, listSpices, setSpiceStock, type AddSpicesResult } from './spices'
 export { deleteCustomBlock, listCustomBlocks, saveCustomBlock } from './customBlocks'
 export { getFeatures, setFeature } from './features'
+export { clearPantry, listPantry, setPantry, togglePantry } from './pantry'

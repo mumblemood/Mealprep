@@ -41,6 +41,8 @@ describe('Funktionsschalter', () => {
     expect(routeAllowed('build', ['cook', 'abc'], f)).toBe(true)
     expect(routeAllowed('vault', [], f)).toBe(false)
     expect(routeAllowed('planner', [], f)).toBe(true)
-    expect(routeAllowed('build', ['radar'], effectiveFeatures(off('fridgeRadar')))).toBe(false)
+    // Kühlschrank ist in den Vorrat umgezogen: alter Link folgt dem Vorrat-Schalter
+    expect(routeAllowed('build', ['radar'], effectiveFeatures(off('fridgeRadar')))).toBe(true)
+    expect(routeAllowed('build', ['radar'], f)).toBe(false)
   })
 })

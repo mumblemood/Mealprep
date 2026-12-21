@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Blocks, Check, Clock, History, Plus, Search, X, PencilLine } from 'lucide-react'
+import { Blocks, Check, Clock, History, Package, Plus, Search, X, PencilLine } from 'lucide-react'
 import type { BaseDiet, Recipe } from '../../types'
 import { nominalDuration } from '../../lib/recipeValidation'
 import { recentlyPlanned, searchRecipes } from '../../lib/recipeSearch'
 import { DietBadge } from '../recipes/DietBadge'
 import { chipClass } from '../../components/ui/Chip'
 import { RecipeImage } from '../recipes/RecipeImage'
+import { byCoverage, FROM_STOCK_PERCENT, recipeCoverage, type StockCoverage } from '../../lib/pantry'
+import { usePantryIndex } from '../pantry/usePantryIndex'
+import { StockPercent } from '../pantry/StockPercent'
 
 type DietFilter = 'all' | BaseDiet
 
@@ -21,7 +24,7 @@ interface Props {
   filter?: { label: string; test: (recipe: Recipe) => boolean }
 }
 
-function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected: boolean; onSelect: () => void }) {
+function RecipeOption({ recipe, selected, coverage, onSelect }: { recipe: Recipe; selected: boolean; coverage?: StockCoverage; onSelect: () => void }) {
   return (
     <li>
       <button
@@ -37,6 +40,7 @@ function RecipeOption({ recipe, selected, onSelect }: { recipe: Recipe; selected
           <span className="block font-medium leading-snug">{recipe.name}</span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-600">
             <DietBadge diet={recipe.baseDiet} />
+            <StockPercent coverage={coverage} />
             {recipe.steps.length > 0 && (
               <span className="inline-flex items-center gap-1">
                 <Clock className="size-3.5" aria-hidden /> {nominalDuration(recipe)} Min.
@@ -60,15 +64,20 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
   const [query, setQuery] = useState('')
   const [diet, setDiet] = useState<DietFilter>('all')
   const [filterOn, setFilterOn] = useState(true)
-
-  const pool = useMemo(
-    () => recipes.filter((r) => (diet === 'all' || r.baseDiet === diet) && (!filter || !filterOn || filter.test(r))),
-    [recipes, diet, filter, filterOn],
-  )
+  const [fromStock, setFromStock] = useState(false)
+  const pantry = usePantryIndex()
+  const coverages = useMemo(() => new Map(recipes.map((r) => [r.id, recipeCoverage(r, pantry)])), [recipes, pantry])
+  const pool = useMemo(() => {
+    const stocked = (r: Recipe) =>
+      (coverages.get(r.id)?.percent ?? 0) >= FROM_STOCK_PERCENT || r.usablePrepBases.some((b) => pantry.stockedPrepIds.has(b.prepItemId))
+    return recipes.filter((r) => (diet === 'all' || r.baseDiet === diet) && (!filter || !filterOn || filter.test(r)) && (!fromStock || stocked(r)))
+  }, [recipes, diet, filter, filterOn, fromStock, coverages, pantry])
   const results = useMemo(() => searchRecipes(pool, query, lastPlanned), [pool, query, lastPlanned])
   const searching = query.trim() !== ''
-  const recent = searching ? [] : recentlyPlanned(pool, lastPlanned)
-  const rest = searching ? results : [...pool].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+  // Mit „Aus Vorrat“: meiste aus Vorrat zuerst, auch in den Suchtreffern
+  const byStock = (list: Recipe[]) => (fromStock ? [...list].sort((a, b) => byCoverage(coverages.get(a.id), coverages.get(b.id))) : list)
+  const recent = searching || fromStock ? [] : recentlyPlanned(pool, lastPlanned)
+  const rest = byStock(searching ? results : [...pool].sort((a, b) => a.name.localeCompare(b.name, 'de')))
 
   return (
     <div className="space-y-3">
@@ -109,12 +118,18 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
         </div>
       </div>
 
-      {filter && (
-        <button type="button" aria-pressed={filterOn} onClick={() => setFilterOn((on) => !on)} className={chipClass(filterOn)}>
-          {filterOn && <Check className="size-4" aria-hidden />}
-          {filter.label}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" aria-pressed={fromStock} onClick={() => setFromStock((on) => !on)} className={chipClass(fromStock)}>
+          {fromStock ? <Check className="size-4" aria-hidden /> : <Package className="size-4" aria-hidden />}
+          Aus Vorrat
         </button>
-      )}
+        {filter && (
+          <button type="button" aria-pressed={filterOn} onClick={() => setFilterOn((on) => !on)} className={chipClass(filterOn)}>
+            {filterOn && <Check className="size-4" aria-hidden />}
+            {filter.label}
+          </button>
+        )}
+      </div>
 
       <button
         type="button"
@@ -142,7 +157,7 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
           </p>
           <ul className="space-y-1.5" aria-label="Zuletzt geplant">
             {recent.map((r) => (
-              <RecipeOption key={r.id} recipe={r} selected={r.id === selectedId} onSelect={() => onSelect(r)} />
+              <RecipeOption key={r.id} recipe={r} selected={r.id === selectedId} coverage={coverages.get(r.id)} onSelect={() => onSelect(r)} />
             ))}
           </ul>
         </div>
@@ -152,13 +167,14 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
         {!searching && recent.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Alle Rezepte</p>}
         {rest.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500">
-            {searching ? 'Kein Rezept gefunden.' : filter && filterOn ? 'Keine passenden Rezepte.' : 'Noch keine Rezepte.'}
+            {searching ? 'Kein Rezept gefunden.' : (filter && filterOn) || fromStock ? 'Keine passenden Rezepte.' : 'Noch keine Rezepte.'}
+            {fromStock && ' Tipp: Im Vorrat unter „Kühlschrank“ antippen, was da ist.'}
             {filter && filterOn && ` Tipp: „${filter.label}“ abwählen, um alle Gerichte zu sehen.`}
           </p>
         ) : (
           <ul className="space-y-1.5" aria-label={searching ? 'Suchergebnisse' : 'Alle Rezepte'}>
             {rest.map((r) => (
-              <RecipeOption key={r.id} recipe={r} selected={r.id === selectedId} onSelect={() => onSelect(r)} />
+              <RecipeOption key={r.id} recipe={r} selected={r.id === selectedId} coverage={coverages.get(r.id)} onSelect={() => onSelect(r)} />
             ))}
           </ul>
         )}

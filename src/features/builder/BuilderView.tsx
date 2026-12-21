@@ -43,6 +43,9 @@ import type { ComboDraft } from './useComboDraft'
 import { shareCombo } from './share'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 import { useFeatures } from '../settings/useFeatures'
+import { blockInPantry, catalogFromStock, comboCoverage } from '../../lib/pantry'
+import { usePantryIndex } from '../pantry/usePantryIndex'
+import { StockPercent } from '../pantry/StockPercent'
 
 
 interface Props {
@@ -66,10 +69,14 @@ export function BuilderView({ draft, setDraft }: Props) {
   const [notice, setNotice] = useState<{ text: string; link?: { label: string; go: () => void } } | null>(null)
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [], [])
   const blockRecipes = useBlockRecipes()
-  const stockIds = useMemo(() => new Set(prepItems.filter((p) => !p.deletedAt && p.portionsAvailable > 0).map((p) => p.id)), [prepItems])
+  const pantry = usePantryIndex()
+  const inStock = useMemo(() => new Set(C.filter((b) => blockInPantry(b, pantry)).map((b) => b.id)), [C, pantry])
+  // „Aus Vorrat“: je Slot nur Vorhandenes (Slots ohne Treffer bleiben vollständig)
+  const pool = useMemo(() => (draft.fromStock ? catalogFromStock(C, pantry) : C), [C, pantry, draft.fromStock])
 
   const diet = draft.diet ?? 'all'
   const blocks = pickedBlocks(draft.picks, C)
+  const stockShare = comboCoverage(blocks, pantry)
   const plateDiet = blocks.length ? comboDiet(blocks) : 'all'
   const match = flavorMatch(blocks, draft.spice)
   const nutrition = comboNutrition(blocks, draft.focus)
@@ -81,13 +88,15 @@ export function BuilderView({ draft, setDraft }: Props) {
 
   const cards = (slot: Slot): CarouselCard[] => {
     // Gewählter Baustein bleibt sichtbar, auch wenn er nicht zum Filter passt (z. B. aus dem Rezeptbuch).
-    const visible = blocksForSlot(C, slot).filter((b) => fitsDiet(b, diet) || b.id === draft.picks[slot])
-    const ranked = rankForFocus(visible, draft.focus)
-    return ranked.map((block, i) => ({
+    const visible = blocksForSlot(C, slot).filter((b) => (fitsDiet(b, diet) && pool.includes(b)) || b.id === draft.picks[slot])
+    // Vorhandenes zuerst, innerhalb davon nach Fokus
+    const byFocus = rankForFocus(visible, draft.focus)
+    const ranked = [...byFocus].sort((a, b) => Number(inStock.has(b.id)) - Number(inStock.has(a.id)))
+    return ranked.map((block) => ({
       block,
       score: matchForPicks({ ...draft.picks, [slot]: block.id }, C, draft.spice).score,
-      top: draft.focus !== 'balanced' && i === 0,
-      inStock: Boolean(block.prepItemId && stockIds.has(block.prepItemId)),
+      top: draft.focus !== 'balanced' && block === byFocus[0],
+      inStock: inStock.has(block.id),
       recipeId: blockRecipes.get(block.id),
     }))
   }
@@ -104,7 +113,7 @@ export function BuilderView({ draft, setDraft }: Props) {
 
   const roll = () => {
     haptic()
-    setDraft((d) => ({ ...d, picks: randomPicks(catalogForDiet(C, d.diet ?? 'all'), d.spice, { avoid: d.picks }), savedId: undefined, savedName: undefined }))
+    setDraft((d) => ({ ...d, picks: randomPicks(catalogForDiet(d.fromStock ? catalogFromStock(C, pantry) : C, d.diet ?? 'all'), d.spice, { avoid: d.picks }), savedId: undefined, savedName: undefined }))
     setNotice(null)
   }
 
@@ -140,6 +149,7 @@ export function BuilderView({ draft, setDraft }: Props) {
             <h2 className="font-display text-2xl leading-tight sm:text-3xl">
               {blocks.length ? dishName : 'Leerer Teller'}
             </h2>
+            <StockPercent coverage={stockShare} />
             {effects && <MatchBadge match={match} />}
             {effects && match.score > 0 && <p key={match.label} className="animate-rise font-display text-base italic text-olive-700">{fusionTagline(match)}</p>}
             <button

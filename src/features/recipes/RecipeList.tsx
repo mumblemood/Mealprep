@@ -33,6 +33,9 @@ import { FavoriteButton } from './library/FavoriteButton'
 import { FilterPanel } from './library/FilterPanel'
 import { LibrarySearch } from './library/LibrarySearch'
 import { useLibraryFilter } from './library/useLibraryFilter'
+import { recipeCoverage } from '../../lib/pantry'
+import { usePantryIndex } from '../pantry/usePantryIndex'
+import { StockPercent } from '../pantry/StockPercent'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 import { listedKinds, visibleRecipeKinds } from '../../lib/features'
 import { useFeatures } from '../settings/useFeatures'
@@ -62,7 +65,15 @@ export function RecipeList() {
   const fileInput = useRef<HTMLInputElement>(null)
 
   const all = useMemo(() => recipes ?? [], [recipes])
-  const ctx = useMemo<FilterContext>(() => ({ stock: new Map((prepItems ?? []).map((p) => [p.id, p.portionsAvailable])) }), [prepItems])
+  const pantry = usePantryIndex()
+  const coverages = useMemo(() => new Map(all.map((r) => [r.id, recipeCoverage(r, pantry)])), [all, pantry])
+  const ctx = useMemo<FilterContext>(
+    () => ({
+      stock: new Map((prepItems ?? []).map((p) => [p.id, p.portionsAvailable])),
+      coverage: new Map([...coverages].flatMap(([id, c]) => (c ? [[id, c.percent] as const] : []))),
+    }),
+    [prepItems, coverages],
+  )
   const facets = useMemo(() => buildFacets(all), [all])
   const kindTotals = useMemo(() => {
     const n: Record<RecipeKind, number> = { dish: 0, component: 0, platter: 0 }
@@ -354,6 +365,7 @@ export function RecipeList() {
                       <p className="line-clamp-2 text-sm text-olive-700">{descriptionWithoutSource(r)}</p>
                       <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-olive-700">
                         <DietBadge diet={r.baseDiet} tags={r.tags} />
+                        <StockPercent coverage={coverages.get(r.id)} />
                         <span className="inline-flex items-center gap-1">
                           <Clock className="size-3.5" aria-hidden /> {nominalDuration(r)} Min.
                         </span>

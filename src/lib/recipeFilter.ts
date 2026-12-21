@@ -2,6 +2,7 @@ import type { Recipe, RecipeKind } from '../types'
 import { recipeKind, shuffleRank, type SortMode } from './recipeKind'
 import { normalizeSearch, recipeMatchScore } from './recipeSearch'
 import { recipeSource, sourceAuthorKey } from './recipeSource'
+import { FROM_STOCK_PERCENT } from './pantry'
 import { nominalDuration } from './recipeValidation'
 import { CUISINES, TAG_GROUPS, tagDef, type TagGroupId } from './recipeTags'
 
@@ -27,6 +28,8 @@ export interface Facet {
 export interface FilterContext {
   /** Verfügbare Portionen je Baukasten-Basis (PrepItem-ID). */
   stock: ReadonlyMap<string, number>
+  /** Anteil „aus Vorrat“ in Prozent je Rezept-ID (siehe `recipeCoverage`). */
+  coverage?: ReadonlyMap<string, number>
 }
 
 export const GROUP_LABELS: Record<FacetGroupId, string> = {
@@ -49,7 +52,7 @@ const STATIC_FACETS: Facet[] = [
   { key: 'diaet:vegan', group: 'diaet', label: 'Vegan', emoji: '🌱', aliases: ['pflanzlich'] },
   { key: 'zeit:20', group: 'zeit', label: 'Unter 20 Min', emoji: '⏱️', aliases: ['schnell', 'zeit', 'minuten'] },
   { key: 'zeit:45', group: 'zeit', label: 'Unter 45 Min', emoji: '🕒', aliases: ['zeit', 'minuten'] },
-  { key: 'vorrat', group: 'vorrat', label: 'Mit Vorrat kochbar', emoji: '🧊', aliases: ['baukasten', 'tresor', 'vorrat'] },
+  { key: 'vorrat', group: 'vorrat', label: 'Aus Vorrat', emoji: '🧊', aliases: ['baukasten', 'tresor', 'vorrat', 'kühlschrank', 'da'] },
   { key: 'fav', group: 'favorit', label: 'Favoriten', emoji: '❤️', aliases: ['lieblings', 'herz'] },
   { key: NO_SOURCE_KEY, group: 'quelle', label: 'Ohne Quelle', emoji: '❔', aliases: ['quelle fehlt', 'unbekannt'] },
 ]
@@ -126,7 +129,9 @@ export function recipeFacetKeys(recipe: Recipe, ctx: FilterContext): Set<string>
   if (recipe.favorite) keys.add('fav')
   const source = sourceFacetKey(recipe)
   keys.add(source ?? NO_SOURCE_KEY)
-  if (recipe.usablePrepBases.some((b) => (ctx.stock.get(b.prepItemId) ?? 0) >= b.unitsPerServing)) keys.add('vorrat')
+  // Aus Vorrat: mindestens die Hälfte der Zutaten ist da, oder eine Baukasten-Basis liegt bereit
+  if ((ctx.coverage?.get(recipe.id) ?? 0) >= FROM_STOCK_PERCENT || recipe.usablePrepBases.some((b) => (ctx.stock.get(b.prepItemId) ?? 0) >= b.unitsPerServing))
+    keys.add('vorrat')
   return keys
 }
 
@@ -194,7 +199,9 @@ export function filterRecipes(
       ? (a, b) => shuffleRank(a.id, seed) - shuffleRank(b.id, seed) || byName(a, b)
       : sort === 'time'
         ? (a, b) => (nominalDuration(a) || Infinity) - (nominalDuration(b) || Infinity) || byName(a, b)
-        : byName
+        : sort === 'stock'
+          ? (a, b) => (ctx.coverage?.get(b.id) ?? -1) - (ctx.coverage?.get(a.id) ?? -1) || byName(a, b)
+          : byName
   scored.sort((a, b) => b.score - a.score || order(a.r, b.r))
   return { recipes: scored.map((s) => s.r), counts }
 }

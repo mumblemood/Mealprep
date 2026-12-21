@@ -48,7 +48,7 @@ export default function App() {
   return (
     <AppShell route={route} features={features} onNavigate={(r) => navigate(r)}>
       {route === 'build' && <BuilderPage params={params} />}
-      {route === 'vault' && <PrepVault />}
+      {route === 'vault' && <PrepVault params={params} />}
       {route === 'recipes' && <RecipesPage params={params} />}
       {route === 'planner' && <WeekPlanner params={params} />}
       {route === 'shopping' && <ShoppingList params={params} />}

@@ -54,12 +54,13 @@ export function startRoute(f: Pick<FeatureFlags, 'builder'>): 'build' | 'planner
  * (`#/build/cook/…`) bleibt immer offen, damit eingeplante Teller kochbar bleiben.
  */
 export function routeAllowed(route: string, params: readonly string[], f: Pick<FeatureFlags, 'builder' | 'vault' | 'fridgeRadar' | 'comboBook'>): boolean {
+  const [view] = params
   if (route === 'vault') return f.vault
   if (route !== 'build') return true
-  const [view] = params
   if (view === 'cook') return true
+  // Alter Link auf den Kühlschrank → leitet in den Vorrat weiter
+  if (view === 'radar') return f.vault
   if (!f.builder) return false
-  if (view === 'radar') return f.fridgeRadar
   if (view === 'book') return f.comboBook
   return true
 }

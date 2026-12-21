@@ -34,8 +34,17 @@ describe('Facetten', () => {
     expect([...recipeFacetKeys(dal, ctx)]).toEqual(expect.arrayContaining(['tag:Indisch', 'diaet:vegan', 'zeit:20', 'zeit:45']))
     expect(recipeFacetKeys(korma, ctx).has('vorrat')).toBe(true)
     expect(recipeFacetKeys(korma, { stock: new Map() }).has('vorrat')).toBe(false)
+    // Aus Vorrat ab der Hälfte der Zutaten
+    expect(recipeFacetKeys(dal, { stock: new Map(), coverage: new Map([[dal.id, 50]]) }).has('vorrat')).toBe(true)
+    expect(recipeFacetKeys(dal, { stock: new Map(), coverage: new Map([[dal.id, 40]]) }).has('vorrat')).toBe(false)
     expect(recipeFacetKeys(curry, ctx).has('fav')).toBe(true)
     expect(recipeFacetKeys(recipe('leer', [], { steps: [] }), ctx).has('zeit:20')).toBe(false)
+  })
+
+  it('sortiert nach Vorrat-Anteil', () => {
+    const coverage = new Map([[tacos.id, 80], [dal.id, 30]])
+    const { recipes } = filterRecipes(all, facets, [], '', { stock: new Map(), coverage }, { sort: 'stock' })
+    expect(recipes.map((r) => r.name)).toEqual(['Tacos', 'Dal', 'Korma', 'Thai-Curry'])
   })
 
   it('sammelt unbekannte Tags unter „Weitere“', () => {

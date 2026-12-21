@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Menu, AppSettings, HouseholdMember, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, CustomBlock, SavedCombo, ShoppingCheck, ShoppingExtra, Spice, StockBatch, StockMovement } from '../types'
+import type { Menu, AppSettings, PantryItem, HouseholdMember, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, CustomBlock, SavedCombo, ShoppingCheck, ShoppingExtra, Spice, StockBatch, StockMovement } from '../types'
 import { legacyMovementFor } from '../lib/stock'
 import { initialBatchFor } from './stockMigration'
 
@@ -32,6 +32,7 @@ export class MealMatrixDB extends Dexie {
   spices!: EntityTable<Spice, 'id'>
   customBlocks!: EntityTable<CustomBlock, 'id'>
   menus!: EntityTable<Menu, 'id'>
+  pantry!: EntityTable<PantryItem, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -92,6 +93,8 @@ export class MealMatrixDB extends Dexie {
     this.version(8).stores({ customBlocks: 'id, slot, recipeId, updatedAt' })
     // v9: Menüs (Vorspeise + Hauptspeise verknüpft).
     this.version(9).stores({ menus: 'id, starterRecipeId, mainRecipeId, updatedAt' })
+    // v10: „Ist da“-Liste im Vorrat (Lebensmittel ohne Menge, nur angetippt).
+    this.version(10).stores({ pantry: 'id, name, updatedAt' })
   }
 }
 

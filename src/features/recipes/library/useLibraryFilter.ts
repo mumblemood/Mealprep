@@ -24,7 +24,7 @@ function load(): Stored {
       query: typeof v.query === 'string' ? v.query : '',
       active: Array.isArray(v.active) ? v.active.filter((k): k is string => typeof k === 'string') : [],
       kind: v.kind === 'component' || v.kind === 'platter' ? v.kind : 'dish',
-      sort: v.sort === 'az' || v.sort === 'time' ? v.sort : 'random',
+      sort: v.sort === 'az' || v.sort === 'time' || v.sort === 'stock' ? v.sort : 'random',
       seed: typeof v.seed === 'number' ? v.seed : fallback.seed,
     }
   } catch {
@@ -49,12 +49,22 @@ export function useLibraryFilter() {
   }, [state])
 
   const setQuery = useCallback((query: string) => setState((s) => ({ ...s, query })), [])
+  // „Aus Vorrat“ einschalten sortiert gleich nach Vorrat-Anteil
   const toggle = useCallback(
-    (key: string) => setState((s) => ({ ...s, active: s.active.includes(key) ? s.active.filter((k) => k !== key) : [...s.active, key] })),
+    (key: string) =>
+      setState((s) => {
+        const on = !s.active.includes(key)
+        const active = on ? [...s.active, key] : s.active.filter((k) => k !== key)
+        return { ...s, active, ...(key === 'vorrat' && on ? { sort: 'stock' as const } : {}) }
+      }),
     [],
   )
   /** Facette aus der Suche übernehmen: aktivieren und Suchtext leeren. */
-  const pick = useCallback((key: string) => setState((s) => ({ ...s, query: '', active: s.active.includes(key) ? s.active : [...s.active, key] })), [])
+  const pick = useCallback(
+    (key: string) =>
+      setState((s) => ({ ...s, query: '', active: s.active.includes(key) ? s.active : [...s.active, key], ...(key === 'vorrat' ? { sort: 'stock' as const } : {}) })),
+    [],
+  )
   const clear = useCallback(() => setState((s) => ({ ...s, query: '', active: [] })), [])
   const setKind = useCallback((kind: RecipeKind) => setState((s) => ({ ...s, kind })), [])
   const setSort = useCallback((sort: SortMode) => setState((s) => ({ ...s, sort, seed: sort === 'random' ? newSeed() : s.seed })), [])

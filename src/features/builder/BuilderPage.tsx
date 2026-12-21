@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { BookHeart, Blocks, Refrigerator, type LucideIcon } from 'lucide-react'
+import { BookHeart, Blocks, Package, type LucideIcon } from 'lucide-react'
+import { chipClass } from '../../components/ui/Chip'
 import { db } from '../../db'
 import { decodeCombo } from '../../lib/comboShare'
 import { adaptPicksToDiet } from '../../lib/combo'
@@ -9,29 +10,28 @@ import { navigate } from '../../lib/useHashRoute'
 import { BuilderView } from './BuilderView'
 import { ComboBook } from './ComboBook'
 import { ComboCookView } from './ComboCookView'
-import { FridgeRadar } from './FridgeRadar'
 import { useComboDraft } from './useComboDraft'
 import { useBlockCatalog, useCustomBlocks } from './useBlockCatalog'
 import { useDefaultServings } from '../settings/useDefaultServings'
 import { useFeatures } from '../settings/useFeatures'
 
-const TABS: { id: '' | 'radar' | 'book'; label: string; icon: LucideIcon }[] = [
+const TABS: { id: '' | 'book'; label: string; icon: LucideIcon }[] = [
   { id: '', label: 'Baukasten', icon: Blocks },
-  { id: 'radar', label: 'Kühlschrank', icon: Refrigerator },
   { id: 'book', label: 'Rezeptbuch', icon: BookHeart },
 ]
 
 /**
  * Bauküche-Startscreen. Routen:
  * `#/build` Baukasten · `#/build/c/<code>[/<savedId>]` Kombi laden (Teilen-Link) ·
- * `#/build/cook/<code>` Koch-Modus · `#/build/radar` · `#/build/book`.
+ * `#/build/cook/<code>` Koch-Modus · `#/build/book`. Der Kühlschrank wohnt im Vorrat
+ * (`#/vault/fridge`); alte Links auf `#/build/radar` führen dorthin.
  */
 export function BuilderPage({ params }: { params: string[] }) {
   const [draft, setDraft] = useComboDraft()
   const [view = '', code, savedId] = params
   const defaultServings = useDefaultServings()
   const features = useFeatures()
-  const tabs = TABS.filter(({ id }) => (id === 'radar' ? features.fridgeRadar : id === 'book' ? features.comboBook : true))
+  const tabs = TABS.filter(({ id }) => (id === 'book' ? features.comboBook : true))
   const catalog = useBlockCatalog()
   // Eigene Bausteine erst geladen abwarten, sonst scheitern Links mit eigenen Bausteinen.
   const catalogReady = useCustomBlocks() !== undefined
@@ -40,6 +40,11 @@ export function BuilderPage({ params }: { params: string[] }) {
   useEffect(() => {
     if (defaultServings !== undefined && draft.baseServings !== defaultServings) setDraft({ servings: defaultServings, baseServings: defaultServings })
   }, [defaultServings, draft.baseServings, setDraft])
+
+  // Kühlschrank ist in den Vorrat umgezogen
+  useEffect(() => {
+    if (view === 'radar') window.location.replace('#/vault/fridge')
+  }, [view])
 
   // Teilen-Link / Rezeptbuch → in den Entwurf übernehmen
   useEffect(() => {
@@ -57,7 +62,7 @@ export function BuilderPage({ params }: { params: string[] }) {
     if (!catalogReady) return null
   }
 
-  const active = view === 'radar' || view === 'book' ? view : ''
+  const active = view === 'book' ? view : ''
   const setDiet = (diet: DietFilter) =>
     setDraft((d) => {
       const picks = adaptPicksToDiet(d.picks, catalog, diet, d.spice)
@@ -87,17 +92,20 @@ export function BuilderPage({ params }: { params: string[] }) {
           ))}
         </nav>
       )}
-      {active !== 'book' && <DietToggle value={draft.diet ?? 'all'} onChange={setDiet} />}
-      {active === '' && <BuilderView draft={draft} setDraft={setDraft} />}
-      {active === 'radar' && (
-        <FridgeRadar
-          draft={draft}
-          onUse={(picks) => {
-            setDraft({ picks, savedId: undefined, savedName: undefined })
-            navigate('build')
-          }}
-        />
+      {active !== 'book' && (
+        <div className="flex flex-wrap gap-2">
+          <DietToggle value={draft.diet ?? 'all'} onChange={setDiet} />
+          <button
+            type="button"
+            aria-pressed={Boolean(draft.fromStock)}
+            className={chipClass(Boolean(draft.fromStock))}
+            onClick={() => setDraft((d) => ({ ...d, fromStock: !d.fromStock }))}
+          >
+            <Package className="size-4" aria-hidden /> Aus Vorrat
+          </button>
+        </div>
       )}
+      {active === '' && <BuilderView draft={draft} setDraft={setDraft} />}
       {active === 'book' && <ComboBook />}
     </div>
   )

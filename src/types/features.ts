@@ -44,7 +44,7 @@ export const FEATURE_GROUP_LABELS: Record<FeatureGroup, string> = {
 
 export const FEATURES: readonly FeatureDef[] = [
   { key: 'builder', group: 'builder', label: 'Bauküche', hint: 'Teller aus Bausteinen zusammenstellen. Aus: Start im Planer' },
-  { key: 'fridgeRadar', group: 'builder', parent: 'builder', label: 'Kühlschrank-Radar', hint: 'Reiter „Kühlschrank“: Teller aus dem, was da ist' },
+  { key: 'fridgeRadar', group: 'builder', parent: 'builder', label: 'Kühlschrank-Radar', hint: 'Im Vorrat unter „Kühlschrank“: Teller aus dem, was da ist' },
   { key: 'comboBook', group: 'builder', parent: 'builder', label: 'Rezeptbuch', hint: 'Reiter „Rezeptbuch“ und Kombis speichern' },
   { key: 'effects', group: 'builder', parent: 'builder', label: 'Verspielte Effekte', hint: 'Konfetti und Match-Anzeige' },
   { key: 'componentRecipes', group: 'recipes', label: 'Bausteine als Rezepttyp', hint: 'Eigene Liste für Vorkoch-Bausteine. Aus: alles in einer Liste' },

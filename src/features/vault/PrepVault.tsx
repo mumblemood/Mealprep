@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, HandHeart, Plus } from 'lucide-react'
 import {
@@ -25,10 +25,11 @@ import { PrepItemCard } from './PrepItemCard'
 import { emptyPrepItem, PrepItemForm } from './PrepItemForm'
 import { StockOverview } from './StockOverview'
 import { SpiceRack } from '../spices/SpiceRack'
+import { FridgeView } from '../pantry/FridgeView'
 import { ChipRow, formatQty } from './stockUi'
 import { useFeatures } from '../settings/useFeatures'
 
-type View = 'items' | 'locations' | 'spices'
+type View = 'items' | 'fridge' | 'locations' | 'spices'
 type KindFilter = 'all' | StockKind
 type StatusFilter = 'all' | ShelfStatus | 'empty'
 type Editing =
@@ -38,7 +39,8 @@ type Editing =
 
 const URGENCY: Record<StatusFilter, number> = { expired: 0, useSoon: 1, fresh: 2, empty: 3, all: 4 }
 
-export function PrepVault() {
+/** Routen: `#/vault` · `#/vault/fridge` (Kühlschrank: antippen, was da ist). */
+export function PrepVault({ params = [] }: { params?: string[] }) {
   const items = useLiveQuery(() => listPrepItems(), [])
   const batches = useLiveQuery(() => listStockBatches(), [])
   const recipes = useLiveQuery(() => listRecipes(), [])
@@ -49,7 +51,16 @@ export function PrepVault() {
     const r = id ? recipeById.get(id) : undefined
     return r && { id: r.id, name: r.name }
   }
-  const [storedView, setView] = useState<View>('items')
+  const [storedView, setStoredView] = useState<View>(params[0] === 'fridge' ? 'fridge' : 'items')
+  const setView = (v: View) => {
+    setStoredView(v)
+    // Kühlschrank direkt verlinkbar halten, ohne einen Verlaufseintrag je Reiter
+    window.history.replaceState(window.history.state, '', v === 'fridge' ? '#/vault/fridge' : '#/vault')
+  }
+  const linked = params[0]
+  useEffect(() => {
+    if (linked === 'fridge') setStoredView('fridge')
+  }, [linked])
   const { useSoonHints, locations, bulkIntake, componentRecipes } = useFeatures()
   const view: View = storedView === 'locations' && !locations ? 'items' : storedView
   const [kind, setKind] = useState<KindFilter>('all')
@@ -141,10 +152,11 @@ export function PrepVault() {
         </section>
       )}
 
-      <div className={`mb-3 grid gap-1 rounded-xl bg-stone-200 p-1 ${locations ? 'grid-cols-3' : 'grid-cols-2'}`} role="tablist" aria-label="Ansicht">
+      <div className={`mb-3 grid gap-1 rounded-xl bg-stone-200 p-1 ${locations ? 'grid-cols-4' : 'grid-cols-3'}`} role="tablist" aria-label="Ansicht">
         {(
           [
             ['items', 'Lebensmittel'],
+            ['fridge', 'Kühlschrank'],
             ['locations', 'Lagerorte'],
             ['spices', 'Gewürzregal'],
           ] as const
@@ -155,7 +167,7 @@ export function PrepVault() {
             role="tab"
             aria-selected={view === id}
             onClick={() => setView(id)}
-            className={`min-h-10 rounded-lg text-sm font-medium ${view === id ? 'bg-white shadow-sm' : 'text-stone-600'}`}
+            className={`min-h-11 rounded-lg px-0.5 text-[13px] font-medium sm:text-sm ${view === id ? 'bg-white shadow-sm' : 'text-stone-600'}`}
           >
             {label}
           </button>
@@ -164,6 +176,8 @@ export function PrepVault() {
 
       {view === 'spices' ? (
         <SpiceRack />
+      ) : view === 'fridge' ? (
+        <FridgeView />
       ) : (
         <>
           <ChipRow<KindFilter>
