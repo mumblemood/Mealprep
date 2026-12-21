@@ -115,4 +115,11 @@ describe('BuilderPage', () => {
     expect(saved).toMatchObject({ slot: 'protein', name: 'Räuchertofu', art: { piece: 'tofu' } })
     await db.customBlocks.clear()
   })
+
+  it('zeigt keine Schärfe-Einstellung mehr und setzt alte Werte zurück', () => {
+    localStorage.setItem('baukueche.draft', JSON.stringify({ spice: 3 }))
+    render(<BuilderPage params={[]} />)
+    expect(screen.queryByRole('radiogroup', { name: 'Schärfegrad' })).toBeNull()
+    expect(JSON.parse(localStorage.getItem('baukueche.draft') ?? '{}').spice).toBe(1)
+  })
 })

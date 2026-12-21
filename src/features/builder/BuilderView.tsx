@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, CalendarPlus, CalendarRange, ChefHat, Dices, Flame, Lightbulb, Minus, Plus, Save, Share2, ShoppingCart } from 'lucide-react'
+import { AlertTriangle, CalendarPlus, CalendarRange, ChefHat, Dices, Lightbulb, Minus, Plus, Save, Share2, ShoppingCart } from 'lucide-react'
 import { db, saveCombo } from '../../db'
 import { addShoppingTexts } from '../../db/shoppingExtras'
 import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { Field, TextInput } from '../../components/ui/Field'
 import { Sheet } from '../../components/ui/Sheet'
-import { DIET_FILTER_LABELS, FOCUS_LABELS, FORMAT_LABELS, MEAL_SLOT_LABELS, SLOTS, type Focus, type Slot, type SpiceLevel } from '../../types'
+import { DIET_FILTER_LABELS, FOCUS_LABELS, FORMAT_LABELS, MEAL_SLOT_LABELS, SLOTS, type Focus, type Slot } from '../../types'
 import {
   batchSplit,
   blocksForSlot,
@@ -161,7 +161,7 @@ export function BuilderView({ draft, setDraft }: Props) {
         </div>
       </section>
 
-      {/* Portionen, Schärfe, Fokus */}
+      {/* Portionen, Fokus */}
       <section className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-2" aria-label="Portionen">
           <span className="text-sm font-medium text-olive-500">Portionen</span>
@@ -172,28 +172,6 @@ export function BuilderView({ draft, setDraft }: Props) {
           <button type="button" aria-label="Mehr Portionen" onClick={() => setDraft((d) => ({ ...d, servings: Math.min(12, d.servings + 1) }))} className="flex size-11 items-center justify-center rounded-full bg-white ring-1 ring-inset ring-chalk-300">
             <Plus className="size-4" />
           </button>
-        </div>
-        <div className="flex items-center gap-1" role="radiogroup" aria-label="Schärfegrad">
-          <span className="mr-1 text-sm font-medium text-olive-500">Schärfe</span>
-          {([0, 1, 2, 3] as SpiceLevel[]).map((level) => (
-            <button
-              key={level}
-              type="button"
-              role="radio"
-              aria-checked={draft.spice === level}
-              aria-label={`Schärfegrad ${level}`}
-              onClick={() => setDraft({ spice: level })}
-              className={`flex size-11 items-center justify-center rounded-full ${draft.spice === level ? 'bg-terra-50 ring-2 ring-inset ring-terra' : ''}`}
-            >
-              {level === 0 ? <span className="text-sm text-olive-500">0</span> : (
-                <span className="flex">
-                  {Array.from({ length: level }, (_, i) => (
-                    <Flame key={i} className={`-mx-0.5 size-3.5 ${draft.spice >= level ? 'text-terra' : 'text-olive-500'}`} aria-hidden />
-                  ))}
-                </span>
-              )}
-            </button>
-          ))}
         </div>
         <div ref={focusRow} className={`${SCROLL_ROW} -mx-4 flex w-[calc(100%+2rem)] gap-2 px-4`} role="radiogroup" aria-label="Ziel-Fokus">
           {(Object.keys(FOCUS_LABELS) as Focus[]).map((f) => (
