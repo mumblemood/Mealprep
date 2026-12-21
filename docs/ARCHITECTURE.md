@@ -140,6 +140,7 @@ Gerichte bestehen aus fünf Slots: **Basis, Protein, Gemüse, Sauce, Finish** (F
 - **Zufallsteller** (`randomPicks`): zieht mehrere zufällige vollständige Kombis und nimmt die mit dem besten Match; die aktuelle Kombi wird nicht wiederholt.
 - **Teilen** (`src/lib/comboShare.ts`): `#/build/c/<code>`, Code = Slot-IDs, Portionen, Schärfe, Fokus mit `~` getrennt.
 - **Persistenz:** `SavedCombo` in Dexie-Tabelle `savedCombos` (Version 3), synchronisiert als `saved_combos`. Der aktuelle Entwurf und die Radar-Auswahl liegen nur lokal (`localStorage`).
+- **Eigene Bausteine:** `CustomBlock` (IDs `cb-…`) in Dexie-Tabelle `customBlocks` (Version 8), synchronisiert als `custom_blocks`. `useBlockCatalog()` liefert Grund-Katalog + eigene Bausteine; alle Bauküche-Ansichten, Planer und Einkaufsliste lesen darüber. Im Rezept markiert „Als Baustein markieren“ ein Rezept für die Bauküche (eigener Baustein mit `recipeId`, Vorschlag aus `blockDraftFromRecipe`).
 - **Design:** Kreideweiß `#FAF8F5`, Olivgrün `#243B2E`, Terrakotta `#E06D53` (Aktionen), Zitrus `#E9C46A` (Match-Badges) als Tailwind-Tokens `chalk`, `olive`, `terra`, `citrus`; Display-Schrift Fraunces (`font-display`, lokal gebündelt), Sans für Mengen und Timer.
 
 ## Standard-Portionen

@@ -20,6 +20,7 @@ import { FavoriteButton } from './library/FavoriteButton'
 import { tagDef } from '../../lib/recipeTags'
 import { useDefaultServings } from '../settings/useDefaultServings'
 import { recipeKind } from '../../lib/recipeKind'
+import { RecipeBlockMarker } from '../builder/RecipeBlockMarker'
 
 export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const recipe = useLiveQuery(() => getRecipe(recipeId), [recipeId])
@@ -99,6 +100,8 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
           </Button>
         )}
       </header>
+
+      {recipe.kind !== 'platter' && <RecipeBlockMarker recipe={recipe} />}
 
       {recipe.usablePrepBases.length > 0 && (
         <section className="rounded-2xl bg-sky-50 p-4 text-sm text-sky-950">

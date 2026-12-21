@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { BookHeart, Blocks, Refrigerator, type LucideIcon } from 'lucide-react'
 import { db } from '../../db'
-import { BUILDING_BLOCKS } from '../../seed/modules'
 import { decodeCombo } from '../../lib/comboShare'
 import { adaptPicksToDiet } from '../../lib/combo'
 import type { DietFilter } from '../../types'
@@ -12,6 +11,7 @@ import { ComboBook } from './ComboBook'
 import { ComboCookView } from './ComboCookView'
 import { FridgeRadar } from './FridgeRadar'
 import { useComboDraft } from './useComboDraft'
+import { useBlockCatalog, useCustomBlocks } from './useBlockCatalog'
 import { useDefaultServings } from '../settings/useDefaultServings'
 
 const TABS: { id: '' | 'radar' | 'book'; label: string; icon: LucideIcon }[] = [
@@ -29,6 +29,9 @@ export function BuilderPage({ params }: { params: string[] }) {
   const [draft, setDraft] = useComboDraft()
   const [view = '', code, savedId] = params
   const defaultServings = useDefaultServings()
+  const catalog = useBlockCatalog()
+  // Eigene Bausteine erst geladen abwarten, sonst scheitern Links mit eigenen Bausteinen.
+  const catalogReady = useCustomBlocks() !== undefined
 
   // Neue Standard-Portionen aus den Einstellungen übernehmen (einmal je geändertem Wert)
   useEffect(() => {
@@ -38,22 +41,24 @@ export function BuilderPage({ params }: { params: string[] }) {
   // Teilen-Link / Rezeptbuch → in den Entwurf übernehmen
   useEffect(() => {
     if (view !== 'c' || !code) return
-    const state = decodeCombo(code, BUILDING_BLOCKS)
+    const state = decodeCombo(code, catalog)
+    if (!state && !catalogReady) return
     if (state) setDraft({ ...state, savedId: undefined, savedName: undefined })
     if (state && savedId)
       void db.savedCombos.get(savedId).then((c) => c && !c.deletedAt && setDraft({ savedId: c.id, savedName: c.name }))
     navigate('build')
-  }, [view, code, savedId, setDraft])
+  }, [view, code, savedId, setDraft, catalog, catalogReady])
 
   if (view === 'cook' && code) {
-    const state = decodeCombo(code, BUILDING_BLOCKS)
+    const state = decodeCombo(code, catalog)
     if (state) return <ComboCookView state={state} />
+    if (!catalogReady) return null
   }
 
   const active = view === 'radar' || view === 'book' ? view : ''
   const setDiet = (diet: DietFilter) =>
     setDraft((d) => {
-      const picks = adaptPicksToDiet(d.picks, BUILDING_BLOCKS, diet, d.spice)
+      const picks = adaptPicksToDiet(d.picks, catalog, diet, d.spice)
       const changed = JSON.stringify(picks) !== JSON.stringify(d.picks)
       return { ...d, diet, picks, ...(changed ? { savedId: undefined, savedName: undefined } : {}) }
     })

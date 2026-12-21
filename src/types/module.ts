@@ -2,8 +2,8 @@ import type { ID, ShoppingCategory, SyncMeta } from './common'
 
 /**
  * Bauküche: Gerichte entstehen aus austauschbaren Bausteinen in festen Slots.
- * Der Baustein-Katalog ist statisch (`src/seed/modules.ts`), gespeichert und
- * synchronisiert werden nur die Kombinationen (`SavedCombo`).
+ * Der Grund-Katalog ist statisch (`src/seed/modules.ts`); eigene Bausteine
+ * (`CustomBlock`) und Kombinationen (`SavedCombo`) werden gespeichert und synchronisiert.
  */
 export const SLOTS = ['base', 'protein', 'veg', 'sauce', 'finish'] as const
 export type Slot = (typeof SLOTS)[number]
@@ -45,7 +45,28 @@ export type Taste =
   | 'crunchy'
   | 'dairy'
 
+export const TASTE_LABELS: Record<Taste, string> = {
+  creamy: 'cremig',
+  acidic: 'säuerlich',
+  spicy: 'scharf',
+  fermented: 'fermentiert',
+  fresh: 'frisch',
+  nutty: 'nussig',
+  sweet: 'süß',
+  umami: 'umami',
+  smoky: 'rauchig',
+  crunchy: 'knusprig',
+  dairy: 'Milchprodukt',
+}
+
 export type ModuleDiet = 'vegan' | 'vegetarian' | 'fish' | 'meat'
+
+export const MODULE_DIET_LABELS: Record<ModuleDiet, string> = {
+  vegan: 'Vegan',
+  vegetarian: 'Vegetarisch',
+  fish: 'Fisch',
+  meat: 'Fleisch',
+}
 
 /** Schnellfilter der Bauküche: alles, nur vegetarisch (inkl. vegan) oder nur vegan. */
 export type DietFilter = 'all' | 'vegetarian' | 'vegan'
@@ -72,6 +93,14 @@ export const ALLERGEN_LABELS: Record<Allergen, string> = {
 /** raw = roh/angerührt, steep = quellen lassen. */
 export type CookMethod = 'raw' | 'boil' | 'steep' | 'pan' | 'oven'
 
+export const COOK_METHOD_LABELS: Record<CookMethod, string> = {
+  raw: 'Roh / angerührt',
+  boil: 'Kochen',
+  steep: 'Quellen lassen',
+  pan: 'Pfanne',
+  oven: 'Ofen',
+}
+
 /** Darreichung, abgeleitet aus der Basis. */
 export type DishFormat = 'bowl' | 'wrap' | 'pan' | 'salad'
 
@@ -96,6 +125,44 @@ export interface ModuleIngredient {
   amount: number
   unit: string
   category: ShoppingCategory
+}
+
+/** Grafik-Stücke der Baustein-Illustrationen (`features/builder/blockArt.tsx`). */
+export const PIECE_KINDS = [
+  'grain', 'quinoa', 'bulgur', 'chickpea', 'bean', 'lentil', 'pea', 'kernel', 'aril',
+  'tofu', 'tempeh', 'feta', 'egg', 'salmon', 'chicken',
+  'wedge', 'potato', 'noodle', 'soba', 'wrap',
+  'leaf', 'spinach', 'broccoli', 'cauliflower', 'cucumber', 'zucchini', 'tomato', 'avocado',
+  'pepper', 'cabbage', 'carrot', 'kimchi',
+  'sesame', 'walnut', 'pumpkinseed', 'onion', 'zaatar', 'chili', 'herb', 'lime',
+] as const
+export type PieceKind = (typeof PIECE_KINDS)[number]
+
+export const SAUCE_KINDS = ['smooth', 'creamy', 'herby', 'chunky', 'glaze'] as const
+export type SauceKind = (typeof SAUCE_KINDS)[number]
+
+export const PIECE_LABELS: Record<PieceKind, string> = {
+  grain: 'Reis', quinoa: 'Quinoa', bulgur: 'Bulgur', chickpea: 'Kichererbsen', bean: 'Bohnen', lentil: 'Linsen',
+  pea: 'Erbsen', kernel: 'Mais', aril: 'Granatapfelkerne', tofu: 'Tofu', tempeh: 'Tempeh', feta: 'Feta', egg: 'Ei',
+  salmon: 'Lachs', chicken: 'Hähnchen', wedge: 'Spalten', potato: 'Kartoffeln', noodle: 'Nudeln', soba: 'Soba',
+  wrap: 'Wrap', leaf: 'Salatblätter', spinach: 'Spinat', broccoli: 'Brokkoli', cauliflower: 'Blumenkohl',
+  cucumber: 'Gurke', zucchini: 'Zucchini', tomato: 'Tomaten', avocado: 'Avocado', pepper: 'Paprika', cabbage: 'Kohl',
+  carrot: 'Möhren', kimchi: 'Kimchi', sesame: 'Sesam', walnut: 'Walnüsse', pumpkinseed: 'Kerne', onion: 'Röstzwiebeln',
+  zaatar: 'Gewürz', chili: 'Chili', herb: 'Kräuter', lime: 'Limette',
+}
+
+export const SAUCE_LABELS: Record<SauceKind, string> = {
+  smooth: 'glatt',
+  creamy: 'cremig',
+  herby: 'mit Kräutern',
+  chunky: 'stückig',
+  glaze: 'Glasur',
+}
+
+/** Gewählte Grafik eines Bausteins: Saucen als Pfütze, alles andere als Stücke. */
+export interface BlockArtChoice {
+  piece?: PieceKind
+  sauce?: SauceKind
 }
 
 export interface BuildingBlock {
@@ -136,6 +203,16 @@ export interface BuildingBlock {
   prepItemId?: ID
   /** Rezept, das zeigt, wie der Baustein von Grund auf zubereitet wird. */
   recipeId?: ID
+  /** Grafik; fehlt sie, gilt die Vorgabe des Katalogs bzw. des Slots. */
+  art?: BlockArtChoice
+}
+
+/** Präfix der IDs eigener Bausteine (unterscheidet sie vom Grund-Katalog). */
+export const CUSTOM_BLOCK_PREFIX = 'cb-'
+
+/** Selbst angelegter Baustein der Bauküche – gespeichert und synchronisiert. */
+export interface CustomBlock extends BuildingBlock, SyncMeta {
+  createdAt: string
 }
 
 export type ComboPicks = Partial<Record<Slot, ID>>

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { ArrowLeftRight, BookOpen, Leaf, Package } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Leaf, Package, Pencil, Plus, UserRound } from 'lucide-react'
 import { navigate } from '../../lib/useHashRoute'
 import { SLOT_LABELS, type BuildingBlock, type Slot } from '../../types'
 import { scaledPortion } from '../../lib/combo'
+import { isCustomBlockId } from '../../lib/customBlocks'
 import { BlockArt } from './blockArt'
 
 export interface CarouselCard {
@@ -24,6 +25,10 @@ interface Props {
   optional?: boolean
   onSelect: (id: string | undefined) => void
   onSwap: () => void
+  /** Eigenen Baustein für diesen Slot anlegen. */
+  onCreate?: () => void
+  /** Eigenen Baustein bearbeiten. */
+  onEdit?: (block: BuildingBlock) => void
 }
 
 const METHOD_HINT: Record<BuildingBlock['method'], string> = {
@@ -35,7 +40,7 @@ const METHOD_HINT: Record<BuildingBlock['method'], string> = {
 }
 
 /** Horizontales Slot-Karussell: wischen, antippen, einrasten. */
-export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSelect, onSwap }: Props) {
+export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSelect, onSwap, onCreate, onEdit }: Props) {
   const selectedCard = cards.find((c) => c.block.id === selectedId)
   const selected = selectedCard?.block
   const rail = useRef<HTMLDivElement>(null)
@@ -61,6 +66,16 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
         </h3>
         {selected && (
           <div className="flex shrink-0 items-center">
+            {onEdit && isCustomBlockId(selected.id) && (
+              <button
+                type="button"
+                onClick={() => onEdit(selected)}
+                aria-label={`${selected.name} bearbeiten`}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-olive-700 hover:bg-chalk-200"
+              >
+                <Pencil className="size-4" aria-hidden />
+              </button>
+            )}
             {selectedCard.recipeId && (
               <button
                 type="button"
@@ -119,9 +134,10 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
               <span className="mt-2 font-display text-[17px] leading-tight">{block.name}</span>
               <span className="mt-0.5 line-clamp-2 text-xs text-olive-500">{block.tagline}</span>
               <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-2 text-[11px] tabular-nums text-olive-700">
-                <span>{block.nutrition.kcal} kcal</span>
-                <span>{block.nutrition.protein} g P</span>
-                <span>{block.costPerPortion.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}</span>
+                {/* Eigene Bausteine ohne Nährwerte/Kosten zeigen keine Nullen */}
+                {block.nutrition.kcal > 0 && <span>{block.nutrition.kcal} kcal</span>}
+                {block.nutrition.protein > 0 && <span>{block.nutrition.protein} g P</span>}
+                {block.costPerPortion > 0 && <span>{block.costPerPortion.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}</span>}
               </span>
               <span className="mt-1 flex flex-wrap gap-1 text-[10px] font-medium">
                 {active && <span className="rounded bg-chalk-200 px-1.5 py-0.5">{scaledPortion(block, servings)}</span>}
@@ -139,6 +155,11 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
                     <BookOpen className="size-3" aria-hidden /> Rezept
                   </span>
                 )}
+                {isCustomBlockId(block.id) && (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-chalk-200 px-1.5 py-0.5" title="Eigener Baustein">
+                    <UserRound className="size-3" aria-hidden /> eigener
+                  </span>
+                )}
                 {top && <span className="rounded bg-citrus px-1.5 py-0.5">Top-Fokus</span>}
                 {inStock && (
                   <span className="inline-flex items-center gap-0.5 rounded bg-olive px-1.5 py-0.5 text-chalk">
@@ -149,6 +170,16 @@ export function SlotCarousel({ slot, cards, selectedId, servings, optional, onSe
             </button>
           )
         })}
+        {onCreate && (
+          <button
+            type="button"
+            onClick={onCreate}
+            className="flex w-32 shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-chalk-300 p-3 text-center text-sm font-medium text-olive-700 hover:bg-chalk-200/60"
+          >
+            <Plus className="size-6" aria-hidden />
+            Eigener Baustein
+          </button>
+        )}
       </div>
     </section>
   )

@@ -3,7 +3,6 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { BookHeart, ChefHat, ClipboardCopy, Package, Share2, ShoppingBasket, Trash2 } from 'lucide-react'
 import { db, deleteCombo, listSavedCombos } from '../../db'
 import { Button, IconButton } from '../../components/ui/Button'
-import { BUILDING_BLOCKS } from '../../seed/modules'
 import { FOCUS_LABELS, type SavedCombo } from '../../types'
 import { matchForPicks, pickedBlocks } from '../../lib/combo'
 import { comboShoppingList } from '../../lib/comboShopping'
@@ -12,19 +11,20 @@ import { navigate } from '../../lib/useHashRoute'
 import { MatchBadge } from './MatchBadge'
 import { PlatePreview } from './PlatePreview'
 import { shareCombo } from './share'
+import { useBlockCatalog } from './useBlockCatalog'
 
-const C = BUILDING_BLOCKS
 const fmtQty = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 2 })
 
 /** Rezeptbuch: gespeicherte Kombis + gebündelter Einkauf mit Vorrats-Abgleich. */
 export function ComboBook() {
+  const C = useBlockCatalog()
   const combos = useLiveQuery(() => listSavedCombos(db), [], [] as SavedCombo[])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [], [])
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [notice, setNotice] = useState<string | null>(null)
 
   const chosen = combos.filter((c) => selected.has(c.id))
-  const shopping = useMemo(() => comboShoppingList(chosen, C, prepItems), [chosen, prepItems])
+  const shopping = useMemo(() => comboShoppingList(chosen, C, prepItems), [chosen, prepItems, C])
 
   const toggle = (id: string) =>
     setSelected((s) => {

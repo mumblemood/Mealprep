@@ -7,7 +7,6 @@ import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { Field, TextInput } from '../../components/ui/Field'
 import { Sheet } from '../../components/ui/Sheet'
-import { BUILDING_BLOCKS } from '../../seed/modules'
 import { DIET_FILTER_LABELS, FOCUS_LABELS, FORMAT_LABELS, MEAL_SLOT_LABELS, SLOTS, type Focus, type Slot, type SpiceLevel } from '../../types'
 import {
   batchSplit,
@@ -37,11 +36,13 @@ import { PlatePreview } from './PlatePreview'
 import { SlotCarousel, type CarouselCard } from './SlotCarousel'
 import { SwapSheet } from './SwapSheet'
 import { useBlockRecipes } from './useBlockRecipes'
+import { useBlockCatalog } from './useBlockCatalog'
+import { BlockEditor, type BlockEditorValue } from './BlockEditor'
+import { emptyBlockDraft } from '../../lib/customBlocks'
 import type { ComboDraft } from './useComboDraft'
 import { shareCombo } from './share'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 
-const C = BUILDING_BLOCKS
 
 interface Props {
   draft: ComboDraft
@@ -53,8 +54,10 @@ function haptic() {
 }
 
 export function BuilderView({ draft, setDraft }: Props) {
+  const C = useBlockCatalog()
   const focusRow = useDragScroll<HTMLDivElement>()
   const [swapSlot, setSwapSlot] = useState<Slot | null>(null)
+  const [editing, setEditing] = useState<BlockEditorValue | null>(null)
   const [saving, setSaving] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
   const [planning, setPlanning] = useState(false)
@@ -213,6 +216,8 @@ export function BuilderView({ draft, setDraft }: Props) {
             optional={slot === 'finish'}
             onSelect={(id) => select(slot, id)}
             onSwap={() => setSwapSlot(slot)}
+            onCreate={() => setEditing(emptyBlockDraft(slot))}
+            onEdit={(block) => setEditing(block)}
           />
         ))}
       </div>
@@ -283,6 +288,16 @@ export function BuilderView({ draft, setDraft }: Props) {
         </p>
       )}
 
+      {editing && (
+        <BlockEditor
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(block) => {
+            // Neuer Baustein kommt direkt auf den Teller
+            if (!editing.id) select(block.slot, block.id)
+          }}
+        />
+      )}
       {swapSlot && (
         <SwapSheet
           slot={swapSlot}
@@ -381,6 +396,7 @@ function SaveSheet({ draft, suggestion, onClose, onSaved }: { draft: ComboDraft;
 }
 
 function BatchSheet({ draft, onClose }: { draft: ComboDraft; onClose: () => void }) {
+  const C = useBlockCatalog()
   const days = batchSplit(draft.picks, C)
   const protein = C.find((b) => b.id === draft.picks.protein)
   const sauce = C.find((b) => b.id === draft.picks.sauce)

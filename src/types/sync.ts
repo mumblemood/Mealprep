@@ -1,6 +1,6 @@
 import type { ISODateTime } from './common'
 import type { PlannedMeal } from './plan'
-import type { SavedCombo } from './module'
+import type { CustomBlock, SavedCombo } from './module'
 import type { PrepItem, StockBatch, StockMovement } from './prep'
 import type { Recipe } from './recipe'
 import type { HouseholdMember, RecipeFavorite } from './person'
@@ -22,6 +22,7 @@ export interface SyncTables {
   favorites: RecipeFavorite[]
   members: HouseholdMember[]
   spices: Spice[]
+  customBlocks: CustomBlock[]
 }
 export type SyncTableName = keyof SyncTables
 

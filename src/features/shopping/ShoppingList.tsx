@@ -21,7 +21,7 @@ import { buildShoppingList, displayQuantity } from '../../lib/shoppingList'
 import { applyShoppingEdits } from '../../lib/shoppingEdits'
 import type { ShoppingCheck, ShoppingListItem } from '../../types'
 import { ShoppingItemEditor } from './ShoppingItemEditor'
-import { BUILDING_BLOCKS } from '../../seed/modules'
+import { useBlockCatalog } from '../builder/useBlockCatalog'
 import { navigate } from '../../lib/useHashRoute'
 import { chipClass } from '../../components/ui/Chip'
 import { formatRange, startOfWeek, weekDates } from '../../lib/week'
@@ -35,6 +35,7 @@ export function ShoppingList({ params }: { params: string[] }) {
   const presetRow = useDragScroll<HTMLDivElement>()
   const now = new Date()
   const today = toISODate(now)
+  const catalog = useBlockCatalog()
   const thisWeek = weekDates(startOfWeek(now))
   const nextWeek = weekDates(startOfWeek(addDays(now, 7)))
   const from = params[0] && ISO.test(params[0]) ? params[0] : thisWeek[0]!
@@ -65,9 +66,9 @@ export function ShoppingList({ params }: { params: string[] }) {
       from,
       to,
       today,
-      catalog: BUILDING_BLOCKS,
+      catalog,
     })
-  }, [recipes, prepList, meals, from, to, today])
+  }, [recipes, prepList, meals, from, to, today, catalog])
 
   // Bearbeitungen von Hand (Name, Menge, entfernt) auf die berechnete Liste anwenden
   const list = useMemo(() => {
