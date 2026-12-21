@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Pause, Play, RotateCcw } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, Pause, Play, RotateCcw } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { BUILDING_BLOCKS } from '../../seed/modules'
 import { pickedBlocks } from '../../lib/combo'
@@ -7,6 +7,7 @@ import { encodeCombo, type ComboState } from '../../lib/comboShare'
 import { navigate } from '../../lib/useHashRoute'
 import { StepTimerControl } from '../cook/StepTimerControl'
 import { useCookSession, type CookSession } from '../cook/useCookSession'
+import { useBlockRecipes } from './useBlockRecipes'
 
 /** Koch-Modus: Schritte nach Parallelität gruppiert, mit synchronisierten Timern. */
 export function ComboCookView({ state }: { state: ComboState }) {
@@ -14,6 +15,8 @@ export function ComboCookView({ state }: { state: ComboState }) {
   const plan = comboCookPlan(blocks, state.servings, state.focus)
   const session = useCookSession()
   const running = session.started
+  const blockRecipes = useBlockRecipes()
+  const withRecipe = blocks.filter((b) => blockRecipes.has(b.id))
 
   // Phasen: aufeinanderfolgende Schritte mit gleichem „Während …“ zusammenfassen
   const phases: { label: string; steps: ComboCookStep[] }[] = []
@@ -43,6 +46,24 @@ export function ComboCookView({ state }: { state: ComboState }) {
           </p>
         )}
       </header>
+
+      {!running && withRecipe.length > 0 && (
+        <section aria-label="Rezepte der Bausteine" className="rounded-2xl bg-chalk-200/60 p-3">
+          <p className="mb-2 text-sm text-olive-700">Lieber von Grund auf? Rezepte zu den Bausteinen:</p>
+          <div className="flex flex-wrap gap-2">
+            {withRecipe.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => navigate('recipes', blockRecipes.get(b.id)!)}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-medium ring-1 ring-inset ring-chalk-300 hover:bg-chalk"
+              >
+                <BookOpen className="size-4" aria-hidden /> {b.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <ClockBar session={session} total={plan.totalMinutes} />
 
