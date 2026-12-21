@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { BuildingBlock, DishFormat, Slot } from '../../types'
-import { artFor, NoodleNest, Piece, PieceCluster, pieceDensity, SauceDrizzle, scatter } from './blockArt'
+import { artFor, NoodleNest, Piece, PieceCluster, pieceDensity, SauceDrizzle, scatter, shade, tint } from './blockArt'
 
 /**
  * Bereiche auf dem Teller (viewBox 240 × 240). Die Portionen sind bewusst groß
@@ -13,7 +13,6 @@ const REGION = {
 } as const
 
 const SAUCE_PATH = 'M46 118 C 74 92, 100 144, 126 116 S 170 90, 198 122'
-const SAUCE_ACCENT = 'M70 168 C 92 178, 112 158, 134 170'
 
 function Placeholder({ d, label }: { d: string; label: string }) {
   return <path d={d} fill="none" stroke="#E5DED3" strokeWidth={2} strokeDasharray="5 5" aria-label={`${label} fehlt`} />
@@ -30,15 +29,44 @@ function Cluster({ block, region, seed }: { block: BuildingBlock; region: { cx: 
   const art = artFor(block)
   if (!art.piece) return null
   const f = plateFill(pieceDensity(art.piece).plate)
-  return <PieceCluster kind={art.piece} color={block.color} cx={region.cx} cy={region.cy} radius={region.r * f.spread} count={f.count} scale={f.scale} seed={seed} />
+  return (
+    <g>
+      {f.count > 1 && <Mound color={block.color} cx={region.cx} cy={region.cy} r={region.r * 0.92} seed={seed} />}
+      <PieceCluster kind={art.piece} color={block.color} cx={region.cx} cy={region.cy} radius={region.r * f.spread} count={f.count} scale={f.scale} seed={seed} />
+    </g>
+  )
+}
+
+/** Weicher Haufen unter den Stücken, damit eine Portion als volle Fläche liest. */
+function Mound({ color, cx, cy, r, seed }: { color: string; cx: number; cy: number; r: number; seed: number }) {
+  const pts = Array.from({ length: 10 }, (_, k) => {
+    const a = (k / 10) * Math.PI * 2
+    const rr = r * (0.9 + 0.1 * Math.sin(k * 2.3 + seed))
+    return [cx + rr * Math.cos(a), cy + rr * Math.sin(a) * 0.86] as const
+  })
+  const d =
+    pts
+      .map(([x, y], k) => {
+        const [nx, ny] = pts[(k + 1) % pts.length]!
+        const mx = (x + nx) / 2
+        const my = (y + ny) / 2
+        return `${k === 0 ? `M${((pts[pts.length - 1]![0] + x) / 2).toFixed(1)} ${((pts[pts.length - 1]![1] + y) / 2).toFixed(1)} ` : ''}Q${x.toFixed(1)} ${y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`
+      })
+      .join(' ') + ' Z'
+  return (
+    <g>
+      <path d={d} fill={shade(color, 0.08)} transform="translate(0 3)" opacity={0.55} />
+      <path d={d} fill={tint(color, 0.35)} />
+    </g>
+  )
 }
 
 /** Wie viele Stücke wie groß auf dem Teller liegen: lieber üppig als sparsam. */
 export function plateFill(plate: number): { count: number; scale: number; spread: number } {
   if (plate <= 1) return { count: 1, scale: 2.8, spread: 0 }
   if (plate <= 2) return { count: 3, scale: 2.3, spread: 0.42 }
-  if (plate > 40) return { count: Math.round(plate * 1.7), scale: 1.4, spread: 0.84 }
-  return { count: Math.round(plate * 2.2), scale: 1.9, spread: 0.72 }
+  if (plate > 40) return { count: Math.round(plate * 1.4), scale: 1.4, spread: 0.8 }
+  return { count: Math.round(plate * 1.8), scale: 1.9, spread: 0.68 }
 }
 
 /** Basis je nach Darreichung: Wraps gerollt, Pfanne als Nest, sonst Haufen. */
@@ -73,15 +101,12 @@ function FinishLayer({ block }: { block: BuildingBlock }) {
         <g transform="translate(194 194) rotate(-30) scale(2)">
           <Piece kind="lime" color={block.color} />
         </g>
-        <g transform="translate(62 70) rotate(150) scale(1.6)">
-          <Piece kind="lime" color={block.color} i={1} />
-        </g>
       </g>
     )
-  const n = Math.min(44, Math.round(pieceDensity(art.piece).plate * 1.6))
+  const n = Math.min(30, Math.round(pieceDensity(art.piece).plate * 1.1))
   return (
     <g>
-      {scatter(n, 84, 2).map((p, k) => (
+      {scatter(n, 70, 2).map((p, k) => (
         <g key={k} transform={`translate(${(120 + p.x).toFixed(1)} ${(122 + p.y).toFixed(1)}) rotate(${p.r}) scale(${art.piece === 'herb' ? 1.5 : 1.3})`}>
           <Piece kind={art.piece!} color={block.color} i={k} />
         </g>
@@ -134,10 +159,7 @@ export function PlatePreview({ blocks, format, className = '' }: { blocks: reado
           sauceArt?.sauce &&
           layer(
             'sauce',
-            <g>
-              <SauceDrizzle color={sauce.color} kind={sauceArt.sauce} d={SAUCE_PATH} width={11} />
-              <SauceDrizzle color={sauce.color} kind={sauceArt.sauce} d={SAUCE_ACCENT} width={7} />
-            </g>,
+            <SauceDrizzle color={sauce.color} kind={sauceArt.sauce} d={SAUCE_PATH} width={10} />,
           )}
         {finish && layer('finish', <FinishLayer block={finish} />)}
       </g>
