@@ -25,6 +25,7 @@ export function PlanComboSheet({ draft, suggestion, onClose, onPlanned }: Props)
   const [date, setDate] = useState(days[0]!)
   const [slot, setSlot] = useState<MealSlot>(today.getHours() < 14 ? 'lunch' : 'dinner')
   const [name, setName] = useState(suggestion)
+  const [toShopping, setToShopping] = useState(false)
 
   const submit = async () => {
     await savePlannedMeal({
@@ -36,6 +37,7 @@ export function PlanComboSheet({ draft, suggestion, onClose, onPlanned }: Props)
       servings: draft.servings,
       addonSelections: [],
       usePrepBase: false,
+      onShoppingList: toShopping,
     })
     onPlanned(date, slot)
   }
@@ -77,9 +79,11 @@ export function PlanComboSheet({ draft, suggestion, onClose, onPlanned }: Props)
             </button>
           ))}
         </div>
-        <p className="text-sm text-olive-700">
-          {draft.servings} {draft.servings === 1 ? 'Portion' : 'Portionen'} · Die Zutaten erscheinen automatisch auf der Einkaufsliste für diesen Tag.
-        </p>
+        <p className="text-sm text-olive-700">{draft.servings} {draft.servings === 1 ? 'Portion' : 'Portionen'}</p>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" className="size-5 accent-terra" checked={toShopping} onChange={(e) => setToShopping(e.target.checked)} />
+          Zutaten gleich auf die Einkaufsliste übernehmen
+        </label>
         <Button type="submit" className="w-full">
           <CalendarPlus className="size-4" aria-hidden /> Einplanen
         </Button>

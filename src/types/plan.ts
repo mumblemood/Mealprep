@@ -30,6 +30,8 @@ export interface PlannedMeal extends SyncMeta {
   addonSelections: AddonSelection[]
   /** "Vorhandene Baukasten-Basis verwenden" ist aktiv. */
   usePrepBase: boolean
+  /** Per Knopf auf die Einkaufsliste übernommen – nur dann zählen die Zutaten dort. */
+  onShoppingList?: boolean
   /** Gesetzt, sobald die Mahlzeit gekocht wurde (Basen sind dann abgebucht). */
   cookedAt?: ISODateTime
   /** Tatsächlich aus dem Tresor abgebuchte Mengen – für „Rückgängig“. */

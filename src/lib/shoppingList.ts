@@ -61,6 +61,7 @@ interface BuildInput {
 
 /**
  * Smarte Einkaufsliste:
+ * 0. berücksichtigt nur Mahlzeiten, die per Knopf übernommen wurden (`onShoppingList`),
  * 1. summiert Zutaten aller Mahlzeiten im Zeitraum (skaliert auf geplante Portionen),
  * 2. addiert gebuchte Add-ons in der gewählten Portionsanzahl und bei Tafeln
  *    die Zutaten ihrer Bausteine (Portionen pro Person × Personen),
@@ -71,7 +72,7 @@ interface BuildInput {
  * Bereits gekochte Mahlzeiten werden ignoriert.
  */
 export function buildShoppingList({ meals, recipes, prepItems, from, to, today, allMeals, catalog = [] }: BuildInput): ShoppingListResult {
-  const inRange = meals.filter((m) => !m.deletedAt && !m.cookedAt && m.date >= from && m.date <= to)
+  const inRange = meals.filter((m) => m.onShoppingList && !m.deletedAt && !m.cookedAt && m.date >= from && m.date <= to)
   const allocations = allocatePrep(allMeals ?? meals, recipes, prepItems, today)
   const merged = new Map<string, ShoppingListItem>()
   const coveredByPrep: CoveredByPrep[] = []
