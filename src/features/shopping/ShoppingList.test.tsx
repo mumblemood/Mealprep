@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { db } from '../../db'
 import { addShoppingPhoto } from '../../db/shoppingExtras'
 import { ShoppingList } from './ShoppingList'
+import { createInitialRecipes, SEED_RECIPE_IDS } from '../../seed/initialData'
+import { toISODate } from '../../lib/dates'
 
 beforeEach(async () => {
   await db.delete()
@@ -40,5 +42,50 @@ describe('Einkaufsliste – eigene Artikel', () => {
     const library = screen.getByLabelText('Einkaufszettel aus der Bibliothek wählen') as HTMLInputElement
     expect(camera.getAttribute('capture')).toBe('environment')
     expect(library.hasAttribute('capture')).toBe(false)
+  })
+})
+
+describe('Einkaufsliste – Mengen und Bearbeiten', () => {
+  it('legt eigene Artikel mit Menge an und bearbeitet sie', async () => {
+    render(<ShoppingList params={[]} />)
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Eigenen Artikel hinzufügen' }), { target: { value: 'Hackfleisch' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Menge' }), { target: { value: '500' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Einheit' }), { target: { value: 'g' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Artikel hinzufügen' }))
+    expect(await screen.findByText('500 g')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hackfleisch bearbeiten' }))
+    const form = screen.getByRole('form', { name: 'Hackfleisch bearbeiten' })
+    fireEvent.change(within(form).getByLabelText('Menge'), { target: { value: '1,5' } })
+    fireEvent.change(within(form).getByLabelText('Einheit'), { target: { value: 'kg' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Speichern' }))
+    expect(await screen.findByText('1,5 kg')).toBeTruthy()
+    const [stored] = await db.shoppingExtras.toArray()
+    expect(stored).toMatchObject({ text: 'Hackfleisch', amount: 1.5, unit: 'kg' })
+  })
+
+  it('bearbeitet und entfernt automatisch übernommene Einträge', async () => {
+    const recipe = createInitialRecipes().find((r) => r.id === SEED_RECIPE_IDS.curry)!
+    await db.recipes.put(recipe)
+    const date = toISODate(new Date())
+    await db.plannedMeals.put({ id: 'm1', date, slot: 'dinner', recipeId: recipe.id, servings: recipe.servings, addonSelections: [], usePrepBase: false, onShoppingList: true, updatedAt: '' })
+    const ing = recipe.ingredients[0]!
+    render(<ShoppingList params={[date, date]} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: `${ing.name} bearbeiten` }))
+    let form = screen.getByRole('form', { name: `${ing.name} bearbeiten` })
+    fireEvent.change(within(form).getByLabelText('Artikel'), { target: { value: 'Extra-Zutat' } })
+    fireEvent.change(within(form).getByLabelText('Menge'), { target: { value: '7' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Speichern' }))
+    const row = await screen.findByRole('checkbox', { name: 'Extra-Zutat' })
+    expect(row.textContent).toContain('angepasst')
+    expect(row.textContent).toContain('7')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Extra-Zutat bearbeiten' }))
+    form = screen.getByRole('form', { name: 'Extra-Zutat bearbeiten' })
+    fireEvent.click(within(form).getByRole('button', { name: /Von der Liste nehmen/ }))
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Extra-Zutat' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: /Zurückholen/ }))
+    expect(await screen.findByRole('checkbox', { name: 'Extra-Zutat' })).toBeTruthy()
   })
 })

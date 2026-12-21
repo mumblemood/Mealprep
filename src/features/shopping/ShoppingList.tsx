@@ -1,14 +1,26 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, RotateCcw, Snowflake } from 'lucide-react'
-import { Button } from '../../components/ui/Button'
+import { Check, EyeOff, Pencil, RotateCcw, Snowflake, Undo2 } from 'lucide-react'
+import { Button, IconButton } from '../../components/ui/Button'
 import { Field, TextInput } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { db } from '../../db'
-import { clearShoppingChecks, listAllMeals, listPrepItems, listRecipes, setShoppingChecked } from '../../db/repositories'
+import {
+  clearShoppingChecks,
+  editShoppingItem,
+  listAllMeals,
+  listPrepItems,
+  listRecipes,
+  resetShoppingItem,
+  setShoppingChecked,
+  setShoppingItemRemoved,
+} from '../../db/repositories'
 import { pushChanges } from '../../db/sync'
 import { addDays, parseISODate, toISODate } from '../../lib/dates'
 import { buildShoppingList, displayQuantity } from '../../lib/shoppingList'
+import { applyShoppingEdits } from '../../lib/shoppingEdits'
+import type { ShoppingCheck, ShoppingListItem } from '../../types'
+import { ShoppingItemEditor } from './ShoppingItemEditor'
 import { BUILDING_BLOCKS } from '../../seed/modules'
 import { navigate } from '../../lib/useHashRoute'
 import { chipClass } from '../../components/ui/Chip'
@@ -33,7 +45,9 @@ export function ShoppingList({ params }: { params: string[] }) {
   const meals = useLiveQuery(() => listAllMeals(), [])
   const checks = useLiveQuery(() => db.shoppingChecks.toArray(), [])
 
-  const list = useMemo(() => {
+  const [editing, setEditing] = useState<string | null>(null)
+
+  const computed = useMemo(() => {
     if (!recipes || !prepList || !meals) return null
     return buildShoppingList({
       meals,
@@ -45,6 +59,12 @@ export function ShoppingList({ params }: { params: string[] }) {
       catalog: BUILDING_BLOCKS,
     })
   }, [recipes, prepList, meals, from, to, today])
+
+  // Bearbeitungen von Hand (Name, Menge, entfernt) auf die berechnete Liste anwenden
+  const list = useMemo(() => {
+    if (!computed || !checks) return null
+    return { ...computed, ...applyShoppingEdits(computed.byCategory, checks) }
+  }, [computed, checks])
 
   const checked = useMemo(() => new Set((checks ?? []).filter((c) => c.checked).map((c) => c.id)), [checks])
 
@@ -60,6 +80,28 @@ export function ShoppingList({ params }: { params: string[] }) {
   const toggle = async (key: string) => {
     const check = await setShoppingChecked(key, !checked.has(key))
     pushChanges({ shoppingChecks: [check] })
+  }
+  const sync = (check: ShoppingCheck) => pushChanges({ shoppingChecks: [check] })
+  const saveEdit = async (item: ShoppingListItem, d: { name: string; amount?: number; unit: string }) => {
+    setEditing(null)
+    const base = item.original ?? item
+    // Unveränderte Werte nicht als Bearbeitung speichern
+    if (d.name === base.name && d.amount === base.amount && d.unit === base.unit) return sync(await resetShoppingItem(item.key))
+    sync(
+      await editShoppingItem(item.key, {
+        name: d.name,
+        amount: d.amount ?? base.amount,
+        unit: d.amount !== undefined ? d.unit : base.unit,
+      }),
+    )
+  }
+  const resetEdit = async (key: string) => {
+    setEditing(null)
+    sync(await resetShoppingItem(key))
+  }
+  const remove = async (key: string, removed: boolean) => {
+    setEditing(null)
+    sync(await setShoppingItemRemoved(key, removed))
   }
   const reset = async () => {
     const cleared = await clearShoppingChecks(list.items.filter((i) => checked.has(i.key)).map((i) => i.key))
@@ -135,26 +177,57 @@ export function ShoppingList({ params }: { params: string[] }) {
                     {sorted.map((item) => {
                       const isChecked = checked.has(item.key)
                       const q = displayQuantity(item.amount, item.unit)
-                      return (
+                      return editing === item.key ? (
                         <li key={item.key}>
+                          <ShoppingItemEditor
+                            initial={{
+                              name: item.name,
+                              amount: item.amount,
+                              unit: item.unit,
+                            }}
+                            onCancel={() => setEditing(null)}
+                            onSave={(d) => void saveEdit(item, d)}
+                            extra={
+                              <>
+                                {item.original && (
+                                  <Button variant="ghost" onClick={() => void resetEdit(item.key)}>
+                                    <Undo2 className="size-4" aria-hidden /> Berechnete Menge
+                                  </Button>
+                                )}
+                                <Button variant="danger" onClick={() => void remove(item.key, true)}>
+                                  <EyeOff className="size-4" aria-hidden /> Von der Liste nehmen
+                                </Button>
+                              </>
+                            }
+                          />
+                        </li>
+                      ) : (
+                        <li key={item.key} className="flex items-center pr-1">
                           <button
                             type="button"
                             role="checkbox"
                             aria-checked={isChecked}
+                            aria-label={item.name}
                             onClick={() => void toggle(item.key)}
-                            className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
+                            className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
                           >
                             <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg border-2 ${isChecked ? 'border-green-700 bg-green-700 text-white' : 'border-stone-300'}`}>
                               {isChecked && <Check className="size-4" />}
                             </span>
                             <span className={`min-w-0 flex-1 ${isChecked ? 'text-stone-400 line-through' : ''}`}>
                               <span className="block font-medium">{item.name}</span>
-                              <span className="block truncate text-xs text-stone-500">{item.sources.join(' · ')}</span>
+                              <span className="block truncate text-xs text-stone-500">
+                                {item.original && <span className="font-medium text-olive">angepasst · </span>}
+                                {item.sources.join(' · ')}
+                              </span>
                             </span>
                             <span className={`shrink-0 tabular-nums ${isChecked ? 'text-stone-400' : 'text-stone-700'}`}>
                               {formatAmount(q.amount)} {q.unit}
                             </span>
                           </button>
+                          <IconButton label={`${item.name} bearbeiten`} onClick={() => setEditing(item.key)} className="text-stone-400">
+                            <Pencil className="size-4" />
+                          </IconButton>
                         </li>
                       )
                     })}
@@ -164,6 +237,30 @@ export function ShoppingList({ params }: { params: string[] }) {
             })}
           </div>
         </>
+      )}
+
+      {list.removed.length > 0 && (
+        <details className="mt-5 rounded-2xl border border-dashed border-stone-300 bg-white p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-stone-600">Von der Liste genommen ({list.removed.length})</summary>
+          <ul className="mt-2 divide-y divide-stone-100">
+            {list.removed.map((item) => {
+              const q = displayQuantity(item.amount, item.unit)
+              return (
+                <li key={item.key} className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 text-stone-500">
+                    {item.name}{' '}
+                    <span className="tabular-nums text-stone-400">
+                      {formatAmount(q.amount)} {q.unit}
+                    </span>
+                  </span>
+                  <Button variant="ghost" onClick={() => void remove(item.key, false)}>
+                    <Undo2 className="size-4" aria-hidden /> Zurückholen
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        </details>
       )}
 
       {list.coveredByPrep.length > 0 && (

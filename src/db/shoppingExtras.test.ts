@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
-import { addShoppingPhoto, addShoppingTexts, deleteShoppingExtras, listShoppingExtras, updateShoppingExtra } from './shoppingExtras'
+import { addShoppingPhoto, addShoppingTexts, deleteShoppingExtras, editShoppingExtra, listShoppingExtras, updateShoppingExtra } from './shoppingExtras'
 
 let db: MealMatrixDB
 
@@ -15,8 +15,32 @@ afterEach(async () => {
 describe('eigene Einkaufslisten-Einträge', () => {
   it('legt pro Zeile einen Artikel an und entfernt Aufzählungszeichen', async () => {
     const added = await addShoppingTexts('Spülmittel\n- 2 Zitronen\n\n• Kaffee', db)
-    expect(added.map((e) => e.text)).toEqual(['Spülmittel', '2 Zitronen', 'Kaffee'])
-    expect((await listShoppingExtras(db)).map((e) => e.text)).toEqual(['Spülmittel', '2 Zitronen', 'Kaffee'])
+    expect(added.map((e) => e.text)).toEqual(['Spülmittel', 'Zitronen', 'Kaffee'])
+    expect(added[1]).toMatchObject({ amount: 2 })
+    expect(added[1]!.unit).toBeUndefined()
+    expect((await listShoppingExtras(db)).map((e) => e.text)).toEqual(['Spülmittel', 'Zitronen', 'Kaffee'])
+  })
+
+  it('übernimmt eine ausdrücklich angegebene Menge und Einheit', async () => {
+    const [a] = await addShoppingTexts('Hackfleisch', db, {
+      amount: 500,
+      unit: 'gramm',
+    })
+    expect(a).toMatchObject({ text: 'Hackfleisch', amount: 500, unit: 'g' })
+  })
+
+  it('bearbeitet Text und Menge und kann die Menge wieder entfernen', async () => {
+    const [a] = await addShoppingTexts('2 Zitronen', db)
+    const before = a!.updatedAt
+    await new Promise((r) => setTimeout(r, 2))
+    await editShoppingExtra(a!.id, { text: 'Limetten', amount: 4, unit: 'Stück' }, db)
+    let stored = (await db.shoppingExtras.get(a!.id))!
+    expect(stored).toMatchObject({ text: 'Limetten', amount: 4, unit: 'Stk' })
+    expect(stored.updatedAt > before).toBe(true)
+    await editShoppingExtra(a!.id, { text: 'Limetten' }, db)
+    stored = (await db.shoppingExtras.get(a!.id))!
+    expect(stored.amount).toBeUndefined()
+    expect(stored.unit).toBeUndefined()
   })
 
   it('ignoriert leere Eingaben', async () => {

@@ -1,7 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MealMatrixDB } from './database'
 import { seedIfNeeded } from './seed'
-import { adjustPrepPortions, deletePrepItem, deleteRecipe, importRecipes, listPrepItems, listRecipes } from './repositories'
+import {
+  adjustPrepPortions,
+  clearShoppingChecks,
+  deletePrepItem,
+  deleteRecipe,
+  editShoppingItem,
+  importRecipes,
+  listPrepItems,
+  listRecipes,
+  resetShoppingItem,
+  setShoppingChecked,
+  setShoppingItemRemoved,
+} from './repositories'
 import { SEED_PREP_IDS, SEED_RECIPE_IDS } from '../seed/initialData'
 
 let db: MealMatrixDB
@@ -98,5 +110,26 @@ describe('Rezept-Import', () => {
     expect(plan.imagesAdded).toBe(1)
     expect((await db.recipes.get(existing!.id))!.imageUrl).toBe('https://quelle.example/bild.jpg')
     expect(await db.recipes.get('andere-id')).toBeUndefined()
+  })
+})
+
+describe('Einkaufsliste – berechnete Einträge bearbeiten', () => {
+  it('behält Bearbeitungen beim Abhaken und Zurücksetzen der Häkchen', async () => {
+    await editShoppingItem('karotte|g', { name: 'Möhren', amount: 1, unit: 'kg' }, db)
+    await setShoppingChecked('karotte|g', true, db)
+    expect(await db.shoppingChecks.get('karotte|g')).toMatchObject({ checked: true, name: 'Möhren', amount: 1, unit: 'kg' })
+    await clearShoppingChecks(['karotte|g'], db)
+    expect(await db.shoppingChecks.get('karotte|g')).toMatchObject({ checked: false, name: 'Möhren', amount: 1 })
+  })
+
+  it('entfernt Einträge, holt sie zurück und verwirft Bearbeitungen', async () => {
+    await editShoppingItem('zwiebel|stk', { name: 'Zwiebel', amount: 5, unit: 'Stk' }, db)
+    await setShoppingItemRemoved('zwiebel|stk', true, db)
+    expect((await db.shoppingChecks.get('zwiebel|stk'))!.removed).toBe(true)
+    await setShoppingItemRemoved('zwiebel|stk', false, db)
+    expect((await db.shoppingChecks.get('zwiebel|stk'))!.removed).toBeUndefined()
+    const reset = await resetShoppingItem('zwiebel|stk', db)
+    expect(reset).not.toHaveProperty('amount')
+    expect(reset).not.toHaveProperty('name')
   })
 })

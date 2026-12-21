@@ -10,13 +10,25 @@ export interface ShoppingListItem {
   category: ShoppingCategory
   /** Rezeptnamen, aus denen der Bedarf stammt. */
   sources: string[]
+  /** Berechnete Werte vor einer Bearbeitung von Hand – gesetzt, wenn der Eintrag angepasst wurde. */
+  original?: { name: string; amount: number; unit: string }
 }
 
-/** Persistierter Abhak-Status eines Einkaufslisten-Eintrags (wird synchronisiert). */
+/**
+ * Persistierter Zustand eines berechneten Einkaufslisten-Eintrags (wird synchronisiert):
+ * Abhak-Status und optionale Bearbeitungen von Hand.
+ */
 export interface ShoppingCheck extends SyncMeta {
   /** = ShoppingListItem.key */
   id: ID
   checked: boolean
+  /** Von Hand geänderter Name (überschreibt den berechneten). */
+  name?: string
+  /** Von Hand geänderte Menge (überschreibt die berechnete, zusammen mit `unit`). */
+  amount?: number
+  unit?: string
+  /** Von Hand von der Liste genommen (z. B. schon zu Hause). */
+  removed?: boolean
 }
 
 /**
@@ -27,6 +39,10 @@ export interface ShoppingExtra extends SyncMeta {
   id: ID
   /** Freitext; bei Fotos optionale Beschriftung. */
   text: string
+  /** Optionale Menge, z. B. 2 (Zitronen) oder 500 (g Hack). */
+  amount?: number
+  /** Einheit zur Menge, z. B. „g“, „Stk“, „Pck“; leer = Stück ohne Einheit. */
+  unit?: string
   /** Foto als `data:image/jpeg`-URL (verkleinert). */
   photo?: string
   checked: boolean
