@@ -19,7 +19,7 @@ const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
 interface Props {
   route: Route
   features: FeatureFlags
-  onNavigate: (r: Route) => void
+  onNavigate: (r: Route, ...params: string[]) => void
   children: ReactNode
 }
 
@@ -51,7 +51,7 @@ export function AppShell({ route, features, onNavigate, children }: Props) {
             <BrandMark className="size-9 shrink-0 drop-shadow-sm" title="" />
             <h1 className="font-display text-xl font-black uppercase tracking-[0.06em]">Bauküche</h1>
           </button>
-          <StatusBadge onClick={() => onNavigate('settings')} />
+          <StatusBadge onClick={() => onNavigate('settings', 'sync')} />
         </div>
       </header>
       <main className="flex-1 px-4 pb-24 pt-4">{children}</main>

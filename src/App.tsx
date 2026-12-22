@@ -46,13 +46,13 @@ export default function App() {
   }
 
   return (
-    <AppShell route={route} features={features} onNavigate={(r) => navigate(r)}>
+    <AppShell route={route} features={features} onNavigate={navigate}>
       {route === 'build' && <BuilderPage params={params} />}
       {route === 'vault' && <PrepVault params={params} />}
       {route === 'recipes' && <RecipesPage params={params} />}
       {route === 'planner' && <WeekPlanner params={params} />}
       {route === 'shopping' && <ShoppingList params={params} />}
-      {route === 'settings' && <SettingsPage />}
+      {route === 'settings' && <SettingsPage params={params} />}
       <PwaUpdatePrompt />
       {features.household && <PersonPrompt />}
     </AppShell>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { db } from '../../db'
+import { db, setFeature } from '../../db'
 import { loadSyncConfig } from '../../db/syncEngine'
 import { getDefaultServings } from '../../db/preferences'
 import { SettingsPage } from './SettingsPage'
@@ -17,7 +17,7 @@ afterEach(async () => {
 
 describe('SettingsPage', () => {
   it('zeigt den Local-Modus und speichert eine Sync-Konfiguration', async () => {
-    render(<SettingsPage />)
+    render(<SettingsPage params={['sync']} />)
     expect(await screen.findByText('Lokal (nur dieses Gerät)')).toBeTruthy()
 
     fireEvent.change(screen.getByPlaceholderText('https://xyz.supabase.co'), { target: { value: 'https://demo.supabase.co' } })
@@ -39,7 +39,7 @@ describe('Zugang teilen', () => {
 
   it('erzeugt einen Code und importiert ihn mit Rückfrage vorm Überschreiben', async () => {
     const { encodeShareCode } = await import('../../lib/shareCode')
-    render(<SettingsPage />)
+    render(<SettingsPage params={['sync']} />)
     await screen.findByText('Lokal (nur dieses Gerät)')
     expect(code()).toBe('')
 
@@ -66,7 +66,7 @@ describe('Zugang teilen', () => {
   })
 
   it('meldet ungültige Codes', async () => {
-    render(<SettingsPage />)
+    render(<SettingsPage params={['sync']} />)
     await screen.findByText('Lokal (nur dieses Gerät)')
     fireEvent.change(screen.getByPlaceholderText('BAUKUECHE1:…'), { target: { value: 'quatsch' } })
     fireEvent.click(screen.getByRole('button', { name: 'Importieren' }))
@@ -76,11 +76,35 @@ describe('Zugang teilen', () => {
 
 describe('Standard-Portionen', () => {
   it('stellt einen gemeinsamen Wert für alle Bereiche ein', async () => {
-    render(<SettingsPage />)
+    render(<SettingsPage params={['meals']} />)
     const output = await screen.findByRole('status', { name: 'Standard-Portionen' })
     expect(output.textContent).toBe('2')
     fireEvent.click(screen.getByRole('button', { name: 'Mehr Portionen' }))
     await waitFor(async () => expect(await getDefaultServings()).toBe(3))
     await waitFor(() => expect(screen.getByRole('status', { name: 'Standard-Portionen' }).textContent).toBe('3'))
+  })
+})
+
+describe('Übersicht', () => {
+  it('verlinkt jeden Bereich und zeigt den aktuellen Stand statt der Einstellungen selbst', async () => {
+    render(<SettingsPage />)
+    expect(await screen.findByText(/^2 Portionen · /)).toBeTruthy()
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      '#/settings/features',
+      '#/settings/meals',
+      '#/settings/household',
+      '#/settings/sync',
+      '#/settings/backup',
+      '#/settings/app',
+    ])
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it('lässt ausgeschaltete Bereiche weg und zählt sie', async () => {
+    await setFeature('syncSetup', false)
+    render(<SettingsPage params={['sync']} />)
+    // Der ausgeblendete Bereich fällt auf die Übersicht zurück
+    expect(await screen.findByText(/^1 von \d+ ausgeschaltet$/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Geräte verbinden/ })).toBeNull()
   })
 })
