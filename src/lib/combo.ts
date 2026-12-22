@@ -495,7 +495,7 @@ export function batchSplit(picks: ComboPicks, catalog: Catalog): BatchDay[] {
  * und die mit dem besten Match genommen – so bleibt es überraschend, ohne
  * dass Unpassendes (z. B. Joghurt-Dip auf Curry) herauskommt. Der Finish-Slot
  * bleibt in etwa jedem fünften Fall leer. Optional wird eine Wiederholung der
- * aktuellen Kombi vermieden.
+ * aktuellen Kombi vermieden – außer der Katalog gibt keine andere her.
  */
 export function randomPicks(
   catalog: Catalog,
@@ -516,5 +516,5 @@ export function randomPicks(
     const score = matchForPicks(picks, catalog, spice).score
     if (!best || score > best.score) best = { picks, score }
   }
-  return best?.picks ?? {}
+  return best?.picks ?? avoid ?? {}
 }

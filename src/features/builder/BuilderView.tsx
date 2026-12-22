@@ -7,13 +7,12 @@ import { Button } from '../../components/ui/Button'
 import { chipClass } from '../../components/ui/Chip'
 import { Field, TextInput } from '../../components/ui/Field'
 import { Sheet } from '../../components/ui/Sheet'
-import { DIET_FILTER_LABELS, FOCUS_LABELS, FORMAT_LABELS, MEAL_SLOT_LABELS, SLOTS, type Focus, type Slot } from '../../types'
+import { DIET_FILTER_LABELS, FOCUS_LABELS, FORMAT_LABELS, MEAL_SLOT_LABELS, SLOT_LABELS, SLOTS, type Focus, type Slot } from '../../types'
 import {
   batchSplit,
   blocksForSlot,
   catalogForDiet,
   comboDiet,
-  fitsDiet,
   comboCost,
   comboNutrition,
   flavorMatch,
@@ -43,7 +42,7 @@ import type { ComboDraft } from './useComboDraft'
 import { shareCombo } from './share'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 import { useFeatures } from '../settings/useFeatures'
-import { blockInPantry, catalogFromStock, comboCoverage } from '../../lib/pantry'
+import { blockInPantry, catalogFromStock, comboCoverage, rollPool } from '../../lib/pantry'
 import { usePantryIndex } from '../pantry/usePantryIndex'
 import { StockPercent } from '../pantry/StockPercent'
 
@@ -67,14 +66,22 @@ export function BuilderView({ draft, setDraft }: Props) {
   const [batchOpen, setBatchOpen] = useState(false)
   const [planning, setPlanning] = useState(false)
   const [notice, setNotice] = useState<{ text: string; link?: { label: string; go: () => void } } | null>(null)
+  /** Hinweis unter „Zufallsteller“, wenn Schalter und Vorrat nicht alles hergeben. */
+  const [rollHint, setRollHint] = useState<(Pick<ComboDraft, 'picks' | 'diet' | 'fromStock'> & { text: string }) | null>(null)
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [], [])
   const blockRecipes = useBlockRecipes()
   const pantry = usePantryIndex()
   const inStock = useMemo(() => new Set(C.filter((b) => blockInPantry(b, pantry)).map((b) => b.id)), [C, pantry])
-  // „Aus Vorrat“: je Slot nur Vorhandenes (Slots ohne Treffer bleiben vollständig)
-  const pool = useMemo(() => (draft.fromStock ? catalogFromStock(C, pantry) : C), [C, pantry, draft.fromStock])
-
   const diet = draft.diet ?? 'all'
+  // Erst Ernährung, dann „Aus Vorrat“: je Slot nur Vorhandenes (Slots ohne Treffer bleiben vollständig)
+  const pool = useMemo(() => {
+    const allowed = catalogForDiet(C, diet)
+    return draft.fromStock ? catalogFromStock(allowed, pantry) : allowed
+  }, [C, pantry, diet, draft.fromStock])
+
+  // Hinweis nur zeigen, solange Teller und Schalter noch dem Wurf entsprechen
+  const hint = rollHint && rollHint.picks === draft.picks && rollHint.diet === draft.diet && rollHint.fromStock === draft.fromStock ? rollHint.text : null
+
   const blocks = pickedBlocks(draft.picks, C)
   const stockShare = comboCoverage(blocks, pantry)
   const plateDiet = blocks.length ? comboDiet(blocks) : 'all'
@@ -88,7 +95,7 @@ export function BuilderView({ draft, setDraft }: Props) {
 
   const cards = (slot: Slot): CarouselCard[] => {
     // Gewählter Baustein bleibt sichtbar, auch wenn er nicht zum Filter passt (z. B. aus dem Rezeptbuch).
-    const visible = blocksForSlot(C, slot).filter((b) => (fitsDiet(b, diet) && pool.includes(b)) || b.id === draft.picks[slot])
+    const visible = blocksForSlot(C, slot).filter((b) => pool.includes(b) || b.id === draft.picks[slot])
     // Vorhandenes zuerst, innerhalb davon nach Fokus
     const byFocus = rankForFocus(visible, draft.focus)
     const ranked = [...byFocus].sort((a, b) => Number(inStock.has(b.id)) - Number(inStock.has(a.id)))
@@ -113,7 +120,16 @@ export function BuilderView({ draft, setDraft }: Props) {
 
   const roll = () => {
     haptic()
-    setDraft((d) => ({ ...d, picks: randomPicks(catalogForDiet(d.fromStock ? catalogFromStock(C, pantry) : C, d.diet ?? 'all'), d.spice, { avoid: d.picks }), savedId: undefined, savedName: undefined }))
+    const { catalog, missingSlots } = rollPool(C, { diet, stock: draft.fromStock ? pantry : undefined })
+    const picks = randomPicks(catalog, draft.spice, { avoid: draft.picks })
+    const unchanged = SLOTS.every((s) => picks[s] === draft.picks[s])
+    // Unveränderter Teller behält Name und Verknüpfung zum Rezeptbuch
+    if (!unchanged) setDraft({ picks, savedId: undefined, savedName: undefined })
+    const hints = [
+      unchanged && 'Mit deinen Filtern kam wieder derselbe Teller heraus.',
+      missingSlots.length > 0 && `Nicht im Vorrat: ${missingSlots.map((s) => SLOT_LABELS[s]).join(', ')} – dort frei gewürfelt.`,
+    ].filter(Boolean)
+    setRollHint(hints.length ? { text: hints.join(' '), picks: unchanged ? draft.picks : picks, diet: draft.diet, fromStock: draft.fromStock } : null)
     setNotice(null)
   }
 
@@ -159,6 +175,7 @@ export function BuilderView({ draft, setDraft }: Props) {
             >
               <Dices className="size-5" aria-hidden /> Zufallsteller
             </button>
+            {hint && <p role="status" className="text-sm text-olive-700">{hint}</p>}
             {match.warnings.length > 0 && (
               <ul className="mt-1 w-full space-y-1.5 text-left text-sm">
                 {match.warnings.map((w) => (
