@@ -1,6 +1,7 @@
 import type { ID, ISODate, SyncMeta } from './common'
 
 export const PREP_CATEGORIES = [
+  'Kochbasen',
   'Saucen & Basen',
   'Proteine',
   'Gemüse',

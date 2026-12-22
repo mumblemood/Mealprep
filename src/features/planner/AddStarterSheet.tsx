@@ -26,7 +26,7 @@ export function AddStarterSheet({ meal, mainName, recipes, allMeals, onClose }: 
   const [creating, setCreating] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const lastPlanned = useMemo(() => lastPlannedDates(allMeals), [allMeals])
-  const pool = useMemo(() => recipes.filter((r) => r.id !== meal.recipeId && r.kind !== 'component'), [recipes, meal.recipeId])
+  const pool = useMemo(() => recipes.filter((r) => r.id !== meal.recipeId && r.kind !== 'component' && r.kind !== 'base'), [recipes, meal.recipeId])
 
   const add = async (starter: { recipeId: string } | { custom: string }) => {
     try {

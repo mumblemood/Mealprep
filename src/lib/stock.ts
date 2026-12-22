@@ -17,6 +17,7 @@ import { getExpiryInfo, type ShelfInfo } from './prepStatus'
  * Bewusst vorsichtig; bei Produkten mit MHD lieber das Datum übernehmen.
  */
 const SHELF_LIFE_DEFAULTS: Record<PrepCategory, Record<StorageLocation, number>> = {
+  Kochbasen: { freezer: 90, fridge: 4, pantry: 2 },
   'Saucen & Basen': { freezer: 90, fridge: 4, pantry: 2 },
   Proteine: { freezer: 90, fridge: 3, pantry: 1 },
   Gemüse: { freezer: 270, fridge: 7, pantry: 5 },

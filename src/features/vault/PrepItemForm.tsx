@@ -43,8 +43,8 @@ export function PrepItemForm({ initial, isNew, compartments, recipes = [], onDon
   const [location, setLocation] = useState<StorageLocation>('freezer')
   const [compartment, setCompartment] = useState('')
   const kind = item.kind ?? 'prep'
-  // Baustein-Rezepte zuerst; ein bereits gewähltes Gericht bleibt wählbar.
-  const recipeOptions = recipes.filter((r) => recipeKind(r) === 'component' || r.id === item.recipeId)
+  // Baustein- und Kochbasis-Rezepte; ein bereits gewähltes Gericht bleibt wählbar.
+  const recipeOptions = recipes.filter((r) => recipeKind(r) === 'component' || recipeKind(r) === 'base' || r.id === item.recipeId)
   const valid = item.name.trim() !== '' && item.shelfLifeDays > 0 && quantity >= 0
 
   const submit = async (e: FormEvent) => {
@@ -126,7 +126,7 @@ export function PrepItemForm({ initial, isNew, compartments, recipes = [], onDon
       {kind === 'prep' && (
         <Field label="Rezept zum Selbermachen" className="col-span-2">
           <Select value={item.recipeId ?? ''} onChange={(e) => set('recipeId', e.target.value || undefined)}>
-            <option value="">Automatisch (passendes Baustein-Rezept)</option>
+            <option value="">Automatisch (gleichnamiges Rezept)</option>
             {recipeOptions.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}

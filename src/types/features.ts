@@ -47,7 +47,7 @@ export const FEATURES: readonly FeatureDef[] = [
   { key: 'fridgeRadar', group: 'builder', parent: 'builder', label: 'Kühlschrank-Radar', hint: 'Im Vorrat unter „Kühlschrank“: Teller aus dem, was da ist' },
   { key: 'comboBook', group: 'builder', parent: 'builder', label: 'Rezeptbuch', hint: 'Reiter „Rezeptbuch“ und Kombis speichern' },
   { key: 'effects', group: 'builder', parent: 'builder', label: 'Verspielte Effekte', hint: 'Konfetti und Match-Anzeige' },
-  { key: 'componentRecipes', group: 'recipes', label: 'Bausteine als Rezepttyp', hint: 'Eigene Liste für Vorkoch-Bausteine. Aus: alles in einer Liste' },
+  { key: 'componentRecipes', group: 'recipes', label: 'Bausteine und Kochbasen', hint: 'Eigene Listen für Bausteine und Kochbasen. Aus: alles in einer Liste' },
   { key: 'platters', group: 'recipes', label: 'Tafeln', hint: 'Raclette, Fondue, Tapas als eigener Rezepttyp' },
   { key: 'cookTimeline', group: 'cooking', label: 'Koch-Modus mit Zeitstrahl', hint: 'Parallele Spuren und Zeitleiste. Aus: Schritte nacheinander' },
   { key: 'vault', group: 'vault', label: 'Vorrat', hint: 'Vorrat-Tab und Abgleich mit der Einkaufsliste' },

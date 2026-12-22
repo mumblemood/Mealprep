@@ -30,7 +30,7 @@ export function featureParent(key: FeatureKey): FeatureKey | undefined {
 
 /** Rezepttypen, die als eigener Umschalter in der Rezeptliste erscheinen. */
 export function visibleRecipeKinds(f: Pick<FeatureFlags, 'componentRecipes' | 'platters'>): RecipeKind[] {
-  return ['dish', ...(f.componentRecipes ? (['component'] as const) : []), ...(f.platters ? (['platter'] as const) : [])]
+  return ['dish', ...(f.componentRecipes ? (['component', 'base'] as const) : []), ...(f.platters ? (['platter'] as const) : [])]
 }
 
 /**
@@ -41,7 +41,7 @@ export function listedKinds(kind: RecipeKind, f: Pick<FeatureFlags, 'componentRe
   const visible = visibleRecipeKinds(f)
   if (!visible.includes(kind)) kind = 'dish'
   if (kind !== 'dish') return [kind]
-  return ['dish', ...(['component', 'platter'] as const).filter((k) => !visible.includes(k))]
+  return ['dish', ...(['component', 'base', 'platter'] as const).filter((k) => !visible.includes(k))]
 }
 
 /** Startseite: die Bauküche, wenn sie an ist, sonst der Planer. */

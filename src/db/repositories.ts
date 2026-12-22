@@ -23,6 +23,7 @@ import { getPersonName, myFavoriteIds, setDeviceFavorite, setMyFavorite, withFav
 import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
 import { withVegetarianTag } from '../lib/recipeTags'
 import { absorbBaukastenOriginals } from './baukastenMerge'
+import { linkCookingBases } from './cookingBases'
 
 /** Nur nicht gelöschte Einträge (Soft-Delete für den Sync). */
 export const isActive = (row: { deletedAt?: string }) => !row.deletedAt
@@ -329,6 +330,8 @@ export async function importRecipes(
   })
   // Importierte Cookwell-Originale nehmen ihr Baukasten-Rezept sofort auf.
   await absorbBaukastenOriginals(db)
+  // Gerichte aus der Datei mit ihren Kochbasen (Geschmackswürfel, Pasten) verknüpfen.
+  await linkCookingBases(db, new Set(result.save.map((r) => r.id)))
   return result
 }
 

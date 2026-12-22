@@ -1,4 +1,5 @@
 import { absorbBaukastenOriginals } from './baukastenMerge'
+import { sortCookingBasesIfNeeded } from './cookingBases'
 import type { MealMatrixDB } from './database'
 import { ensureMembership } from './members'
 import {
@@ -22,6 +23,7 @@ const STEPS: readonly (readonly [name: string, run: (db: MealMatrixDB) => Promis
   ['Rezepttypen', classifyRecipeKindsIfNeeded],
   ['Quellen', tagVegetarianAndSourcesIfNeeded],
   ['Baukasten-Originale', absorbBaukastenOriginals],
+  ['Kochbasen', sortCookingBasesIfNeeded],
   ['Haushalt', ensureMembership],
 ]
 

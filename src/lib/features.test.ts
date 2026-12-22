@@ -24,13 +24,13 @@ describe('Funktionsschalter', () => {
   })
 
   it('legt ausgeblendete Rezepttypen zu den Gerichten', () => {
-    expect(visibleRecipeKinds(DEFAULT_FEATURES)).toEqual(['dish', 'component', 'platter'])
+    expect(visibleRecipeKinds(DEFAULT_FEATURES)).toEqual(['dish', 'component', 'base', 'platter'])
     expect(listedKinds('dish', DEFAULT_FEATURES)).toEqual(['dish'])
     const noPlatter = off('platters')
-    expect(visibleRecipeKinds(noPlatter)).toEqual(['dish', 'component'])
+    expect(visibleRecipeKinds(noPlatter)).toEqual(['dish', 'component', 'base'])
     expect(listedKinds('dish', noPlatter)).toEqual(['dish', 'platter'])
     expect(listedKinds('platter', noPlatter)).toEqual(['dish', 'platter'])
-    expect(listedKinds('component', off('componentRecipes', 'platters'))).toEqual(['dish', 'component', 'platter'])
+    expect(listedKinds('component', off('componentRecipes', 'platters'))).toEqual(['dish', 'component', 'base', 'platter'])
   })
 
   it('wählt Startseite und sperrt ausgeschaltete Routen', () => {

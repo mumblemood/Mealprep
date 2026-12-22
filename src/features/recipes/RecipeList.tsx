@@ -20,7 +20,7 @@ import {
   type Facet,
 } from '../../lib/recipeFilter'
 import { cuisinesOf, tagDef } from '../../lib/recipeTags'
-import { SORT_LABELS, recipeKind, type SortMode } from '../../lib/recipeKind'
+import { SORT_LABELS, matchesKinds, type SortMode } from '../../lib/recipeKind'
 import type { RecipeKind } from '../../types'
 import { AddRecipeSheet } from './AddRecipeSheet'
 import { DietBadge } from './DietBadge'
@@ -44,8 +44,12 @@ const PAGE = 60
 const KIND_NOUNS: Record<RecipeKind, [string, string]> = {
   dish: ['Gericht', 'Gerichte'],
   component: ['Baustein', 'Bausteine'],
+  base: ['Kochbasis', 'Kochbasen'],
   platter: ['Tafel', 'Tafeln'],
 }
+
+/** Vier Typen passen am Handy nicht nebeneinander. */
+const KIND_GRID: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-4' }
 
 export function RecipeList() {
   const quickRow = useDragScroll<HTMLDivElement>()
@@ -76,10 +80,13 @@ export function RecipeList() {
   )
   const facets = useMemo(() => buildFacets(all), [all])
   const kindTotals = useMemo(() => {
-    const n: Record<RecipeKind, number> = { dish: 0, component: 0, platter: 0 }
-    for (const r of all) n[recipeKind(r)]++
+    const n: Record<RecipeKind, number> = { dish: 0, component: 0, base: 0, platter: 0 }
+    for (const k of Object.keys(n) as RecipeKind[]) {
+      const listed = listedKinds(k, { componentRecipes, platters })
+      n[k] = all.filter((r) => matchesKinds(r, listed)).length
+    }
     return n
-  }, [all])
+  }, [all, componentRecipes, platters])
   const totals = useMemo(() => filterRecipes(all, facets, [], '', ctx, { kind: kinds }).counts, [all, facets, ctx, kinds])
   const { recipes: visible, counts } = useMemo(
     () => filterRecipes(all, facets, active, query, ctx, { kind: kinds, sort, seed }),
@@ -201,11 +208,12 @@ export function RecipeList() {
       )}
 
       {kindOptions.length > 1 && (
-        <div role="group" aria-label="Rezepttyp" className="mb-3 grid gap-1 rounded-2xl bg-chalk-200 p-1" style={{ gridTemplateColumns: `repeat(${kindOptions.length}, minmax(0, 1fr))` }}>
+        <div role="group" aria-label="Rezepttyp" className={`mb-3 grid gap-1 rounded-2xl bg-chalk-200 p-1 ${KIND_GRID[kindOptions.length] ?? ''}`}>
           {(
             [
               ['dish', '🍽️', 'Gerichte'],
               ['component', '🧱', 'Bausteine'],
+              ['base', '🫙', 'Kochbasen'],
               ['platter', '🫕', 'Tafeln'],
             ] as const
           ).filter(([k]) => kindOptions.includes(k)).map(([k, emoji, label]) => (
@@ -222,7 +230,7 @@ export function RecipeList() {
               }`}
             >
               <span aria-hidden>{emoji}</span> {label}
-              <span className="text-xs tabular-nums text-olive-500">{listedKinds(k, { componentRecipes, platters }).reduce((n, x) => n + kindTotals[x], 0)}</span>
+              <span className="text-xs tabular-nums text-olive-500">{kindTotals[k]}</span>
             </button>
           ))}
         </div>

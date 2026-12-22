@@ -23,7 +23,7 @@ function load(): Stored {
     return {
       query: typeof v.query === 'string' ? v.query : '',
       active: Array.isArray(v.active) ? v.active.filter((k): k is string => typeof k === 'string') : [],
-      kind: v.kind === 'component' || v.kind === 'platter' ? v.kind : 'dish',
+      kind: v.kind === 'component' || v.kind === 'base' || v.kind === 'platter' ? v.kind : 'dish',
       sort: v.sort === 'az' || v.sort === 'time' || v.sort === 'stock' ? v.sort : 'random',
       seed: typeof v.seed === 'number' ? v.seed : fallback.seed,
     }

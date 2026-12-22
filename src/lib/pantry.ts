@@ -45,6 +45,17 @@ const NOISE = new Set([
 /** Rest eines zusammengesetzten Worts, der nur das Stück benennt („Hähnchen|brust“). */
 const CUTS = new Set(['brust', 'brustfilet', 'filet', 'filets', 'schenkel', 'keule', 'keulen', 'fleisch', 'stucke', 'wurfel', 'streifen', 'flocken'])
 
+/** Wörter, die nur die Form nennen: „Curry-Würfel“ ist kein beliebiger Würfel. */
+const FORMS = new Set(['wurfel', 'paste', 'gewurzpaste', 'mischung', 'gewurzmischung'])
+
+/** Bezeichnung plus Form („curry wurfel“), wenn ein Name aus getrennten Wörtern auf eine Form endet. */
+function formPhrase(name: string): { qualifier: string; form: string } | undefined {
+  const all = words(name)
+  const form = all.at(-1)
+  const qualifier = all.at(-2)
+  return form && qualifier && FORMS.has(form) ? { qualifier, form } : undefined
+}
+
 /** Passt ein Wort aus dem Vorrat zu einem Wort der Zutat (in beide Richtungen, auch als Wortende)? */
 function wordMatches(have: string, need: string): boolean {
   const h = stem(have)
@@ -63,6 +74,8 @@ function wordMatches(have: string, need: string): boolean {
 export interface PantryIndex {
   /** Je vorhandenem Lebensmittel sein Kopfwort (letztes aussagekräftiges Wort). */
   heads: string[]
+  /** Lebensmittel, deren Name auf eine Form endet, als „bezeichnung form“ („mirepoix wurfel“). */
+  phrases: ReadonlySet<string>
   /** Baukasten-Basen mit Bestand (PrepItem-IDs). */
   stockedPrepIds: ReadonlySet<string>
   /** Schlüssel der Gewürze im Regal (zählen nie mit). */
@@ -92,12 +105,19 @@ export function buildPantryIndex({
   spices?: readonly string[]
 }): PantryIndex {
   const heads = new Set<string>()
+  const phrases = new Set<string>()
   for (const n of names) {
+    const p = formPhrase(n)
+    if (p) {
+      phrases.add(`${p.qualifier} ${p.form}`)
+      continue
+    }
     const h = headWord(n)
     if (h) heads.add(h)
   }
   return {
     heads: [...heads],
+    phrases,
     stockedPrepIds: new Set(stockedPrepIds),
     spiceKeys: new Set([...COMMON_SPICES, ...spices].map(spiceKey)),
   }
@@ -105,6 +125,12 @@ export function buildPantryIndex({
 
 /** Ist ein Name (Zutat, Baustein-Stichwort) im Vorrat? */
 export function inPantry(name: string, index: PantryIndex): boolean {
+  const phrase = formPhrase(name)
+  if (phrase) {
+    if (index.phrases.has(`${phrase.qualifier} ${phrase.form}`)) return true
+    // „Miso“ im Vorrat reicht für „Miso-Paste“, ein Kürbis aber nicht für „Kürbis-Würfel“.
+    return phrase.form !== 'wurfel' && index.heads.some((h) => wordMatches(h, phrase.qualifier))
+  }
   const need = words(name)
   return need.some((w) => index.heads.some((h) => wordMatches(h, w)))
 }
@@ -152,7 +178,9 @@ export function recipeCoverage(recipe: Pick<Recipe, 'ingredients'>, index: Pantr
   for (const ing of recipe.ingredients) {
     if (isStaple(ing, index)) continue
     total++
-    if ((ing.coveredByPrepBaseId && index.stockedPrepIds.has(ing.coveredByPrepBaseId)) || inPantry(ing.name, index)) have++
+    if (ing.coveredByPrepBaseId && index.stockedPrepIds.has(ing.coveredByPrepBaseId)) have++
+    // Verknüpfte Würfel und Pasten zählen nur über ihren eigenen Vorratseintrag.
+    else if (!(ing.coveredByPrepBaseId && formPhrase(ing.name)) && inPantry(ing.name, index)) have++
   }
   return coverage(have, total)
 }
