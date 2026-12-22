@@ -41,7 +41,7 @@ export function AddStarterSheet({ meal, mainName, recipes, allMeals, onClose }: 
     <Sheet title="Vorspeise hinzufügen" onClose={onClose}>
       <div className="space-y-3">
         <p className="text-sm text-stone-600">
-          Vor <span className="font-medium text-stone-800">{mainName}</span> · {meal.servings} Port. Die Zutatenmengen beider Gerichte werden automatisch verkleinert.
+          Vor <span className="font-medium text-stone-800">{mainName}</span> · {meal.servings} Port. Wie stark die Zutatenmengen beider Gerichte verkleinert werden, stellst du unter Optionen › Essen & Planer ein.
         </p>
         {error && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
         {creating !== null ? (

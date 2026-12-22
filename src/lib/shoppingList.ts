@@ -1,4 +1,4 @@
-import { SHOPPING_CATEGORIES, type Ingredient, type PlannedMeal, type PrepItem, type Recipe, type ShoppingCategory, type ShoppingListItem } from '../types'
+import { SHOPPING_CATEGORIES, type CourseShares, type Ingredient, type PlannedMeal, type PrepItem, type Recipe, type ShoppingCategory, type ShoppingListItem } from '../types'
 import { allocatePrep, coveredBaseIds } from './planning'
 import type { Catalog } from './combo'
 import { comboShoppingList } from './comboShopping'
@@ -58,6 +58,8 @@ interface BuildInput {
   allMeals?: PlannedMeal[]
   /** Baustein-Katalog der Bauküche – nötig für eingeplante Baukasten-Teller. */
   catalog?: Catalog
+  /** Mengen-Anteile des Haushalts für Vor- und Hauptspeise. */
+  courseShares?: CourseShares
 }
 
 /**
@@ -73,10 +75,10 @@ interface BuildInput {
  * 6. gruppiert nach Supermarkt-Kategorie.
  * Bereits gekochte Mahlzeiten werden ignoriert.
  */
-export function buildShoppingList({ meals, recipes, prepItems, from, to, today, allMeals, catalog = [] }: BuildInput): ShoppingListResult {
+export function buildShoppingList({ meals, recipes, prepItems, from, to, today, allMeals, catalog = [], courseShares }: BuildInput): ShoppingListResult {
   const inRange = meals.filter((m) => m.onShoppingList && !m.deletedAt && !m.cookedAt && m.date >= from && m.date <= to)
-  const allocations = allocatePrep(allMeals ?? meals, recipes, prepItems, today)
-  const shares = portionShares(allMeals ?? meals, recipes)
+  const allocations = allocatePrep(allMeals ?? meals, recipes, prepItems, today, courseShares)
+  const shares = portionShares(allMeals ?? meals, recipes, courseShares)
   const merged = new Map<string, ShoppingListItem>()
   const coveredByPrep: CoveredByPrep[] = []
 

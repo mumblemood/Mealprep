@@ -1,4 +1,4 @@
-import { MEAL_SLOTS, type ISODate, type PlannedMeal, type PrepItem, type Recipe } from '../types'
+import { MEAL_SLOTS, type CourseShares, type ISODate, type PlannedMeal, type PrepItem, type Recipe } from '../types'
 import { portionShares } from './starters'
 
 export interface PrepAllocation {
@@ -27,10 +27,11 @@ export function allocatePrep(
   recipes: ReadonlyMap<string, Recipe>,
   stock: ReadonlyMap<string, Pick<PrepItem, 'portionsAvailable'>>,
   today: ISODate,
+  courseShares?: CourseShares,
 ): Map<string, PrepAllocation[]> {
   const remaining = new Map([...stock].map(([id, p]) => [id, p.portionsAvailable]))
   const result = new Map<string, PrepAllocation[]>()
-  const shares = portionShares(meals, recipes)
+  const shares = portionShares(meals, recipes, courseShares)
   const relevant = meals.filter((m) => m.usePrepBase && !m.cookedAt && !m.deletedAt).sort(compareMeals)
   for (const meal of relevant) {
     const recipe = recipes.get(meal.recipeId)

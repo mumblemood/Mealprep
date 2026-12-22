@@ -1,4 +1,4 @@
-import type { Course, PlannedMeal, Recipe } from '../types'
+import type { Course, CourseShares, PlannedMeal, Recipe } from '../types'
 import { recipeKind } from './recipeKind'
 
 // ---------- Gang eines Rezepts ----------
@@ -75,14 +75,23 @@ export function groupStarters<M extends SlotMeal>(meals: readonly M[]): MealWith
 
 // ---------- Mengen bei Vor- und Hauptspeise ----------
 
-/** Anteil der üblichen Menge, wenn eine Vorspeise zur Hauptspeise dazukommt. */
-export const COURSE_SHARES = {
+/** Standard-Anteile der üblichen Menge, wenn eine Vorspeise zur Hauptspeise dazukommt (je Haushalt einstellbar). */
+export const DEFAULT_COURSE_SHARES: CourseShares = {
   main: 0.75,
   /** Rezept, das als Vorspeise erkannt ist – die Portion ist schon klein. */
   starter: 0.75,
   /** Normales Gericht, das als Vorspeise dient. */
   dishAsStarter: 0.25,
-} as const
+}
+
+/** Gespeicherte Anteile mit Standardwerten auffüllen; ungültige Werte werden ignoriert. */
+export function resolveCourseShares(stored: Partial<CourseShares> | undefined): CourseShares {
+  const pick = (key: keyof CourseShares) => {
+    const v = stored?.[key]
+    return typeof v === 'number' && v > 0 && v <= 1 ? v : DEFAULT_COURSE_SHARES[key]
+  }
+  return { main: pick('main'), starter: pick('starter'), dishAsStarter: pick('dishAsStarter') }
+}
 
 type ShareMeal = SlotMeal & Pick<PlannedMeal, 'date' | 'slot' | 'recipeId' | 'custom' | 'deletedAt'>
 
@@ -95,6 +104,7 @@ type ShareMeal = SlotMeal & Pick<PlannedMeal, 'date' | 'slot' | 'recipeId' | 'cu
 export function portionShares(
   meals: readonly ShareMeal[],
   recipes: ReadonlyMap<string, Pick<Recipe, 'course' | 'tags' | 'kind'>>,
+  courseShares: CourseShares = DEFAULT_COURSE_SHARES,
 ): Map<string, number> {
   const slots = new Map<string, ShareMeal[]>()
   for (const m of meals) {
@@ -103,14 +113,17 @@ export function portionShares(
     slots.set(key, [...(slots.get(key) ?? []), m])
   }
   const shares = new Map<string, number>()
+  const set = (id: string, share: number) => {
+    if (share !== 1) shares.set(id, share)
+  }
   for (const inSlot of slots.values())
     for (const { meal, starters } of groupStarters(inSlot)) {
       if (starters.length === 0) continue
-      if (!meal.custom) shares.set(meal.id, COURSE_SHARES.main)
+      if (!meal.custom) set(meal.id, courseShares.main)
       for (const s of starters) {
         if (s.custom) continue
         const recipe = recipes.get(s.recipeId)
-        shares.set(s.id, recipe && !isStarterCandidate(recipe) ? COURSE_SHARES.dishAsStarter : COURSE_SHARES.starter)
+        set(s.id, recipe && !isStarterCandidate(recipe) ? courseShares.dishAsStarter : courseShares.starter)
       }
     }
   return shares

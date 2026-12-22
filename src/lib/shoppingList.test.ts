@@ -49,6 +49,17 @@ describe('buildShoppingList', () => {
     expect(find(both, 'Linsen')?.amount).toBe(150)
   })
 
+  it('rechnet mit den eingestellten Anteilen des Haushalts', () => {
+    const meals = [
+      meal({ id: 'm1', recipeId: SEED_RECIPE_IDS.spaetzle, usePrepBase: true }),
+      meal({ id: 'm2', recipeId: SEED_RECIPE_IDS.soja, starterForMealId: 'm1' }),
+    ]
+    const courseShares = { main: 0.5, starter: 1, dishAsStarter: 1 }
+    const res = buildShoppingList({ meals, recipes, prepItems, from: today, to: today, today, courseShares })
+    expect(find(res, 'Sahne')?.amount).toBe(50)
+    expect(allocatePrep(meals, recipes, prepItems, today, courseShares).get('m1')?.[0]?.need).toBe(1)
+  })
+
   it('reserviert aus dem Vorrat nur die verkleinerte Menge', () => {
     const meals = [
       meal({ id: 'm1', recipeId: SEED_RECIPE_IDS.spaetzle, usePrepBase: true }),

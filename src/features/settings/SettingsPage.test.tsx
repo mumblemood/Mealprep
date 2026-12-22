@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { db, setFeature } from '../../db'
 import { loadSyncConfig } from '../../db/syncEngine'
-import { getDefaultServings } from '../../db/preferences'
+import { getCourseShares, getDefaultServings, setDefaultServings } from '../../db/preferences'
 import { SettingsPage } from './SettingsPage'
 
 beforeEach(async () => {
@@ -82,6 +82,26 @@ describe('Standard-Portionen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mehr Portionen' }))
     await waitFor(async () => expect(await getDefaultServings()).toBe(3))
     await waitFor(() => expect(screen.getByRole('status', { name: 'Standard-Portionen' }).textContent).toBe('3'))
+  })
+})
+
+describe('Mengen mit Vorspeise', () => {
+  it('stellt die Anteile für den Haushalt ein und setzt sie zurück', async () => {
+    await setDefaultServings(4)
+    render(<SettingsPage params={['meals']} />)
+    const main = await screen.findByRole('radiogroup', { name: 'Hauptspeise' })
+    const option = (group: HTMLElement, name: string) => within(group).getByRole('radio', { name }) as HTMLInputElement
+    expect(option(main, '¾').checked).toBe(true)
+    expect(option(screen.getByRole('radiogroup', { name: 'Normales Gericht als Vorspeise' }), '¼').checked).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Auf Standard zurücksetzen' })).toBeNull()
+
+    fireEvent.click(option(main, '½'))
+    await waitFor(async () => expect(await getCourseShares()).toEqual({ main: 0.5, starter: 0.75, dishAsStarter: 0.25 }))
+    expect(await getDefaultServings()).toBe(4)
+    await waitFor(() => expect(main.textContent).toContain('100 g statt 200 g'))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Auf Standard zurücksetzen' }))
+    await waitFor(async () => expect((await getCourseShares()).main).toBe(0.75))
   })
 })
 
