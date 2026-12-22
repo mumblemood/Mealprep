@@ -10,3 +10,4 @@ export { deleteCustomBlock, listCustomBlocks, saveCustomBlock } from './customBl
 export { getFeatures, setFeature } from './features'
 export { clearPantry, listPantry, setPantry, togglePantry } from './pantry'
 export { absorbBaukastenOriginals } from './baukastenMerge'
+export { startDatabase } from './startup'
