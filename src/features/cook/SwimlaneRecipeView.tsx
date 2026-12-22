@@ -5,6 +5,7 @@ import type { Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Switch } from '../../components/ui/Switch'
 import { db } from '../../db'
+import { getMealWithShare } from '../../db/starters'
 import { computeSchedule } from '../../lib/schedule'
 import { formatClock } from '../../lib/timers'
 import { navigateBack } from '../../lib/useHashRoute'
@@ -29,24 +30,28 @@ export function parseCookPresets(token: string | undefined): CookPresets {
   return presets
 }
 
-export function SwimlaneRecipePage({ recipeId, presets }: { recipeId: string; presets: CookPresets }) {
+export function SwimlaneRecipePage({ recipeId, presets, mealId }: { recipeId: string; presets: CookPresets; mealId?: string }) {
+  const planned = useLiveQuery(async () => (mealId ? await getMealWithShare(mealId) : null), [mealId])
   const recipe = useLiveQuery(() => db.recipes.get(recipeId), [recipeId])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
-  if (recipe === undefined || prepItems === undefined) return <p className="text-stone-500">Lade …</p>
+  if (recipe === undefined || prepItems === undefined || planned === undefined) return <p className="text-stone-500">Lade …</p>
   if (!recipe || recipe.deletedAt) return <p>Rezept nicht gefunden.</p>
-  return <SwimlaneRecipeView recipe={recipe} stock={new Map(prepItems.filter((p) => !p.deletedAt).map((p) => [p.id, p]))} presets={presets} />
+  return <SwimlaneRecipeView recipe={recipe} stock={new Map(prepItems.filter((p) => !p.deletedAt).map((p) => [p.id, p]))} presets={presets} mealId={mealId} servings={planned ? planned.meal.servings * planned.share : undefined} />
 }
 
 interface ViewProps {
   recipe: Recipe
   stock: Map<string, { name: string; unit: string; portionsAvailable: number }>
   presets: CookPresets
+  /** Aus dem Planer: geplante Mahlzeit und ihre (ggf. verkleinerten) Portionen. */
+  mealId?: string
+  servings?: number
 }
 
-export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
+export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = recipe.servings }: ViewProps) {
   const bases = recipe.usablePrepBases.map((b) => {
     const item = stock.get(b.prepItemId)
-    const need = b.unitsPerServing * recipe.servings
+    const need = b.unitsPerServing * servings
     return { ...b, item, need, enough: !!item && item.portionsAvailable >= need }
   })
   const allAvailable = bases.length > 0 && bases.every((b) => b.enough)
@@ -85,7 +90,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets }: ViewProps) {
   return (
     <article className="space-y-4">
       <div className="flex items-center gap-2">
-        <IconButton label="Zurück zum Rezept" onClick={() => navigateBack('recipes', recipe.id)} className="-ml-2">
+        <IconButton label="Zurück zum Rezept" onClick={() => navigateBack('recipes', recipe.id, ...(mealId ? ['meal', mealId] : []))} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
         <div className="min-w-0 flex-1">

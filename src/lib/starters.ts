@@ -73,6 +73,52 @@ export function groupStarters<M extends SlotMeal>(meals: readonly M[]): MealWith
   return top.map((meal) => ({ meal, starters: starters.get(meal.id) ?? [] }))
 }
 
+// ---------- Mengen bei Vor- und Hauptspeise ----------
+
+/** Anteil der üblichen Menge, wenn eine Vorspeise zur Hauptspeise dazukommt. */
+export const COURSE_SHARES = {
+  main: 0.75,
+  /** Rezept, das als Vorspeise erkannt ist – die Portion ist schon klein. */
+  starter: 0.75,
+  /** Normales Gericht, das als Vorspeise dient. */
+  dishAsStarter: 0.25,
+} as const
+
+type ShareMeal = SlotMeal & Pick<PlannedMeal, 'date' | 'slot' | 'recipeId' | 'custom' | 'deletedAt'>
+
+/**
+ * Mengen-Anteil je Mahlzeit (ID → Faktor), damit Vor- und Hauptspeise zusammen
+ * etwa eine normale Mahlzeit ergeben. Enthält nur Mahlzeiten mit angepasster
+ * Menge; alle anderen zählen voll. Freie Gerichte bleiben unverändert, weil ihre
+ * Mengen von Hand für die ganze Mahlzeit eingetragen sind.
+ */
+export function portionShares(
+  meals: readonly ShareMeal[],
+  recipes: ReadonlyMap<string, Pick<Recipe, 'course' | 'tags' | 'kind'>>,
+): Map<string, number> {
+  const slots = new Map<string, ShareMeal[]>()
+  for (const m of meals) {
+    if (m.deletedAt) continue
+    const key = `${m.date}|${m.slot}`
+    slots.set(key, [...(slots.get(key) ?? []), m])
+  }
+  const shares = new Map<string, number>()
+  for (const inSlot of slots.values())
+    for (const { meal, starters } of groupStarters(inSlot)) {
+      if (starters.length === 0) continue
+      if (!meal.custom) shares.set(meal.id, COURSE_SHARES.main)
+      for (const s of starters) {
+        if (s.custom) continue
+        const recipe = recipes.get(s.recipeId)
+        shares.set(s.id, recipe && !isStarterCandidate(recipe) ? COURSE_SHARES.dishAsStarter : COURSE_SHARES.starter)
+      }
+    }
+  return shares
+}
+
+/** „75 %“ */
+export const formatShare = (share: number) => `${Math.round(share * 100)} %`
+
 /**
  * Darf zu dieser Mahlzeit eine Vorspeise dazukommen? Zu jedem noch nicht
  * gekochten Eintrag – mit Rezept, ohne Rezept, Bauküche-Teller oder Baustein.

@@ -156,4 +156,6 @@ Unter jedem eingetragenen Gericht (mit oder ohne Rezept, auch Bauküche-Teller) 
 
 Die Auswahl filtert standardmäßig auf Vorspeisen (`classifyCourse`: zuerst `Recipe.course`, sonst Tags wie Salat, Suppe, Snack, Dip); der Filter ist abwählbar, um ein beliebiges Gericht als Vorspeise zu nehmen. `Recipe.course` lässt sich im Rezept-Editor setzen.
 
+**Mengen:** Gehören Vor- und Hauptspeise zusammen, verkleinert `portionShares` beide, damit sie zusammen etwa eine normale Mahlzeit ergeben: Hauptspeise 75 %, Vorspeisen-Rezept 75 % (die Portion ist schon klein), normales Gericht als Vorspeise 25 % (`COURSE_SHARES`). Der Anteil wird nur berechnet, nie gespeichert – `servings` bleibt die Personenzahl, und ohne Vorspeise gilt wieder die volle Menge. Er wirkt auf Einkaufsliste, Vorrats-Reservierung, Abbuchen beim Kochen, Rezeptansicht (`#/recipes/:id/meal/:mealId`) und Bauküche-Kochmodus. Freie Gerichte bleiben unverändert, weil ihre Mengen von Hand für die ganze Mahlzeit eingetragen sind.
+
 Alt: Am 2026-12-21 gab es kurz feste Menüs (Tabelle `menus`, `PlannedMeal.menuId`/`menuCourse`). Die Oberfläche dafür ist entfernt; Tabelle und Sync bleiben, damit keine Daten verloren gehen, und alte Menü-Einträge im Plan werden als Vorspeise unter ihrer Hauptspeise angezeigt.

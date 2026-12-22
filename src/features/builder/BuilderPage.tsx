@@ -20,10 +20,13 @@ const TABS: { id: '' | 'book'; label: string; icon: LucideIcon }[] = [
   { id: 'book', label: 'Rezeptbuch', icon: BookHeart },
 ]
 
+/** Mengen-Anteil aus dem Planer (Teller mit Vorspeise), z. B. `75` → 0,75. */
+const parseShare = (percent: string | undefined) => (/^[1-9]\d?$/.test(percent ?? '') ? Number(percent) / 100 : 1)
+
 /**
  * Bauküche-Startscreen. Routen:
  * `#/build` Baukasten · `#/build/c/<code>[/<savedId>]` Kombi laden (Teilen-Link) ·
- * `#/build/cook/<code>` Koch-Modus · `#/build/book`. Der Kühlschrank wohnt im Vorrat
+ * `#/build/cook/<code>[/<Prozent>]` Koch-Modus · `#/build/book`. Der Kühlschrank wohnt im Vorrat
  * (`#/vault/fridge`); alte Links auf `#/build/radar` führen dorthin.
  */
 export function BuilderPage({ params }: { params: string[] }) {
@@ -58,7 +61,7 @@ export function BuilderPage({ params }: { params: string[] }) {
 
   if (view === 'cook' && code) {
     const state = decodeCombo(code, catalog)
-    if (state) return <ComboCookView state={state} />
+    if (state) return <ComboCookView state={state} share={parseShare(savedId)} />
     if (!catalogReady) return null
   }
 

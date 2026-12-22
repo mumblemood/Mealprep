@@ -4,6 +4,8 @@ import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Clock, Copy, Download, Bloc
 import { LANE_LABELS, MEAL_SLOT_LABELS, type MealSlot, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { db } from '../../db'
+import { getMealWithShare } from '../../db/starters'
+import { formatShare } from '../../lib/starters'
 import { getRecipe, listRecipes, saveRecipe } from '../../db/repositories'
 import { recipesByPrepItem, sharedBaseRecipes } from '../../lib/baukasten'
 import { downloadJson, slugify } from '../../lib/download'
@@ -27,7 +29,9 @@ import { RecipeBlockMarker } from '../builder/RecipeBlockMarker'
 import { PlanRecipeSheet } from '../planner/PlanRecipeSheet'
 import { formatLongDay } from '../../lib/week'
 
-export function RecipeDetail({ recipeId }: { recipeId: string }) {
+/** Mit `mealId` (aus dem Planer geöffnet) gelten Portionen und Mengen-Anteil der geplanten Mahlzeit. */
+export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: string }) {
+  const mealPortion = useLiveQuery(async () => (mealId ? await getMealWithShare(mealId) : null), [mealId])
   const recipe = useLiveQuery(() => getRecipe(recipeId), [recipeId])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
   const allRecipes = useLiveQuery(() => listRecipes(), [])
@@ -46,10 +50,12 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
       </div>
     )
 
+  const plannedMeal = mealPortion?.meal.recipeId === recipe.id ? mealPortion.meal : undefined
   // Gerichte und Tafeln starten mit der Standard-Portionszahl; Bausteine und Kochbasen mit ihrer Rezeptmenge.
   const isPart = ['component', 'base'].includes(recipeKind(recipe))
-  const current = servings ?? (!isPart && defaultServings ? defaultServings : recipe.servings)
-  const factor = current / recipe.servings
+  const current = servings ?? plannedMeal?.servings ?? (!isPart && defaultServings ? defaultServings : recipe.servings)
+  const share = plannedMeal ? (mealPortion?.share ?? 1) : 1
+  const factor = (current * share) / recipe.servings
   const prepById = new Map((prepItems ?? []).map((p) => [p.id, p]))
   const stepTitle = new Map(recipe.steps.map((s) => [s.id, s.title]))
   const shared = sharedBaseRecipes(recipe, allRecipes ?? [])
@@ -57,7 +63,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
   const recipeById = new Map((allRecipes ?? []).map((r) => [r.id, r]))
   const platterParts = (recipe.components ?? []).flatMap((c) => {
     const part = recipeById.get(c.recipeId)
-    return part ? [{ part, portions: c.portionsPerServing * current }] : []
+    return part ? [{ part, portions: c.portionsPerServing * current * share }] : []
   })
 
   /** Rezept zum Selbermachen eines Vorratseintrags – macht Basen im Rezept antippbar. */
@@ -117,7 +123,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
         </div>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           {recipe.steps.length > 0 && (
-            <Button className="w-full sm:w-auto" onClick={() => navigate('recipes', recipe.id, 'cook')}>
+            <Button className="w-full sm:w-auto" onClick={() => (plannedMeal ? navigate('recipes', recipe.id, 'cook', '-', plannedMeal.id) : navigate('recipes', recipe.id, 'cook'))}>
               <ChefHat className="size-5" /> Kochmodus starten
             </Button>
           )}
@@ -178,7 +184,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
           <ul className="space-y-0.5">
             {recipe.usablePrepBases.map((b) => {
               const item = prepById.get(b.prepItemId)
-              const need = b.unitsPerServing * current
+              const need = b.unitsPerServing * current * share
               return (
                 <li key={b.prepItemId}>
                   {baseRecipeId(b.prepItemId) ? (
@@ -252,6 +258,11 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
             </IconButton>
           </div>
         </div>
+        {share !== 1 && (
+          <p role="note" className="mb-2 rounded-xl bg-terra-50 px-3 py-2 text-sm text-terra-600">
+            Menü aus Vor- und Hauptspeise: Die Mengen sind auf {formatShare(share)} angepasst. Mengen in den Schritten gelten für das volle Rezept.
+          </p>
+        )}
         <ul className="divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white">
           {recipe.ingredients.map((i) => (
             <li key={i.id} className="flex items-baseline justify-between gap-3 px-4 py-2.5">
@@ -277,7 +288,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
             {recipe.optionalAddons.map((a) => (
               <p key={a.id} className="text-stone-600">
                 <span className="font-medium text-stone-800">{a.name}:</span>{' '}
-                {a.ingredients.map((i) => `${formatAmount(i.amount)} ${i.unit} ${i.name}`).join(', ')}
+                {a.ingredients.map((i) => `${formatAmount(i.amount * share)} ${i.unit} ${i.name}`).join(', ')}
               </p>
             ))}
           </div>

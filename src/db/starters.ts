@@ -1,7 +1,7 @@
-import type { Course, PlannedMeal } from '../types'
+import type { Course, PlannedMeal, Recipe } from '../types'
 import { nowISO } from '../lib/dates'
 import { newId } from '../lib/ids'
-import { starterMealFor } from '../lib/starters'
+import { portionShares, starterMealFor } from '../lib/starters'
 import { db as defaultDb, type MealMatrixDB } from './database'
 
 /**
@@ -29,6 +29,15 @@ export async function addStarterToMeal(
     await db.plannedMeals.put(record)
     return record
   })
+}
+
+/** Geplante Mahlzeit mit ihrem Mengen-Anteil (kleiner, wenn eine Vorspeise dazugehört). */
+export async function getMealWithShare(mealId: string, db: MealMatrixDB = defaultDb): Promise<{ meal: PlannedMeal; share: number } | null> {
+  const meal = await db.plannedMeals.get(mealId)
+  if (!meal || meal.deletedAt) return null
+  const sameDay = await db.plannedMeals.where('date').equals(meal.date).toArray()
+  const recipes = (await db.recipes.bulkGet([...new Set(sameDay.map((m) => m.recipeId))])).filter((r): r is Recipe => Boolean(r))
+  return { meal, share: portionShares(sameDay, new Map(recipes.map((r) => [r.id, r]))).get(mealId) ?? 1 }
 }
 
 /** Setzt den Gang eines Rezepts (z. B. neu angelegte Vorspeise), damit der Filter sie findet. */

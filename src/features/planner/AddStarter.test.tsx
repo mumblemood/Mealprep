@@ -67,6 +67,6 @@ describe('Vorspeise im Planer', () => {
   it('öffnet über „Rezept“ die Rezeptansicht statt des Kochmodus', async () => {
     render(<WeekPlanner params={['2026-12-14']} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Rezept öffnen: Gemüse-Lasagne' }))
-    await waitFor(() => expect(window.location.hash).toBe('#/recipes/t-lasagne'))
+    await waitFor(() => expect(window.location.hash).toBe('#/recipes/t-lasagne/meal/p1'))
   })
 })
