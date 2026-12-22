@@ -2,6 +2,7 @@ import type { Course, PlannedMeal, Recipe } from '../types'
 import { nowISO } from '../lib/dates'
 import { newId } from '../lib/ids'
 import { portionShares, starterMealFor } from '../lib/starters'
+import { getCourseShares } from './preferences'
 import { db as defaultDb, type MealMatrixDB } from './database'
 
 /**
@@ -37,7 +38,7 @@ export async function getMealWithShare(mealId: string, db: MealMatrixDB = defaul
   if (!meal || meal.deletedAt) return null
   const sameDay = await db.plannedMeals.where('date').equals(meal.date).toArray()
   const recipes = (await db.recipes.bulkGet([...new Set(sameDay.map((m) => m.recipeId))])).filter((r): r is Recipe => Boolean(r))
-  return { meal, share: portionShares(sameDay, new Map(recipes.map((r) => [r.id, r]))).get(mealId) ?? 1 }
+  return { meal, share: portionShares(sameDay, new Map(recipes.map((r) => [r.id, r])), await getCourseShares(db)).get(mealId) ?? 1 }
 }
 
 /** Setzt den Gang eines Rezepts (z. B. neu angelegte Vorspeise), damit der Filter sie findet. */

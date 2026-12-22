@@ -10,6 +10,7 @@ import { HouseholdCard } from '../household/HouseholdCard'
 import { HouseholdMembersCard } from '../household/HouseholdMembersCard'
 import { AppSettings } from './AppSettings'
 import { BackupSettings } from './BackupSettings'
+import { CourseSharesCard } from './CourseSharesCard'
 import { DefaultServingsCard } from './DefaultServingsCard'
 import { FeaturesCard } from './FeaturesCard'
 import { MealSlotsCard } from './MealSlotsCard'
@@ -63,6 +64,7 @@ function useSections(): Section[] {
       content: (
         <>
           <DefaultServingsCard />
+          <CourseSharesCard />
           <MealSlotsCard />
         </>
       ),

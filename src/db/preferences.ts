@@ -1,6 +1,7 @@
-import { HOUSEHOLD_SETTINGS_ID, type AppSettings, type MealSlot } from '../types'
+import { HOUSEHOLD_SETTINGS_ID, type AppSettings, type CourseShares, type MealSlot } from '../types'
 import { nowISO } from '../lib/dates'
 import { normalizeExtraSlots, resolveMealSlots, toggleSlot } from '../lib/mealSlots'
+import { DEFAULT_COURSE_SHARES, resolveCourseShares } from '../lib/starters'
 import type { MealMatrixDB } from './database'
 import { db as defaultDb } from './database'
 
@@ -49,3 +50,25 @@ export async function setMealSlot(slot: MealSlot, enabled: boolean, db: MealMatr
   })
   return next
 }
+
+/** Mengen-Anteile bei Vor- und Hauptspeise – für alle Geräte im Haushalt. */
+export async function getCourseShares(db: MealMatrixDB = defaultDb): Promise<CourseShares> {
+  return resolveCourseShares((await getHouseholdSettings(db))?.courseShares)
+}
+
+async function saveCourseShares(patch: Partial<CourseShares>, db: MealMatrixDB): Promise<void> {
+  await db.transaction('rw', db.settings, async () => {
+    const current = await getHouseholdSettings(db)
+    await db.settings.put({
+      ...current,
+      id: HOUSEHOLD_SETTINGS_ID,
+      defaultServings: current?.defaultServings ?? FALLBACK_SERVINGS,
+      courseShares: { ...resolveCourseShares(current?.courseShares), ...patch },
+      updatedAt: nowISO(),
+    })
+  })
+}
+
+export const setCourseShare = (key: keyof CourseShares, share: number, db: MealMatrixDB = defaultDb) => saveCourseShares({ [key]: share }, db)
+
+export const resetCourseShares = (db: MealMatrixDB = defaultDb) => saveCourseShares(DEFAULT_COURSE_SHARES, db)

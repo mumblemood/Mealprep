@@ -26,6 +26,7 @@ import { navigate } from '../../lib/useHashRoute'
 import { chipClass } from '../../components/ui/Chip'
 import { formatRange, startOfWeek, weekDates } from '../../lib/week'
 import { formatAmount } from '../recipes/listUtils'
+import { useCourseShares } from '../settings/useCourseShares'
 import { ShoppingExtras } from './ShoppingExtras'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 
@@ -36,6 +37,7 @@ export function ShoppingList({ params }: { params: string[] }) {
   const now = new Date()
   const today = toISODate(now)
   const catalog = useBlockCatalog()
+  const courseShares = useCourseShares()
   const thisWeek = weekDates(startOfWeek(now))
   const nextWeek = weekDates(startOfWeek(addDays(now, 7)))
   const from = params[0] && ISO.test(params[0]) ? params[0] : thisWeek[0]!
@@ -67,8 +69,9 @@ export function ShoppingList({ params }: { params: string[] }) {
       to,
       today,
       catalog,
+      courseShares,
     })
-  }, [recipes, prepList, meals, from, to, today, catalog])
+  }, [recipes, prepList, meals, from, to, today, catalog, courseShares])
 
   // Bearbeitungen von Hand (Name, Menge, entfernt) auf die berechnete Liste anwenden
   const list = useMemo(() => {

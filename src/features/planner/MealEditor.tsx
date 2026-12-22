@@ -19,6 +19,7 @@ import { QuickRecipeForm } from './QuickRecipeForm'
 import { IngredientRows } from '../recipes/IngredientRows'
 import { Field, TextInput } from '../../components/ui/Field'
 import { RecipePicker } from './RecipePicker'
+import { useCourseShares } from '../settings/useCourseShares'
 import { useFeatures } from '../settings/useFeatures'
 
 function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
@@ -171,13 +172,14 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
   const recipeMap = useMemo(() => new Map(knownRecipes.map((r) => [r.id, r])), [knownRecipes])
   const lastPlanned = useMemo(() => lastPlannedDates(allMeals.filter((m) => m.id !== meal.id)), [allMeals, meal.id])
 
+  const courseShares = useCourseShares()
   // Bestand prüfen, als ob diese Mahlzeit die Basis verwenden würde
   const allocation = useMemo(() => {
     if (!recipe || recipe.usablePrepBases.length === 0) return []
     const probe = { ...meal, usePrepBase: true, updatedAt: '' }
     const others = allMeals.filter((m) => m.id !== meal.id)
-    return allocatePrep([...others, probe], recipeMap, prepItems, today).get(meal.id) ?? []
-  }, [recipe, meal, allMeals, recipeMap, prepItems, today])
+    return allocatePrep([...others, probe], recipeMap, prepItems, today, courseShares).get(meal.id) ?? []
+  }, [recipe, meal, allMeals, recipeMap, prepItems, today, courseShares])
   const available = allocation.length > 0 && allocation.every((a) => a.covered)
   const saved = recipe ? minutesSavedWithPrepBases(recipe, recipe.usablePrepBases.map((b) => b.prepItemId)) : 0
 

@@ -80,6 +80,11 @@ describe('portionShares', () => {
     expect(shares(m('a', 'stew'), m('b', 'soup', { starterForMealId: 'a', deletedAt: 'x' }))).toEqual({})
     expect(shares(m('a', 'stew'), m('b', 'soup', { starterForMealId: 'a', slot: 'lunch' }))).toEqual({})
   })
+  it('nutzt die eingestellten Anteile des Haushalts; volle Menge zählt nicht als angepasst', () => {
+    const own = { main: 0.5, starter: 1, dishAsStarter: 0.25 }
+    const meals = [m('a', 'stew'), m('b', 'soup', { starterForMealId: 'a' })]
+    expect(Object.fromEntries(portionShares(meals, recipes, own))).toEqual({ a: 0.5 })
+  })
   it('ändert von Hand eingetragene Mengen freier Gerichte nicht', () => {
     const custom = { name: 'Oliven', ingredients: [] }
     expect(shares(m('a', 'stew'), m('b', '', { custom, starterForMealId: 'a' }))).toEqual({ a: 0.75 })

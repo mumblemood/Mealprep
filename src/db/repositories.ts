@@ -377,7 +377,7 @@ export async function deletePlannedMeal(id: string, db: MealMatrixDB = defaultDb
  * die Baukasten-Basen aus dem Vorrat ab.
  */
 export async function markMealCooked(id: string, db: MealMatrixDB = defaultDb): Promise<PrepConsumption[]> {
-  return db.transaction('rw', [db.plannedMeals, db.recipes, db.prepItems, db.stockBatches, db.stockMovements], async () => {
+  return db.transaction('rw', [db.plannedMeals, db.recipes, db.prepItems, db.stockBatches, db.stockMovements, db.settings], async () => {
     const meal = await db.plannedMeals.get(id)
     if (!meal || meal.cookedAt) return []
     const recipe = await db.recipes.get(meal.recipeId)

@@ -19,6 +19,7 @@ import { MealEditor } from './MealEditor'
 import { canAddStarter, formatShare, groupStarters, portionShares } from '../../lib/starters'
 import { AddStarterSheet } from './AddStarterSheet'
 import { COURSE_LABELS } from '../../types'
+import { useCourseShares } from '../settings/useCourseShares'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
 
 export function WeekPlanner({ params }: { params: string[] }) {
@@ -33,6 +34,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const allMeals = useLiveQuery(() => listAllMeals(), [])
   const defaultServings = useDefaultServingsOr()
   const mealSlots = useMealSlots()
+  const courseShares = useCourseShares()
   const [editing, setEditing] = useState<{ draft: Omit<PlannedMeal, 'updatedAt'>; isNew: boolean } | null>(null)
   // Richtung des letzten Wochenwechsels – steuert die Einblend-Animation der neuen Woche.
   const [enterFrom, setEnterFrom] = useState<'left' | 'right' | null>(null)
@@ -48,9 +50,8 @@ export function WeekPlanner({ params }: { params: string[] }) {
 
   const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
   const prepItems = useMemo(() => new Map((prepList ?? []).map((p) => [p.id, p])), [prepList])
-  const allocations = useMemo(() => allocatePrep(allMeals ?? [], recipeMap, prepItems, today), [allMeals, recipeMap, prepItems, today])
-
-  const shares = useMemo(() => portionShares(allMeals ?? [], recipeMap), [allMeals, recipeMap])
+  const allocations = useMemo(() => allocatePrep(allMeals ?? [], recipeMap, prepItems, today, courseShares), [allMeals, recipeMap, prepItems, today, courseShares])
+  const shares = useMemo(() => portionShares(allMeals ?? [], recipeMap, courseShares), [allMeals, recipeMap, courseShares])
 
   if (!recipes || !prepList || !allMeals) return <p className="text-stone-500">Lade …</p>
 

@@ -71,6 +71,16 @@ describe('Wochenplan-Repository', () => {
     expect((await markMealCooked('m1', db))[0]?.units).toBe(1.5)
     expect((await db.prepItems.get(SEED_PREP_IDS.curry))!.portionsAvailable).toBe(2.5)
   })
+
+  it('bucht mit dem eingestellten Anteil des Haushalts ab', async () => {
+    const { savePlannedMeal, markMealCooked } = await import('./repositories')
+    const { setCourseShare } = await import('./preferences')
+    await setCourseShare('main', 0.5, db)
+    const common = { date: '2026-12-14', slot: 'dinner' as const, servings: 2, addonSelections: [] }
+    await savePlannedMeal({ ...common, id: 'm1', recipeId: SEED_RECIPE_IDS.curry, usePrepBase: true }, db)
+    await savePlannedMeal({ ...common, id: 'm2', recipeId: SEED_RECIPE_IDS.soja, usePrepBase: false, starterForMealId: 'm1' }, db)
+    expect((await markMealCooked('m1', db))[0]?.units).toBe(1)
+  })
 })
 
 describe('Einlagerungen', () => {
