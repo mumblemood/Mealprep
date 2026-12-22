@@ -24,6 +24,7 @@ import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
 import { withVegetarianTag } from '../lib/recipeTags'
 import { absorbBaukastenOriginals } from './baukastenMerge'
 import { linkCookingBases } from './cookingBases'
+import { getMealWithShare } from './starters'
 
 /** Nur nicht gelöschte Einträge (Soft-Delete für den Sync). */
 export const isActive = (row: { deletedAt?: string }) => !row.deletedAt
@@ -383,9 +384,10 @@ export async function markMealCooked(id: string, db: MealMatrixDB = defaultDb): 
     const now = nowISO()
     const consumed: PrepConsumption[] = []
     if (meal.usePrepBase && recipe) {
+      const share = (await getMealWithShare(id, db))?.share ?? 1
       for (const base of recipe.usablePrepBases) {
         const item = await db.prepItems.get(base.prepItemId)
-        const need = base.unitsPerServing * meal.servings
+        const need = base.unitsPerServing * meal.servings * share
         if (!item || item.deletedAt || item.portionsAvailable < need) continue
         const batches = await consumeFifo(db, item.id, need, meal.id)
         consumed.push({ prepItemId: item.id, units: need, batches })

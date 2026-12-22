@@ -2,6 +2,7 @@ import { ArrowLeft, BookOpen, Check, Pause, Play, RotateCcw } from 'lucide-react
 import { Button } from '../../components/ui/Button'
 import { pickedBlocks } from '../../lib/combo'
 import { comboCookPlan, type ComboCookStep } from '../../lib/comboCook'
+import { formatShare } from '../../lib/starters'
 import { encodeCombo, type ComboState } from '../../lib/comboShare'
 import { navigate } from '../../lib/useHashRoute'
 import { StepTimerControl } from '../cook/StepTimerControl'
@@ -10,9 +11,9 @@ import { useBlockRecipes } from './useBlockRecipes'
 import { useBlockCatalog } from './useBlockCatalog'
 
 /** Koch-Modus: Schritte nach Parallelität gruppiert, mit synchronisierten Timern. */
-export function ComboCookView({ state }: { state: ComboState }) {
+export function ComboCookView({ state, share = 1 }: { state: ComboState; share?: number }) {
   const blocks = pickedBlocks(state.picks, useBlockCatalog())
-  const plan = comboCookPlan(blocks, state.servings, state.focus)
+  const plan = comboCookPlan(blocks, state.servings * share, state.focus)
   const session = useCookSession()
   const running = session.started
   const blockRecipes = useBlockRecipes()
@@ -34,7 +35,7 @@ export function ComboCookView({ state }: { state: ComboState }) {
           <ArrowLeft className="size-4" aria-hidden /> Baukasten
         </Button>
         <span className="text-sm tabular-nums text-olive-500">
-          {state.servings} {state.servings === 1 ? 'Portion' : 'Portionen'} · {plan.totalMinutes} Min.
+          {state.servings} {state.servings === 1 ? 'Portion' : 'Portionen'}{share !== 1 && ` · ${formatShare(share)} Menge`} · {plan.totalMinutes} Min.
         </span>
       </div>
       <header>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAddStarter, classifyCourse, groupStarters, isStarterCandidate, starterMealFor } from './starters'
+import { canAddStarter, classifyCourse, groupStarters, isStarterCandidate, portionShares, starterMealFor } from './starters'
 
 describe('classifyCourse', () => {
   it('nimmt zuerst das ausdrückliche Feld course, dann die Tags', () => {
@@ -55,5 +55,34 @@ describe('Vorspeise im Planer', () => {
   it('legt eine freie Vorspeise ohne Rezept an', () => {
     const main = { id: 'main', date: '2026-12-22', slot: 'dinner' as const, servings: 2 }
     expect(starterMealFor(main, { custom: ' Oliven ' }, 'n')).toMatchObject({ recipeId: '', custom: { name: 'Oliven', ingredients: [] }, usePrepBase: false, starterForMealId: 'main' })
+  })
+})
+
+describe('portionShares', () => {
+  const recipes = new Map([
+    ['soup', { course: 'starter' as const, tags: [] }],
+    ['stew', { course: 'main' as const, tags: [] }],
+    ['pasta', { tags: ['Pasta'] }],
+  ])
+  const m = (id: string, recipeId: string, extra = {}) => ({ id, recipeId, date: '2026-12-22', slot: 'dinner' as const, ...extra })
+  const shares = (...meals: Parameters<typeof portionShares>[0][number][]) => Object.fromEntries(portionShares(meals, recipes))
+
+  it('verkleinert Vor- und Hauptspeise auf drei Viertel', () => {
+    expect(shares(m('a', 'stew'), m('b', 'soup', { starterForMealId: 'a' }))).toEqual({ a: 0.75, b: 0.75 })
+  })
+  it('nimmt von einem normalen Gericht als Vorspeise nur ein Viertel', () => {
+    expect(shares(m('a', 'stew'), m('b', 'pasta', { starterForMealId: 'a' }))).toEqual({ a: 0.75, b: 0.25 })
+  })
+  it('lässt Gerichte ohne Vorspeise und verwaiste Vorspeisen bei voller Menge', () => {
+    expect(shares(m('a', 'stew'), m('b', 'soup', { starterForMealId: 'weg' }), m('c', 'pasta'))).toEqual({})
+  })
+  it('zählt gelöschte und in andere Slots verschobene Vorspeisen nicht', () => {
+    expect(shares(m('a', 'stew'), m('b', 'soup', { starterForMealId: 'a', deletedAt: 'x' }))).toEqual({})
+    expect(shares(m('a', 'stew'), m('b', 'soup', { starterForMealId: 'a', slot: 'lunch' }))).toEqual({})
+  })
+  it('ändert von Hand eingetragene Mengen freier Gerichte nicht', () => {
+    const custom = { name: 'Oliven', ingredients: [] }
+    expect(shares(m('a', 'stew'), m('b', '', { custom, starterForMealId: 'a' }))).toEqual({ a: 0.75 })
+    expect(shares(m('a', '', { custom }), m('b', 'soup', { starterForMealId: 'a' }))).toEqual({ b: 0.75 })
   })
 })

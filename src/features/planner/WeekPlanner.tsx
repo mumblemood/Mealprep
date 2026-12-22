@@ -16,7 +16,7 @@ import { navigate } from '../../lib/useHashRoute'
 import { useSwipe } from '../../lib/useSwipe'
 import { formatDay, formatRange, formatWeekday, isoWeekNumber, startOfWeek, weekDates } from '../../lib/week'
 import { MealEditor } from './MealEditor'
-import { canAddStarter, groupStarters } from '../../lib/starters'
+import { canAddStarter, formatShare, groupStarters, portionShares } from '../../lib/starters'
 import { AddStarterSheet } from './AddStarterSheet'
 import { COURSE_LABELS } from '../../types'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
@@ -50,6 +50,8 @@ export function WeekPlanner({ params }: { params: string[] }) {
   const prepItems = useMemo(() => new Map((prepList ?? []).map((p) => [p.id, p])), [prepList])
   const allocations = useMemo(() => allocatePrep(allMeals ?? [], recipeMap, prepItems, today), [allMeals, recipeMap, prepItems, today])
 
+  const shares = useMemo(() => portionShares(allMeals ?? [], recipeMap), [allMeals, recipeMap])
+
   if (!recipes || !prepList || !allMeals) return <p className="text-stone-500">Lade …</p>
 
   // Mehrere Mahlzeiten pro Slot sind möglich (z. B. zwei Personen im Haushalt planen gleichzeitig) – alle anzeigen.
@@ -77,6 +79,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
 
   const renderMeal = (meal: PlannedMeal, slot: MealSlot, isStarter = false) => {
     const recipe = recipeMap.get(meal.recipeId)
+    const share = shares.get(meal.id) ?? 1
     const alloc = allocations.get(meal.id) ?? []
     const prepOk = meal.usePrepBase && alloc.length > 0 && alloc.every((a) => a.covered)
     const saved =
@@ -99,7 +102,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
       >
         <button type="button" className="w-full text-left" onClick={() => setEditing({ draft: meal, isNew: false })}>
           <p className="text-xs text-stone-500">
-            {isStarter ? COURSE_LABELS.starter : MEAL_SLOT_LABELS[slot]} · {meal.servings} Port.
+            {isStarter ? COURSE_LABELS.starter : MEAL_SLOT_LABELS[slot]} · {meal.servings} Port.{share !== 1 && ` · ${formatShare(share)} Menge`}
           </p>
           <p className={`font-medium leading-snug ${meal.cookedAt ? 'text-stone-500 line-through' : ''}`}>
             {meal.custom?.name ?? meal.combo?.name ?? recipe?.name ?? 'Rezept gelöscht'}
@@ -139,8 +142,8 @@ export function WeekPlanner({ params }: { params: string[] }) {
                 aria-label={`Rezept öffnen: ${mealName(meal)}`}
                 onClick={() =>
                   meal.combo
-                    ? navigate('build', 'cook', encodeCombo({ ...meal.combo, servings: meal.servings }))
-                    : recipe && navigate('recipes', recipe.id)
+                    ? navigate('build', 'cook', encodeCombo({ ...meal.combo, servings: meal.servings }), ...(share !== 1 ? [String(Math.round(share * 100))] : []))
+                    : recipe && navigate('recipes', recipe.id, 'meal', meal.id)
                 }
               >
                 <BookOpen className="size-4" aria-hidden /> Rezept

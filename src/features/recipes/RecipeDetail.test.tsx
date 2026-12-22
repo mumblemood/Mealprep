@@ -33,4 +33,17 @@ describe('RecipeDetail', () => {
     })
     expect(await screen.findByRole('status')).toBeTruthy()
   })
+
+  it('zeigt aus dem Planer geöffnet die Mengen der geplanten Mahlzeit mit Vorspeise', async () => {
+    const base = { date: '2026-12-14', slot: 'dinner' as const, servings: 4, addonSelections: [], usePrepBase: false, updatedAt: '' }
+    await db.plannedMeals.bulkPut([
+      { ...base, id: 'a', recipeId: SEED_RECIPE_IDS.curry },
+      { ...base, id: 'b', recipeId: SEED_RECIPE_IDS.soja, starterForMealId: 'a' },
+    ])
+    render(<RecipeDetail recipeId={SEED_RECIPE_IDS.curry} mealId="a" />)
+    const rice = (await screen.findByText('Basmatireis')).closest('li')!
+    await waitFor(() => expect(rice.textContent).toContain('225 g'))
+    expect(screen.getByText('4 Portionen')).toBeTruthy()
+    expect(screen.getByRole('note').textContent).toContain('75 %')
+  })
 })

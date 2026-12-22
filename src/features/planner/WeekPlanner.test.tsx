@@ -140,6 +140,17 @@ describe('WeekPlanner', () => {
     expect(screen.getByText(/Falafel/)).toBeTruthy()
   })
 
+  it('zeigt bei Vor- und Hauptspeise die angepasste Menge', async () => {
+    const base = { date: '2026-12-14', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false, updatedAt: '' }
+    await db.plannedMeals.bulkPut([
+      { ...base, id: 'a', recipeId: SEED_RECIPE_IDS.curry },
+      { ...base, id: 'b', recipeId: SEED_RECIPE_IDS.soja, starterForMealId: 'a' },
+    ])
+    render(<WeekPlanner params={['2026-12-14']} />)
+    expect(await screen.findByText(/Abend · 2 Port\. · 75 % Menge/)).toBeTruthy()
+    expect(screen.getByText(/Vorspeise · 2 Port\. · 25 % Menge/)).toBeTruthy()
+  })
+
   it('wechselt die Woche per Wischgeste und ignoriert vertikales Scrollen', async () => {
     window.location.hash = '#/planner/2026-12-14'
     render(<WeekPlanner params={['2026-12-14']} />)

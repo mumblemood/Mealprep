@@ -1,4 +1,5 @@
 import { MEAL_SLOTS, type ISODate, type PlannedMeal, type PrepItem, type Recipe } from '../types'
+import { portionShares } from './starters'
 
 export interface PrepAllocation {
   prepItemId: string
@@ -18,6 +19,7 @@ export function compareMeals(a: Pick<PlannedMeal, 'date' | 'slot'>, b: Pick<Plan
  * Verteilt den Vorrats-Bestand chronologisch auf die (noch nicht gekochten)
  * Mahlzeiten mit aktivem „Baukasten-Basis verwenden“. Mahlzeiten vor `today`
  * reservieren nichts und werden nur gegen den Gesamtbestand geprüft.
+ * Mit Vorspeise zählt die verkleinerte Menge (`portionShares`).
  * Eine Basis gilt pro Mahlzeit ganz oder gar nicht als abgedeckt.
  */
 export function allocatePrep(
@@ -28,13 +30,14 @@ export function allocatePrep(
 ): Map<string, PrepAllocation[]> {
   const remaining = new Map([...stock].map(([id, p]) => [id, p.portionsAvailable]))
   const result = new Map<string, PrepAllocation[]>()
+  const shares = portionShares(meals, recipes)
   const relevant = meals.filter((m) => m.usePrepBase && !m.cookedAt && !m.deletedAt).sort(compareMeals)
   for (const meal of relevant) {
     const recipe = recipes.get(meal.recipeId)
     if (!recipe) continue
     const reserve = meal.date >= today
     const allocations = recipe.usablePrepBases.map((base) => {
-      const need = base.unitsPerServing * meal.servings
+      const need = base.unitsPerServing * meal.servings * (shares.get(meal.id) ?? 1)
       const availableBefore = reserve ? (remaining.get(base.prepItemId) ?? 0) : (stock.get(base.prepItemId)?.portionsAvailable ?? 0)
       const covered = need > 0 && availableBefore >= need
       if (covered && reserve) remaining.set(base.prepItemId, availableBefore - need)

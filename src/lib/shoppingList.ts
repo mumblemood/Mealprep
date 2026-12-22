@@ -2,6 +2,7 @@ import { SHOPPING_CATEGORIES, type Ingredient, type PlannedMeal, type PrepItem, 
 import { allocatePrep, coveredBaseIds } from './planning'
 import type { Catalog } from './combo'
 import { comboShoppingList } from './comboShopping'
+import { portionShares } from './starters'
 
 /** Einheiten, die zusammengeführt werden (Basis-Einheit + Faktor). */
 const UNIT_ALIASES: Record<string, { unit: string; factor: number }> = {
@@ -68,12 +69,14 @@ interface BuildInput {
  * 3. lässt Zutaten weg, die eine verknüpfte & vorhandene Vorrats-Basis abdeckt,
  * 4. rechnet eingeplante Baukasten-Teller über ihre Bausteine ein (vorgekochte
  *    Bausteine im Vorrat entfallen),
- * 5. gruppiert nach Supermarkt-Kategorie.
+ * 5. verkleinert die Mengen, wenn Vor- und Hauptspeise zusammengehören (`portionShares`),
+ * 6. gruppiert nach Supermarkt-Kategorie.
  * Bereits gekochte Mahlzeiten werden ignoriert.
  */
 export function buildShoppingList({ meals, recipes, prepItems, from, to, today, allMeals, catalog = [] }: BuildInput): ShoppingListResult {
   const inRange = meals.filter((m) => m.onShoppingList && !m.deletedAt && !m.cookedAt && m.date >= from && m.date <= to)
   const allocations = allocatePrep(allMeals ?? meals, recipes, prepItems, today)
+  const shares = portionShares(allMeals ?? meals, recipes)
   const merged = new Map<string, ShoppingListItem>()
   const coveredByPrep: CoveredByPrep[] = []
 
@@ -103,8 +106,10 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
       for (const ing of meal.custom.ingredients) add(ing, ing.amount, meal.custom.name)
       continue
     }
+    const share = shares.get(meal.id) ?? 1
+    const servings = meal.servings * share
     if (meal.combo) {
-      const { items, fromPrep } = comboShoppingList([{ ...meal.combo, servings: meal.servings }], catalog, [...comboStock.values()])
+      const { items, fromPrep } = comboShoppingList([{ ...meal.combo, servings }], catalog, [...comboStock.values()])
       for (const it of items) add({ id: '', name: it.name, amount: it.amount, unit: it.unit, category: it.category }, it.amount, meal.combo.name)
       for (const p of fromPrep) {
         const item = p.block.prepItemId ? comboStock.get(p.block.prepItemId) : undefined
@@ -115,7 +120,7 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
     }
     const recipe = recipes.get(meal.recipeId)
     if (!recipe) continue
-    const factor = meal.servings / (recipe.servings || 1)
+    const factor = servings / (recipe.servings || 1)
     const covered = meal.usePrepBase ? coveredBaseIds(allocations.get(meal.id)) : new Set<string>()
     for (const ing of recipe.ingredients) {
       if (ing.coveredByPrepBaseId && covered.has(ing.coveredByPrepBaseId)) {
@@ -128,13 +133,13 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
     for (const c of recipe.components ?? []) {
       const part = recipes.get(c.recipeId)
       if (!part || part.id === recipe.id) continue
-      const partFactor = (c.portionsPerServing * meal.servings) / (part.servings || 1)
+      const partFactor = (c.portionsPerServing * servings) / (part.servings || 1)
       for (const ing of part.ingredients) add(ing, ing.amount * partFactor, `${recipe.name} (${part.name})`)
     }
     for (const sel of meal.addonSelections) {
       const addon = recipe.optionalAddons.find((a) => a.id === sel.addonId)
       if (!addon || sel.servings <= 0) continue
-      for (const ing of addon.ingredients) add(ing, ing.amount * sel.servings, `${recipe.name} (+ ${addon.name})`)
+      for (const ing of addon.ingredients) add(ing, ing.amount * sel.servings * share, `${recipe.name} (+ ${addon.name})`)
     }
   }
 

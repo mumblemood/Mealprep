@@ -35,6 +35,28 @@ describe('buildShoppingList', () => {
     expect(find(res, 'Speckwürfel')?.amount).toBe(50)
   })
 
+  it('verkleinert die Mengen von Vor- und Hauptspeise inkl. Add-ons', () => {
+    const soup = { ...recipes.get(SEED_RECIPE_IDS.soja)!, id: 'soup', course: 'starter' as const, servings: 2, ingredients: [{ id: 'l', name: 'Linsen', amount: 100, unit: 'g', category: 'Trockenvorrat' as const }] }
+    const meals = [
+      meal({ id: 'm1', recipeId: SEED_RECIPE_IDS.spaetzle, servings: 4, addonSelections: [{ addonId: 'sp-addon-speck', servings: 2 }] }),
+      meal({ id: 'm2', recipeId: 'soup', servings: 4, starterForMealId: 'm1', onShoppingList: false }),
+    ]
+    const input = { recipes: new Map([...recipes, ['soup', soup]]), prepItems, from: today, to: today, today }
+    const only = buildShoppingList({ ...input, meals })
+    expect(find(only, 'Sahne')?.amount).toBe(150)
+    expect(find(only, 'Speckwürfel')?.amount).toBe(75)
+    const both = buildShoppingList({ ...input, meals: meals.map((m) => ({ ...m, onShoppingList: true })) })
+    expect(find(both, 'Linsen')?.amount).toBe(150)
+  })
+
+  it('reserviert aus dem Vorrat nur die verkleinerte Menge', () => {
+    const meals = [
+      meal({ id: 'm1', recipeId: SEED_RECIPE_IDS.spaetzle, usePrepBase: true }),
+      meal({ id: 'm2', recipeId: SEED_RECIPE_IDS.soja, starterForMealId: 'm1' }),
+    ]
+    expect(allocatePrep(meals, recipes, prepItems, today).get('m1')?.[0]?.need).toBe(1.5)
+  })
+
   it('zieht durch vorhandene Basen abgedeckte Zutaten ab', () => {
     const meals = [meal({ id: 'm1', recipeId: SEED_RECIPE_IDS.spaetzle, usePrepBase: true })]
     const res = buildShoppingList({ meals, recipes, prepItems, from: today, to: today, today })
