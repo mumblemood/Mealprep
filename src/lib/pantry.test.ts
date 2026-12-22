@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BuildingBlock, Ingredient } from '../types'
-import { blockInPantry, catalogFromStock, buildPantryIndex, byCoverage, comboCoverage, headWord, inPantry, pantryMatchKey, isStaple, pantryId, recipeCoverage } from './pantry'
+import { blockInPantry, catalogFromStock, buildPantryIndex, byCoverage, comboCoverage, headWord, inPantry, pantryMatchKey, isStaple, pantryId, recipeCoverage, rollPool } from './pantry'
 
 const ing = (name: string, category: Ingredient['category'] = 'Gemüse', extra: Partial<Ingredient> = {}): Ingredient => ({ id: name, name, amount: 1, unit: 'Stk', category, ...extra })
 
@@ -78,5 +78,39 @@ describe('Bauküche aus Vorrat', () => {
       block('gurke', 'Gurke', [], { slot: 'veg' }),
     ]
     expect(catalogFromStock(catalog, index).map((b) => b.id)).toEqual(['reis', 'paprika', 'gurke'])
+  })
+
+  describe('rollPool (Zufallsteller)', () => {
+    const catalog = [
+      block('reis', 'Jasminreis', [], { slot: 'base', fridgeTags: ['reis'], diet: 'vegan' }),
+      block('nudeln', 'Nudeln', [], { slot: 'base', diet: 'vegan' }),
+      block('haehnchen', 'Hähnchen', [], { slot: 'protein', diet: 'meat' }),
+      block('tofu', 'Tofu', [], { slot: 'protein', diet: 'vegan' }),
+      block('paprika', 'Paprika', [ing('Paprika')], { slot: 'veg', diet: 'vegan' }),
+      block('gurke', 'Gurke', [ing('Gurke')], { slot: 'veg', diet: 'vegan' }),
+      block('salsa', 'Salsa', [ing('Tomaten'), ing('Koriander')], { slot: 'sauce', diet: 'vegan' }),
+      block('tahin', 'Tahini', [ing('Tahini')], { slot: 'sauce', diet: 'vegan' }),
+      block('sesam', 'Sesam', [ing('Sesam')], { slot: 'finish', diet: 'vegan' }),
+    ]
+    const ids = (r: { catalog: readonly BuildingBlock[] }) => r.catalog.map((b) => b.id)
+
+    it('nimmt ohne Vorrats-Schalter alles, was zur Ernährung passt', () => {
+      const r = rollPool(catalog, { diet: 'vegan' })
+      expect(ids(r)).toEqual(catalog.filter((b) => b.id !== 'haehnchen').map((b) => b.id))
+      expect(r.missingSlots).toEqual([])
+    })
+
+    it('nimmt aus Vorrat, bevorzugt sonst Bausteine mit vorhandenen Zutaten und lässt ein fehlendes Finish weg', () => {
+      const r = rollPool(catalog, { diet: 'all', stock: buildPantryIndex({ names: ['Reis', 'Hähnchen', 'Tomaten'] }) })
+      expect(ids(r)).toEqual(['reis', 'haehnchen', 'paprika', 'gurke', 'salsa'])
+      expect(r.missingSlots).toEqual(['veg', 'sauce'])
+    })
+
+    it('leert keinen Slot, wenn der Vorrat nicht zur Ernährung passt', () => {
+      const r = rollPool(catalog, { diet: 'vegan', stock: buildPantryIndex({ names: ['Reis', 'Hähnchen'] }) })
+      expect(ids(r)).toContain('tofu')
+      expect(ids(r)).not.toContain('haehnchen')
+      expect(r.missingSlots).toContain('protein')
+    })
   })
 })

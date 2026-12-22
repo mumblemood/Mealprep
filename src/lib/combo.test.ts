@@ -163,6 +163,11 @@ describe('randomPicks', () => {
       expect(picks).not.toEqual(DEFAULT_PICKS)
     }
   })
+  it('behält den Teller, wenn der Filter nur diese eine Kombi hergibt', () => {
+    const only = { base: 'b-quinoa', protein: 'p-tofu', veg: 'v-gurke', sauce: 's-tahini' }
+    const small = C.filter((b) => Object.values(only).includes(b.id))
+    expect(randomPicks(small, 1, { random: seeded(5), avoid: only })).toEqual(only)
+  })
   it('bringt Abwechslung', () => {
     const rnd = seeded(11)
     const seen = new Set(Array.from({ length: 10 }, () => JSON.stringify(randomPicks(C, 1, { random: rnd }))))

@@ -1,4 +1,5 @@
-import type { BuildingBlock, Ingredient, Recipe } from '../types'
+import { REQUIRED_SLOTS, type BuildingBlock, type DietFilter, type Ingredient, type Recipe, type Slot } from '../types'
+import { catalogForDiet } from './combo'
 import { COMMON_SPICES, spiceKey } from './spices'
 
 /**
@@ -199,6 +200,27 @@ export function catalogFromStock<B extends Pick<BuildingBlock, 'slot' | 'prepIte
   const inStock = new Set(catalog.filter((b) => blockInPantry(b, index)))
   const slotsWithStock = new Set([...inStock].map((b) => b.slot))
   return catalog.filter((b) => inStock.has(b) || !slotsWithStock.has(b.slot))
+}
+
+/**
+ * Woraus der Zufallsteller würfelt – nach den Schaltern über dem Baukasten.
+ * Erst die Ernährung, dann der Vorrat: sonst bliebe ein Slot leer, wenn im
+ * Vorrat nur Unpassendes liegt. Ohne Treffer in einem Pflicht-Slot kommen die
+ * Bausteine dran, für die wenigstens ein Teil der Zutaten da ist, sonst alle.
+ * Ein Finish, das nicht da ist, fällt weg. `missingSlots`: Pflicht-Slots ohne Treffer.
+ */
+export function rollPool(catalog: readonly BuildingBlock[], { diet, stock }: { diet: DietFilter; stock?: PantryIndex }): { catalog: readonly BuildingBlock[]; missingSlots: Slot[] } {
+  const allowed = catalogForDiet(catalog, diet)
+  if (!stock) return { catalog: allowed, missingSlots: [] }
+  const inStock = new Set(allowed.filter((b) => blockInPantry(b, stock)))
+  const missingSlots = REQUIRED_SLOTS.filter((slot) => ![...inStock].some((b) => b.slot === slot))
+  const fallback = missingSlots.flatMap((slot) => {
+    const all = allowed.filter((b) => b.slot === slot)
+    const partly = all.filter((b) => (comboCoverage([b], stock)?.have ?? 0) > 0)
+    return partly.length ? partly : all
+  })
+  const pool = new Set([...inStock, ...fallback])
+  return { catalog: allowed.filter((b) => pool.has(b)), missingSlots }
 }
 
 /**

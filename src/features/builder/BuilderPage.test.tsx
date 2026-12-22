@@ -42,6 +42,27 @@ describe('BuilderPage', () => {
     expect(screen.getByRole('button', { name: /Kochen/ }).hasAttribute('disabled')).toBe(false)
   })
 
+  it('würfelt mit „Aus Vorrat“ nur Vorhandenes und nennt, was fehlt', async () => {
+    await db.open()
+    const at = new Date().toISOString()
+    await db.pantry.bulkPut(['Quinoa', 'Tofu', 'Hähnchen', 'Gurke'].map((name) => ({ id: `pantry:${name}`, name, createdAt: at, updatedAt: at })))
+    localStorage.setItem('baukueche.draft', JSON.stringify({ fromStock: true, diet: 'vegan' }))
+    render(<BuilderPage params={[]} />)
+    await waitFor(() => expect(screen.queryByRole('option', { name: /Jasminreis/ })).toBeNull())
+    for (let i = 0; i < 10; i++) {
+      fireEvent.click(screen.getByRole('button', { name: /Zufallsteller/ }))
+      const { picks } = JSON.parse(localStorage.getItem('baukueche.draft') ?? '{}')
+      expect(picks).toMatchObject({ base: 'b-quinoa', protein: 'p-tofu', veg: 'v-gurke' })
+      expect(picks.sauce).toBeTruthy()
+      expect(picks.finish).toBeUndefined()
+    }
+    expect(screen.getByRole('status').textContent).toMatch(/Nicht im Vorrat: Sauce/)
+    // Hinweis gilt nur für den gewürfelten Stand
+    fireEvent.click(screen.getByRole('button', { name: 'Aus Vorrat' }))
+    expect(screen.queryByRole('status')).toBeNull()
+    await db.pantry.clear()
+  })
+
   it('übernimmt die Standard-Portionen aus den Einstellungen', async () => {
     await db.open()
     await setDefaultServings(4)
