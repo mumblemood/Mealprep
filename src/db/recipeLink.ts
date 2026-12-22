@@ -19,7 +19,7 @@ export async function fetchRecipePage(
 ): Promise<FetchedRecipePage> {
   const config = await loadSyncConfig(db)
   if (!config.supabaseUrl || !config.supabaseAnonKey || !config.spaceId)
-    throw new RecipeLinkError('Für den Import per Link muss der Sync eingerichtet sein (Optionen → Sync).')
+    throw new RecipeLinkError('Für den Import per Link muss der Sync eingerichtet sein (Optionen → Geräte verbinden).')
   let res: Response
   try {
     res = await fetchFn(`${config.supabaseUrl.replace(/\/+$/, '')}/functions/v1/${RECIPE_IMPORT_FUNCTION}`, {

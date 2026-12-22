@@ -13,7 +13,7 @@ export function HouseholdCard() {
   return (
     <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4">
       <h3 className="flex items-center gap-2 font-semibold">
-        <Users className="size-5" /> Haushalt
+        <Users className="size-5" /> Dein Name
       </h3>
       {editing ? (
         <PersonForm initial={name ?? ''} submitLabel="Speichern" onDone={() => setEditing(false)} />

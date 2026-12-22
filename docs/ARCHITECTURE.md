@@ -35,7 +35,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `src/features/cook/` | Swimlane-Kochmodus: Zeitstrahl, Fokus-Ansicht, parallele Timer (Ton, Vibration, Wake-Lock) |
 | `src/features/planner/` | Wochenplaner (Mo–So × Frühstück/Mittag/Snack/Abend, im Haushalt ein- und ausschaltbar), Mahlzeit-Editor, „Gekocht“ bucht Basen ab |
 | `src/features/shopping/` | Einkaufsliste mit Zeitraumwahl, Kategorien, Abhaken |
-| `src/features/settings/` | Sync-Konfiguration & -Status, JSON-Backup, PWA-Installation |
+| `src/features/settings/` | Optionen: Übersicht `#/settings` mit Unterseiten `features`, `meals`, `household`, `sync`, `backup`, `app` (`#/settings/<id>`) |
 | `src/components/ui/` | Button, Field, Sheet, PageHeader |
 | `src/features/builder/` | Bauküche: Baukasten (Slot-Karussells, Teller-Vorschau, Swap, Fokus, Schärfe), Filter „Aus Vorrat“ (Karussells je Slot auf Vorhandenes, Prozent am Teller), Rezeptbuch mit Einkauf, Koch-Modus |
 | `src/features/vault/` | Vorrat: Lebensmittel-Karten mit Einlagerungen, Lagerort-/Gefrierübersicht, „Zuerst verbrauchen“, Einlagern, Schnellerfassung (Foodsharing) |
@@ -146,7 +146,7 @@ Gerichte bestehen aus fünf Slots: **Basis, Protein, Gemüse, Sauce, Finish** (F
 
 ## Standard-Portionen
 
-Ein gemeinsamer Wert des Haushalts in der synchronisierten Tabelle `settings` (Zeile `household`, Dexie v4, remote `app_settings`; Zugriff über `src/db/preferences.ts`), einstellbar unter Optionen. Startwert für Bauküche (Entwurf übernimmt neue Werte einmal je Änderung über `baseServings`), neue Mahlzeiten im Planer, Rezeptansicht von Gerichten und Tafeln (Bausteine zeigen ihre Rezeptmenge) und neue Rezepte. Lesen über `useDefaultServings`.
+Ein gemeinsamer Wert des Haushalts in der synchronisierten Tabelle `settings` (Zeile `household`, Dexie v4, remote `app_settings`; Zugriff über `src/db/preferences.ts`), einstellbar unter Optionen → Essen & Planer. Startwert für Bauküche (Entwurf übernimmt neue Werte einmal je Änderung über `baseServings`), neue Mahlzeiten im Planer, Rezeptansicht von Gerichten und Tafeln (Bausteine zeigen ihre Rezeptmenge) und neue Rezepte. Lesen über `useDefaultServings`.
 
 ## Vorspeise im Planer (`src/lib/starters.ts`)
 
