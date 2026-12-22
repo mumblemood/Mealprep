@@ -4,16 +4,18 @@ import type { Course, RecipePairing } from './menu'
 export type BaseDiet = 'vegetarian' | 'vegan'
 
 /**
- * Gericht = vollständige Mahlzeit (Standard). Baustein = Komponente nach dem
- * Baukasten-Prinzip (Sauce, Grundrezept, Beilage, Brot …), die in Gerichten steckt.
+ * Gericht = vollständige Mahlzeit (Standard). Baustein = fertige Komponente, die
+ * direkt auf den Teller kommt (Reis, Sauce, Beilage, Brot …). Kochbasis = wird im
+ * Topf mitgekocht und nicht allein gegessen (Geschmackswürfel, Currypaste, Brühe …).
  * Tafel = gemeinsames Essen aus mehreren Bausteinen und einzelnen Zutaten
  * (Raclette, Fondue, Tapas, Grillabend), Mengen pro Person.
  */
-export type RecipeKind = 'dish' | 'component' | 'platter'
+export type RecipeKind = 'dish' | 'component' | 'base' | 'platter'
 
 export const RECIPE_KIND_LABELS: Record<RecipeKind, string> = {
   dish: 'Gericht',
   component: 'Baustein',
+  base: 'Kochbasis',
   platter: 'Tafel',
 }
 
@@ -108,8 +110,10 @@ export interface Recipe extends SyncMeta {
    * `data:image/…`-URL. Fehlt es, zeigt die App ein generiertes Platzhalterbild.
    */
   imageUrl?: string
-  /** Gericht, Baustein oder Tafel; fehlt es, gilt das Rezept als Gericht. */
+  /** Gericht, Baustein, Kochbasis oder Tafel; fehlt es, gilt das Rezept als Gericht. */
   kind?: RecipeKind
+  /** Nur bei Bausteinen: taugt auch als Kochbasis (z. B. Pesto) und steht in beiden Listen. */
+  alsoBase?: boolean
   /** Nur bei Tafeln: Bausteine, die mit auf den Tisch kommen. */
   components?: PlatterComponent[]
   /** Gang im Menü (Vorspeise/Hauptspeise); fehlt er, wird er aus Typ und Tags geschätzt. */

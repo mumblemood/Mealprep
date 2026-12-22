@@ -102,7 +102,9 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 
 ## Rezepttypen
 
-`Recipe.kind`: **Gericht** (`dish`, Standard), **Baustein** (`component`, z. B. Sauce, Grundrezept, Beilage) und **Tafel** (`platter`, z. B. Raclette, Fondue, Tapas). Eine Tafel verweist in `components` auf andere Rezepte (`portionsPerServing` = Portionen des Bausteins je Person) und hat eigene Zutaten pro Portion. Die Einkaufsliste rechnet die Zutaten der Bausteine mit (eine Ebene tief, keine verschachtelten Tafeln). Beispiel-Tafel: `src/seed/tafel.ts` (`seedTafelIfNeeded`).
+`Recipe.kind`: **Gericht** (`dish`, Standard), **Baustein** (`component`, fertig auf den Teller: Reis, Sauce, Beilage), **Kochbasis** (`base`, wird mitgekocht: Geschmackswürfel, Currypaste, Brühe) und **Tafel** (`platter`, z. B. Raclette, Fondue, Tapas). Eine Tafel verweist in `components` auf andere Rezepte (`portionsPerServing` = Portionen des Bausteins je Person) und hat eigene Zutaten pro Portion. Die Einkaufsliste rechnet die Zutaten der Bausteine mit (eine Ebene tief, keine verschachtelten Tafeln). Beispiel-Tafel: `src/seed/tafel.ts` (`seedTafelIfNeeded`).
+
+**Kochbasen** (`src/lib/cookingBases.ts`, `src/db/cookingBases.ts`): Bausteine mit `alsoBase` (z. B. Pesto) stehen in beiden Listen. Nennt ein Gericht eine Kochbasis als Zutat, verknüpft `linkCookingBases` beide über einen Vorratseintrag (`prep-base-<Rezept-ID>`, gezählt in Würfeln/Portionen) mit `usablePrepBases` und `coveredByPrepBaseId` – Einkaufsliste, Planer und Abbuchung laufen damit wie bei Baukasten-Basen. Läuft nach jedem Import; vorhandene Daten sortiert `sortCookingBasesIfNeeded` einmalig um. Kochbasen erscheinen nicht in der Bauküche und nicht in der Rezeptauswahl des Planers.
 
 ## Einkaufsliste (`src/lib/shoppingList.ts`)
 

@@ -1,5 +1,5 @@
 import type { Recipe } from '../types'
-import { guessRecipeKind } from './recipeKind'
+import { guessRecipeKind, withBaseRole } from './recipeKind'
 import { normalizeSearch } from './recipeSearch'
 import { sourceUrlKey } from './recipeSource'
 
@@ -161,9 +161,12 @@ export function planRecipeImport(existing: Recipe[], incoming: Recipe[], images:
     }
     const imageUrl = prev?.imageUrl ?? r.imageUrl ?? images[r.id]
     const favorite = prev?.favorite ?? r.favorite
-    const kind = r.kind ?? prev?.kind ?? guessRecipeKind(r)
-    const { imageUrl: _drop, favorite: _fav, kind: _kind, ...rest } = r
-    save.push({ ...rest, kind, ...(imageUrl ? { imageUrl } : {}), ...(favorite ? { favorite } : {}) })
+    // Ältere Dateien kennen nur „Baustein“ – eine schon als Kochbasis eingeordnete bleibt eine.
+    const kind = r.kind === 'component' && prev?.kind === 'base' ? 'base' : (r.kind ?? prev?.kind ?? guessRecipeKind(r))
+    const alsoBase = kind === 'component' ? (r.alsoBase ?? prev?.alsoBase) : undefined
+    const { imageUrl: _drop, favorite: _fav, kind: _kind, alsoBase: _also, ...rest } = r
+    const typed = { ...rest, kind, ...(alsoBase === undefined ? {} : { alsoBase }) }
+    save.push({ ...(prev?.kind ? typed : withBaseRole(typed)), ...(imageUrl ? { imageUrl } : {}), ...(favorite ? { favorite } : {}) })
     saved.add(r.id)
     nameOwner.set(key, r.id)
     if (!prev) addUrl(r)

@@ -21,12 +21,13 @@ export interface CourseGuess {
 }
 
 /**
- * Gang eines Rezepts: zuerst `course`, dann Tags. Bausteine (Saucen, Grundrezepte)
+ * Gang eines Rezepts: zuerst `course`, dann Tags. Bausteine und Kochbasen
  * sind kein eigener Gang.
  */
 export function classifyCourse(recipe: Pick<Recipe, 'course' | 'tags' | 'kind'>): CourseGuess {
   if (recipe.course) return { course: recipe.course, source: 'explicit', ambiguous: false }
-  if (recipeKind(recipe) === 'component') return { course: null, source: 'none', ambiguous: false }
+  const kind = recipeKind(recipe)
+  if (kind === 'component' || kind === 'base') return { course: null, source: 'none', ambiguous: false }
   const starter = recipe.tags.some((t) => STARTER_TAGS.has(t))
   const main = recipe.tags.some((t) => MAIN_TAGS.has(t)) || recipe.kind === 'platter'
   if (starter && !main) return { course: 'starter', source: 'tags', ambiguous: false }

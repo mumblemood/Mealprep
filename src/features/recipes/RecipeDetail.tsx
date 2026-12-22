@@ -5,7 +5,7 @@ import { LANE_LABELS, MEAL_SLOT_LABELS, type MealSlot, type Recipe } from '../..
 import { Button, IconButton } from '../../components/ui/Button'
 import { db } from '../../db'
 import { getRecipe, listRecipes, saveRecipe } from '../../db/repositories'
-import { sharedBaseRecipes } from '../../lib/baukasten'
+import { recipesByPrepItem, sharedBaseRecipes } from '../../lib/baukasten'
 import { downloadJson, slugify } from '../../lib/download'
 import { newId } from '../../lib/ids'
 import { nominalDuration } from '../../lib/recipeValidation'
@@ -20,7 +20,9 @@ import { useFeatures } from '../settings/useFeatures'
 import { FavoriteButton } from './library/FavoriteButton'
 import { tagDef } from '../../lib/recipeTags'
 import { useDefaultServings } from '../settings/useDefaultServings'
-import { recipeKind } from '../../lib/recipeKind'
+import { isCookingBase, recipeKind } from '../../lib/recipeKind'
+import { prepItemRecipeId } from '../../lib/blockRecipes'
+import { DEFAULT_PREP_RECIPES } from '../../seed/prepRecipes'
 import { RecipeBlockMarker } from '../builder/RecipeBlockMarker'
 import { PlanRecipeSheet } from '../planner/PlanRecipeSheet'
 import { formatLongDay } from '../../lib/week'
@@ -44,8 +46,9 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
       </div>
     )
 
-  // Gerichte und Tafeln starten mit der Standard-Portionszahl; Bausteine mit ihrer Rezeptmenge.
-  const current = servings ?? (recipeKind(recipe) !== 'component' && defaultServings ? defaultServings : recipe.servings)
+  // Gerichte und Tafeln starten mit der Standard-Portionszahl; Bausteine und Kochbasen mit ihrer Rezeptmenge.
+  const isPart = ['component', 'base'].includes(recipeKind(recipe))
+  const current = servings ?? (!isPart && defaultServings ? defaultServings : recipe.servings)
   const factor = current / recipe.servings
   const prepById = new Map((prepItems ?? []).map((p) => [p.id, p]))
   const stepTitle = new Map(recipe.steps.map((s) => [s.id, s.title]))
@@ -56,6 +59,17 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
     const part = recipeById.get(c.recipeId)
     return part ? [{ part, portions: c.portionsPerServing * current }] : []
   })
+
+  /** Rezept zum Selbermachen eines Vorratseintrags – macht Basen im Rezept antippbar. */
+  const baseRecipeId = (prepItemId: string) => {
+    const item = prepById.get(prepItemId)
+    const id = item && !item.deletedAt ? prepItemRecipeId(item, allRecipes ?? [], DEFAULT_PREP_RECIPES) : undefined
+    return id === recipe.id ? undefined : id
+  }
+  // Kochbasis: eigener Vorrat und alle Gerichte, die sie mitkochen
+  const ownItems = isCookingBase(recipe) ? (prepItems ?? []).filter((p) => !p.deletedAt && prepItemRecipeId(p, allRecipes ?? [], DEFAULT_PREP_RECIPES) === recipe.id) : []
+  const byPrep = recipesByPrepItem(ownItems.length ? (allRecipes ?? []) : [])
+  const cooksWith = [...new Map(ownItems.flatMap((p) => byPrep.get(p.id) ?? []).map((r) => [r.id, r])).values()].filter((r) => r.id !== recipe.id)
 
   const duplicate = async () => {
     const copy: Recipe = { ...structuredClone(recipe), id: newId(), name: `${recipe.name} (Kopie)` }
@@ -91,6 +105,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-stone-600">
           <DietBadge diet={recipe.baseDiet} tags={recipe.tags} hideVegetarianTag />
           {recipe.kind === 'component' && <span className="rounded-full bg-citrus-50 px-2 py-0.5 text-xs font-medium text-olive">🧱 Baustein</span>}
+          {isCookingBase(recipe) && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-900">🫙 {recipe.kind === 'base' ? 'Kochbasis' : 'auch Kochbasis'}</span>}
           {recipe.kind === 'platter' && <span className="rounded-full bg-terra-50 px-2 py-0.5 text-xs font-medium text-terra-600">🫕 Tafel</span>}
           <span className="inline-flex items-center gap-1"><Clock className="size-4" aria-hidden /> {nominalDuration(recipe)} Min.</span>
           {recipe.tags.map((t) => (
@@ -106,9 +121,11 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
               <ChefHat className="size-5" /> Kochmodus starten
             </Button>
           )}
-          <Button variant="secondary" className="w-full sm:w-auto" onClick={() => setPlanning(true)}>
-            <CalendarPlus className="size-5" /> Einplanen
-          </Button>
+          {recipe.kind !== 'base' && (
+            <Button variant="secondary" className="w-full sm:w-auto" onClick={() => setPlanning(true)}>
+              <CalendarPlus className="size-5" /> Einplanen
+            </Button>
+          )}
         </div>
         {planned && (
           <p role="status" className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-900">
@@ -131,7 +148,29 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
         )}
       </header>
 
-      {recipe.kind !== 'platter' && <RecipeBlockMarker recipe={recipe} />}
+      {recipe.kind !== 'platter' && recipe.kind !== 'base' && <RecipeBlockMarker recipe={recipe} />}
+
+      {(recipe.kind === 'base' || cooksWith.length > 0) && (
+        <section aria-label="Kochbasis" className="rounded-2xl bg-sky-50 p-4 text-sm text-sky-950">
+          <h3 className="flex items-center gap-1.5 font-semibold"><Snowflake className="size-4" aria-hidden /> Damit kochst du</h3>
+          {cooksWith.length > 0 ? (
+            <ul>
+              {cooksWith.map((r) => (
+                <li key={r.id}>
+                  <button type="button" className="min-h-11 text-left font-medium underline underline-offset-2" onClick={() => navigate('recipes', r.id)}>
+                    {r.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1">Noch kein Gericht verknüpft. Kommt mit in den Topf und wird nicht allein gegessen.</p>
+          )}
+          {ownItems.map((p) => (
+            <p key={p.id} className="mt-1">Im Vorrat: {formatAmount(p.portionsAvailable)} {p.unit}</p>
+          ))}
+        </section>
+      )}
 
       {recipe.usablePrepBases.length > 0 && (
         <section className="rounded-2xl bg-sky-50 p-4 text-sm text-sky-950">
@@ -142,7 +181,14 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
               const need = b.unitsPerServing * current
               return (
                 <li key={b.prepItemId}>
-                  {item?.name ?? 'Unbekannte Basis'}: {formatAmount(need)} {item?.unit ?? ''} benötigt ·{' '}
+                  {baseRecipeId(b.prepItemId) ? (
+                    <button type="button" className="min-h-11 font-medium underline underline-offset-2" onClick={() => navigate('recipes', baseRecipeId(b.prepItemId)!)}>
+                      {item?.name}
+                    </button>
+                  ) : (
+                    (item?.name ?? 'Unbekannte Basis')
+                  )}
+                  : {formatAmount(need)} {item?.unit ?? ''} benötigt ·{' '}
                   {item && !item.deletedAt ? `${item.portionsAvailable} im Vorrat` : 'nicht im Vorrat'}
                 </li>
               )
@@ -210,8 +256,14 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
           {recipe.ingredients.map((i) => (
             <li key={i.id} className="flex items-baseline justify-between gap-3 px-4 py-2.5">
               <span>
-                {i.name}
-                {i.coveredByPrepBaseId && (
+                {i.coveredByPrepBaseId && prepById.get(i.coveredByPrepBaseId)?.name === i.name && baseRecipeId(i.coveredByPrepBaseId) ? (
+                  <button type="button" className="-my-2.5 min-h-11 text-left font-medium text-green-800 underline underline-offset-2" onClick={() => navigate('recipes', baseRecipeId(i.coveredByPrepBaseId!)!)}>
+                    {i.name}
+                  </button>
+                ) : (
+                  i.name
+                )}
+                {i.coveredByPrepBaseId && prepById.get(i.coveredByPrepBaseId)?.name !== i.name && (
                   <span className="ml-2 text-xs text-sky-700">in {prepById.get(i.coveredByPrepBaseId)?.name ?? 'Basis'}</span>
                 )}
               </span>

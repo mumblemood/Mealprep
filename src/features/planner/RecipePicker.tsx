@@ -70,7 +70,8 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
   const pool = useMemo(() => {
     const stocked = (r: Recipe) =>
       (coverages.get(r.id)?.percent ?? 0) >= FROM_STOCK_PERCENT || r.usablePrepBases.some((b) => pantry.stockedPrepIds.has(b.prepItemId))
-    return recipes.filter((r) => (diet === 'all' || r.baseDiet === diet) && (!filter || !filterOn || filter.test(r)) && (!fromStock || stocked(r)))
+    // Kochbasen isst man nicht allein, sie werden mitgekocht.
+    return recipes.filter((r) => r.kind !== 'base' && (diet === 'all' || r.baseDiet === diet) && (!filter || !filterOn || filter.test(r)) && (!fromStock || stocked(r)))
   }, [recipes, diet, filter, filterOn, fromStock, coverages, pantry])
   const results = useMemo(() => searchRecipes(pool, query, lastPlanned), [pool, query, lastPlanned])
   const searching = query.trim() !== ''

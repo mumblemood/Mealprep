@@ -35,7 +35,7 @@ export function blockRecipeMap(blocks: readonly BuildingBlock[], recipes: readon
 /**
  * Rezept zum Selbermachen für einen Vorrat-Eintrag: zuerst das am Eintrag
  * gewählte, dann die Vorgabe (z. B. für Baukasten-Seeds), sonst ein
- * gleichnamiges Baustein-Rezept. Gelöschte Rezepte zählen nicht.
+ * gleichnamiges Baustein- oder Kochbasis-Rezept. Gelöschte Rezepte zählen nicht.
  */
 export function prepItemRecipeId(
   item: Pick<PrepItem, 'id' | 'name' | 'recipeId'>,
@@ -48,5 +48,5 @@ export function prepItemRecipeId(
   const fallback = defaults[item.id]
   if (exists(fallback)) return fallback
   const key = normalize(item.name)
-  return active.find((r) => r.kind === 'component' && normalize(r.name) === key)?.id
+  return active.find((r) => (r.kind === 'component' || r.kind === 'base') && normalize(r.name) === key)?.id
 }

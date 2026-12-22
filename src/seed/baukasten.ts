@@ -73,7 +73,7 @@ export function createBaukastenPrepItems(today: Date = new Date()): PrepItem[] {
       'Baukasten: Roma-Tomaten, Zwiebel und Jalapeño fein gewürfelt, Koriander, viel Limettensaft und Salz. Nur kurz haltbar – frisch im Kühlschrank lagern.'),
     item(P.pickles, 'Eingelegte Möhren & Jalapeños', 'Gemüse', 21,
       'Baukasten: Möhrenstifte und Jalapeño-Ringe mit heißem Sud aus Reisessig und Wasser (1:1), Zucker und Salz übergießen. Nach 30 Min. gut, wird mit der Zeit besser. Kühlschrank.'),
-    item(P.korma, 'Korma-Gewürzpaste', 'Saucen & Basen', 90,
+    item(P.korma, 'Korma-Gewürzpaste', 'Kochbasen', 90,
       'Baukasten: Senfsaat und Kreuzkümmelsamen mörsern, mit Knoblauch und Ingwer zur Paste reiben. Im Eiswürfelbehälter einfrieren.'),
   ]
 }

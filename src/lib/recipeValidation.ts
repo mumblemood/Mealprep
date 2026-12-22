@@ -82,7 +82,8 @@ export function normalizeRecipe(v: unknown): Recipe {
     ...(isObj(o.source) && str(o.source.name).trim()
       ? { source: { name: str(o.source.name).trim(), ...(optStr(o.source.url)?.trim() ? { url: str(o.source.url).trim() } : {}) } }
       : {}),
-    ...(o.kind === 'dish' || o.kind === 'component' || o.kind === 'platter' ? { kind: o.kind } : {}),
+    ...(o.kind === 'dish' || o.kind === 'component' || o.kind === 'base' || o.kind === 'platter' ? { kind: o.kind } : {}),
+    ...(typeof o.alsoBase === 'boolean' ? { alsoBase: o.alsoBase } : {}),
     ...(Array.isArray(o.components)
       ? {
           components: arr(o.components)

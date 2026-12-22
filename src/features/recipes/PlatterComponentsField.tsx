@@ -21,7 +21,7 @@ export function PlatterComponentsField({
   onChange: (next: PlatterComponent[]) => void
 }) {
   const byId = new Map(recipes.map((r) => [r.id, r]))
-  const candidates = recipes.filter((r) => r.id !== selfId && recipeKind(r) !== 'platter' && !value.some((c) => c.recipeId === r.id))
+  const candidates = recipes.filter((r) => r.id !== selfId && recipeKind(r) !== 'platter' && recipeKind(r) !== 'base' && !value.some((c) => c.recipeId === r.id))
   const components = candidates.filter((r) => recipeKind(r) === 'component')
   const dishes = candidates.filter((r) => recipeKind(r) === 'dish')
 

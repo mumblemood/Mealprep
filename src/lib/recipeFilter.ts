@@ -1,5 +1,5 @@
 import type { Recipe, RecipeKind } from '../types'
-import { recipeKind, shuffleRank, type SortMode } from './recipeKind'
+import { matchesKinds, shuffleRank, type SortMode } from './recipeKind'
 import { normalizeSearch, recipeMatchScore } from './recipeSearch'
 import { recipeSource, sourceAuthorKey } from './recipeSource'
 import { FROM_STOCK_PERCENT } from './pantry'
@@ -176,7 +176,7 @@ export function filterRecipes(
   const bump = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1)
 
   for (const r of recipes) {
-    if (kinds && !kinds.includes(recipeKind(r))) continue
+    if (kinds && !matchesKinds(r, kinds)) continue
     const score = query.trim() ? recipeMatchScore(r, query) : 1
     if (score === 0) continue
     const keys = recipeFacetKeys(r, ctx)

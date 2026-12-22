@@ -143,12 +143,19 @@ export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew
             <NumberInput min={1} value={recipe.servings} onValueChange={(n) => update({ servings: n })} />
           </Field>
           <Field label="Typ" className="col-span-2">
-            <Select value={recipe.kind ?? 'dish'} onChange={(e) => update({ kind: e.target.value as RecipeKind })}>
+            <Select value={recipe.kind ?? 'dish'} onChange={(e) => update({ kind: e.target.value as RecipeKind, alsoBase: e.target.value === 'component' ? recipe.alsoBase : undefined })}>
               <option value="dish">Gericht – vollständige Mahlzeit</option>
-              {(features.componentRecipes || recipe.kind === 'component') && <option value="component">Baustein – Sauce, Grundrezept, Beilage …</option>}
+              {(features.componentRecipes || recipe.kind === 'component') && <option value="component">Baustein – fertig auf den Teller (Reis, Sauce, Beilage …)</option>}
+              {(features.componentRecipes || recipe.kind === 'base') && <option value="base">Kochbasis – kommt in den Topf (Würfel, Paste, Brühe …)</option>}
               {(features.platters || recipe.kind === 'platter') && <option value="platter">Tafel – Raclette, Fondue, Tapas, Grillabend …</option>}
             </Select>
           </Field>
+          {recipe.kind === 'component' && (
+            <label className="col-span-2 flex min-h-11 items-center gap-3 text-sm">
+              <input type="checkbox" className="size-5 accent-green-800" checked={recipe.alsoBase ?? false} onChange={(e) => update({ alsoBase: e.target.checked })} />
+              Auch als Kochbasis verwendbar (steht dann in beiden Listen)
+            </label>
+          )}
           <Field label="Gang (für „Vorspeise hinzufügen“ im Planer)" className="col-span-2">
             <Select value={recipe.course ?? ''} onChange={(e) => update({ course: (e.target.value || undefined) as Course | undefined })}>
               <option value="">Automatisch{guessedCourse ? ` (erkannt: ${COURSE_LABELS[guessedCourse]})` : ' (nicht erkannt)'}</option>
