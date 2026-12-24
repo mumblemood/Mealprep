@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ClipboardPaste, FileUp, Link2, PencilLine } from 'lucide-react'
+import { ClipboardPaste, FileUp, Link2, PencilLine, Video } from 'lucide-react'
 import { Sheet } from '../../components/ui/Sheet'
 import { navigate } from '../../lib/useHashRoute'
 
@@ -28,6 +28,7 @@ export function AddRecipeSheet({ onClose, onImportFile }: { onClose: () => void;
       <ul className="space-y-1">
         <Option icon={<PencilLine className="size-5" aria-hidden />} title="Neu anlegen" hint="Leeres Rezept selbst ausfüllen" onClick={() => go('new')} />
         <Option icon={<Link2 className="size-5" aria-hidden />} title="Per Link" hint="Rezeptseite aus dem Internet übernehmen" onClick={() => go('import')} />
+        <Option icon={<Video className="size-5" aria-hidden />} title="Aus YouTube-Video" hint="Gemini liest das Rezept aus dem Video, du fügst es hier ein" onClick={() => go('video')} />
         <Option icon={<ClipboardPaste className="size-5" aria-hidden />} title="Text einfügen" hint="Rezepttext aus der Zwischenablage erkennen" onClick={() => go('paste')} />
         <Option
           icon={<FileUp className="size-5" aria-hidden />}
