@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, ClipboardPaste, Info, Link2, Loader2, Wand2 } from 'lucide-react'
+import { ArrowLeft, ClipboardPaste, Info, Link2, Loader2, Video, Wand2 } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, TextArea, TextInput } from '../../components/ui/Field'
 import { listRecipes } from '../../db/repositories'
@@ -11,7 +11,7 @@ import { navigate, navigateBack } from '../../lib/useHashRoute'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
 import { RecipeEditor } from './RecipeEditor'
 
-type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; text: string } | { kind: 'done'; result: LinkImportResult }
+type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; text: string; video?: boolean } | { kind: 'done'; result: LinkImportResult }
 
 /** Per „Teilen“ geschickter Rezepttext (zu lang für die Adresse). */
 export const SHARED_TEXT_KEY = 'baukueche.sharedRecipeText'
@@ -37,7 +37,7 @@ export function RecipeLinkImport({ mode, initialUrl }: { mode: 'link' | 'text'; 
     const url = normalizeRecipeLink(raw)
     if (!url) return setState({ kind: 'error', text: 'Das sieht nicht nach einem Link aus.' })
     if (isVideoLink(url))
-      return setState({ kind: 'error', text: 'Aus Videos lassen sich Rezepte nicht automatisch lesen. Kopiere das Rezept als Text (z. B. aus der Videobeschreibung) und füge es unter „Text einfügen“ ein.' })
+      return setState({ kind: 'error', video: true, text: 'Videos kann die App nicht selbst lesen. Bei YouTube schreibt dir Gemini das Rezept auf, sonst kopierst du es als Text und fügst es unter „Text einfügen“ ein.' })
     setState({ kind: 'loading' })
     try {
       const page = await fetchRecipePage(url)
@@ -173,9 +173,14 @@ export function RecipeLinkImport({ mode, initialUrl }: { mode: 'link' | 'text'; 
           {state.text}
         </p>
       )}
+      {state.kind === 'error' && state.video && (
+        <Button variant="secondary" className="w-full" onClick={() => navigate('recipes', 'video')}>
+          <Video className="size-4" aria-hidden /> Rezept mit Gemini aus dem Video holen
+        </Button>
+      )}
       {mode === 'link' && (
         <p className="text-xs text-stone-500">
-          Tipp: In der installierten App kannst du eine Rezeptseite oder einen Rezepttext auch über „Teilen → Bauküche“ schicken. Videos (YouTube, Instagram, TikTok) gehen nicht automatisch.
+          Tipp: In der installierten App kannst du eine Rezeptseite oder einen Rezepttext auch über „Teilen → Bauküche“ schicken. Für YouTube-Videos gibt es „Aus YouTube-Video“ im „+“-Menü.
         </p>
       )}
     </form>
