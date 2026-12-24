@@ -10,6 +10,8 @@ export interface ShoppingListItem {
   category: ShoppingCategory
   /** Rezeptnamen, aus denen der Bedarf stammt. */
   sources: string[]
+  /** Geplante Mahlzeiten, aus denen der Bedarf stammt (für den Sprung in den Plan). */
+  mealIds: string[]
   /** Berechnete Werte vor einer Bearbeitung von Hand – gesetzt, wenn der Eintrag angepasst wurde. */
   original?: { name: string; amount: number; unit: string }
 }

@@ -37,6 +37,7 @@ export interface CoveredByPrep {
   name: string
   prepName: string
   recipeName: string
+  mealId: string
 }
 
 export interface ShoppingListResult {
@@ -82,7 +83,7 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
   const merged = new Map<string, ShoppingListItem>()
   const coveredByPrep: CoveredByPrep[] = []
 
-  const add = (ing: Ingredient, amount: number, source: string) => {
+  const add = (ing: Ingredient, amount: number, source: string, mealId: string) => {
     if (!ing.name.trim()) return
     const { unit, factor } = normalizeUnit(ing.unit)
     const key = itemKey(ing.name, ing.unit)
@@ -90,8 +91,9 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
     if (existing) {
       existing.amount += amount * factor
       if (!existing.sources.includes(source)) existing.sources.push(source)
+      if (!existing.mealIds.includes(mealId)) existing.mealIds.push(mealId)
     } else {
-      merged.set(key, { key, name: ing.name.trim(), amount: amount * factor, unit, category: ing.category, sources: [source] })
+      merged.set(key, { key, name: ing.name.trim(), amount: amount * factor, unit, category: ing.category, sources: [source], mealIds: [mealId] })
     }
   }
 
@@ -105,18 +107,18 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
 
   for (const meal of inRange) {
     if (meal.custom) {
-      for (const ing of meal.custom.ingredients) add(ing, ing.amount, meal.custom.name)
+      for (const ing of meal.custom.ingredients) add(ing, ing.amount, meal.custom.name, meal.id)
       continue
     }
     const share = shares.get(meal.id) ?? 1
     const servings = meal.servings * share
     if (meal.combo) {
       const { items, fromPrep } = comboShoppingList([{ ...meal.combo, servings }], catalog, [...comboStock.values()])
-      for (const it of items) add({ id: '', name: it.name, amount: it.amount, unit: it.unit, category: it.category }, it.amount, meal.combo.name)
+      for (const it of items) add({ id: '', name: it.name, amount: it.amount, unit: it.unit, category: it.category }, it.amount, meal.combo.name, meal.id)
       for (const p of fromPrep) {
         const item = p.block.prepItemId ? comboStock.get(p.block.prepItemId) : undefined
         if (item) comboStock.set(item.id, { ...item, portionsAvailable: item.portionsAvailable - p.portions })
-        coveredByPrep.push({ name: p.block.name, prepName: item?.name ?? p.block.name, recipeName: meal.combo.name })
+        coveredByPrep.push({ name: p.block.name, prepName: item?.name ?? p.block.name, recipeName: meal.combo.name, mealId: meal.id })
       }
       continue
     }
@@ -126,22 +128,22 @@ export function buildShoppingList({ meals, recipes, prepItems, from, to, today, 
     const covered = meal.usePrepBase ? coveredBaseIds(allocations.get(meal.id)) : new Set<string>()
     for (const ing of recipe.ingredients) {
       if (ing.coveredByPrepBaseId && covered.has(ing.coveredByPrepBaseId)) {
-        coveredByPrep.push({ name: ing.name, prepName: prepItems.get(ing.coveredByPrepBaseId)?.name ?? 'Basis', recipeName: recipe.name })
+        coveredByPrep.push({ name: ing.name, prepName: prepItems.get(ing.coveredByPrepBaseId)?.name ?? 'Basis', recipeName: recipe.name, mealId: meal.id })
         continue
       }
-      add(ing, ing.amount * factor, recipe.name)
+      add(ing, ing.amount * factor, recipe.name, meal.id)
     }
     // Tafel: Bausteine mit ihren Zutaten, skaliert auf die Personenzahl (eine Ebene tief).
     for (const c of recipe.components ?? []) {
       const part = recipes.get(c.recipeId)
       if (!part || part.id === recipe.id) continue
       const partFactor = (c.portionsPerServing * servings) / (part.servings || 1)
-      for (const ing of part.ingredients) add(ing, ing.amount * partFactor, `${recipe.name} (${part.name})`)
+      for (const ing of part.ingredients) add(ing, ing.amount * partFactor, `${recipe.name} (${part.name})`, meal.id)
     }
     for (const sel of meal.addonSelections) {
       const addon = recipe.optionalAddons.find((a) => a.id === sel.addonId)
       if (!addon || sel.servings <= 0) continue
-      for (const ing of addon.ingredients) add(ing, ing.amount * sel.servings * share, `${recipe.name} (+ ${addon.name})`)
+      for (const ing of addon.ingredients) add(ing, ing.amount * sel.servings * share, `${recipe.name} (+ ${addon.name})`, meal.id)
     }
   }
 

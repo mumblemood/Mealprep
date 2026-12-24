@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Blocks, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import { Blocks, BookOpen, Minus, Pencil, Plus, Snowflake } from 'lucide-react'
 import { MEAL_SLOT_LABELS, type Ingredient, type PlannedMeal, type PrepItem, type Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Switch } from '../../components/ui/Switch'
@@ -19,6 +19,7 @@ import { QuickRecipeForm } from './QuickRecipeForm'
 import { IngredientRows } from '../recipes/IngredientRows'
 import { Field, TextInput } from '../../components/ui/Field'
 import { RecipePicker } from './RecipePicker'
+import { MealShoppingSection } from './MealShoppingSection'
 import { useCourseShares } from '../settings/useCourseShares'
 import { useFeatures } from '../settings/useFeatures'
 
@@ -44,11 +45,22 @@ interface Props {
   allMeals: PlannedMeal[]
   today: string
   onDone: () => void
+  /** Öffnet das Rezept der (gespeicherten) Mahlzeit. */
+  onOpenRecipe: (meal: Omit<PlannedMeal, 'updatedAt'>) => void
+}
+
+/** Knopf zum Rezept; ungespeicherte Änderungen werden vorher übernommen, damit sie nicht verloren gehen. */
+function OpenRecipeButton({ changed, onClick }: { changed: boolean; onClick: () => void }) {
+  return (
+    <Button variant="secondary" className="w-full" onClick={onClick}>
+      <BookOpen className="size-4" aria-hidden /> {changed ? 'Speichern & Rezept öffnen' : 'Rezept öffnen'}
+    </Button>
+  )
 }
 
 export function MealEditor(props: Props) {
   if (props.draft.custom) return <CustomMealEditor draft={props.draft} isNew={props.isNew} onDone={props.onDone} />
-  return props.draft.combo ? <ComboMealEditor draft={props.draft} onDone={props.onDone} /> : <RecipeMealEditor {...props} />
+  return props.draft.combo ? <ComboMealEditor draft={props.draft} onDone={props.onDone} onOpenRecipe={props.onOpenRecipe} /> : <RecipeMealEditor {...props} />
 }
 
 /** Freies Gericht ohne Rezept: Name, Portionen und Zutaten – jederzeit bearbeitbar. */
@@ -57,45 +69,48 @@ function CustomMealEditor({ draft, isNew, onDone, onCancel }: Pick<Props, 'draft
   const [servings, setServings] = useState(draft.servings)
   const [ingredients, setIngredients] = useState<Ingredient[]>(draft.custom?.ingredients ?? [])
   const [toShopping, setToShopping] = useState(Boolean(draft.onShoppingList))
+  const formId = useId()
+  const meal = {
+    ...draft,
+    recipeId: '',
+    servings,
+    custom: { name: name.trim(), ingredients: ingredients.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim() })) },
+    onShoppingList: toShopping,
+  }
   const save = async () => {
     if (!name.trim()) return
-    await savePlannedMeal({
-      ...draft,
-      recipeId: '',
-      servings,
-      custom: { name: name.trim(), ingredients: ingredients.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim() })) },
-      onShoppingList: toShopping,
-    })
+    await savePlannedMeal(meal)
     onDone()
   }
   return (
-    <form
-      className="space-y-4"
-      aria-label="Gericht ohne Rezept"
-      onSubmit={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        void save()
-      }}
-    >
-      <p className="text-sm text-stone-500">
-        {formatLongDay(draft.date)} · {MEAL_SLOT_LABELS[draft.slot]} · ohne Rezept
-      </p>
-      <Field label="Gericht">
-        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Reste-Pfanne, Pizza bei Oma" autoFocus={isNew} />
-      </Field>
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-stone-600">Portionen</span>
-        <Stepper label="Portionen" value={servings} min={1} max={20} onChange={setServings} />
-      </div>
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-stone-600">Zutaten (optional, Mengen für die ganze Mahlzeit)</p>
-        <IngredientRows value={ingredients} onChange={setIngredients} />
-      </div>
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" className="size-5 accent-green-700" checked={toShopping} onChange={(e) => setToShopping(e.target.checked)} />
-        Zutaten auf die Einkaufsliste
-      </label>
+    <div className="space-y-4">
+      <form
+        id={formId}
+        className="space-y-4"
+        aria-label="Gericht ohne Rezept"
+        onSubmit={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          void save()
+        }}
+      >
+        <p className="text-sm text-stone-500">
+          {formatLongDay(draft.date)} · {MEAL_SLOT_LABELS[draft.slot]} · ohne Rezept
+        </p>
+        <Field label="Gericht">
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Reste-Pfanne, Pizza bei Oma" autoFocus={isNew} />
+        </Field>
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-stone-600">Portionen</span>
+          <Stepper label="Portionen" value={servings} min={1} max={20} onChange={setServings} />
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-stone-600">Zutaten (optional, Mengen für die ganze Mahlzeit)</p>
+          <IngredientRows value={ingredients} onChange={setIngredients} />
+        </div>
+      </form>
+      {/* außerhalb des Formulars, weil die Einträge eigene Formulare haben */}
+      <MealShoppingSection meal={meal} isNew={isNew} onToggle={setToShopping} />
       <div className="flex justify-between gap-2 pt-2">
         {isNew ? (
           onCancel ? (
@@ -110,19 +125,26 @@ function CustomMealEditor({ draft, isNew, onDone, onCancel }: Pick<Props, 'draft
             Entfernen
           </Button>
         )}
-        <Button type="submit" disabled={!name.trim()}>
+        <Button type="submit" form={formId} disabled={!name.trim()}>
           {isNew ? 'Einplanen' : 'Speichern'}
         </Button>
       </div>
-    </form>
+    </div>
   )
 }
 
 /** Eingeplanter Baukasten-Teller: Portionen ändern, im Baukasten öffnen oder entfernen. */
-function ComboMealEditor({ draft, onDone }: Pick<Props, 'draft' | 'onDone'>) {
+function ComboMealEditor({ draft, onDone, onOpenRecipe }: Pick<Props, 'draft' | 'onDone' | 'onOpenRecipe'>) {
   const { builder } = useFeatures()
   const [servings, setServings] = useState(draft.servings)
+  const [toShopping, setToShopping] = useState(Boolean(draft.onShoppingList))
   const combo = draft.combo!
+  const meal = { ...draft, servings, onShoppingList: toShopping }
+  const changed = servings !== draft.servings
+  const openRecipe = async () => {
+    if (changed) await savePlannedMeal(meal)
+    onOpenRecipe(meal)
+  }
   const catalog = useBlockCatalog()
   const blocks = pickedBlocks(combo.picks, catalog)
   const format = blocks.find((b) => b.slot === 'base')?.format ?? 'bowl'
@@ -143,22 +165,24 @@ function ComboMealEditor({ draft, onDone }: Pick<Props, 'draft' | 'onDone'>) {
         <span className="text-sm font-medium text-stone-600">Portionen</span>
         <Stepper label="Portionen" value={servings} min={1} max={20} onChange={setServings} />
       </div>
+      <OpenRecipeButton changed={changed} onClick={() => void openRecipe()} />
       {builder && (
         <Button variant="secondary" className="w-full" onClick={() => navigate('build', 'c', encodeCombo({ ...combo, servings }))}>
           <Blocks className="size-4" /> Im Baukasten öffnen
         </Button>
       )}
+      <MealShoppingSection meal={meal} isNew={false} onToggle={setToShopping} />
       <div className="flex justify-between gap-2 pt-2">
         <Button variant="danger" onClick={() => void deletePlannedMeal(draft.id).then(onDone)}>
           Entfernen
         </Button>
-        <Button onClick={() => void savePlannedMeal({ ...draft, servings }).then(onDone)}>Speichern</Button>
+        <Button onClick={() => void savePlannedMeal(meal).then(onDone)}>Speichern</Button>
       </div>
     </div>
   )
 }
 
-function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, onDone }: Props) {
+function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, onDone, onOpenRecipe }: Props) {
   const [meal, setMeal] = useState(draft)
   // Frisch angelegtes Rezept, bis die Live-Query es nachliefert
   const [created, setCreated] = useState<Recipe | null>(null)
@@ -196,14 +220,25 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
       addonSelections: [...m.addonSelections.filter((s) => s.addonId !== addonId), ...(servings > 0 ? [{ addonId, servings }] : [])],
     }))
 
+  // So wird die Mahlzeit gespeichert: Basis nur, wenn das Rezept eine kennt, Add-ons höchstens für alle Portionen
+  const normalized = {
+    ...meal,
+    usePrepBase: meal.usePrepBase && (recipe?.usablePrepBases.length ?? 0) > 0,
+    addonSelections: meal.addonSelections.map((s) => ({ ...s, servings: Math.min(s.servings, meal.servings) })),
+  }
   const save = async () => {
     if (!recipe) return
-    await savePlannedMeal({
-      ...meal,
-      usePrepBase: meal.usePrepBase && recipe.usablePrepBases.length > 0,
-      addonSelections: meal.addonSelections.map((s) => ({ ...s, servings: Math.min(s.servings, meal.servings) })),
-    })
+    await savePlannedMeal(normalized)
     onDone()
+  }
+  const changed =
+    meal.recipeId !== draft.recipeId ||
+    meal.servings !== draft.servings ||
+    meal.usePrepBase !== draft.usePrepBase ||
+    JSON.stringify(meal.addonSelections) !== JSON.stringify(draft.addonSelections)
+  const openRecipe = async () => {
+    if (changed) await savePlannedMeal(normalized)
+    onOpenRecipe(normalized)
   }
 
   return (
@@ -272,6 +307,7 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
           </Button>
         </div>
       )}
+      {mode === 'details' && recipe && !isNew && <OpenRecipeButton changed={changed} onClick={() => void openRecipe()} />}
 
       {mode === 'details' && recipe && (
         <>
@@ -318,6 +354,8 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
               })}
             </div>
           )}
+
+          <MealShoppingSection meal={normalized} isNew={isNew} onToggle={(on) => setMeal((m) => ({ ...m, onShoppingList: on }))} />
         </>
       )}
 

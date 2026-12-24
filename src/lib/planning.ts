@@ -53,3 +53,8 @@ export function allocatePrep(
 export function coveredBaseIds(allocations: PrepAllocation[] | undefined): Set<string> {
   return new Set((allocations ?? []).filter((a) => a.covered).map((a) => a.prepItemId))
 }
+
+/** Anzeigename einer geplanten Mahlzeit: freies Gericht, Baukasten-Teller oder Rezept (`''`, wenn das Rezept fehlt). */
+export function plannedMealName(meal: Pick<PlannedMeal, 'custom' | 'combo' | 'recipeId'>, recipes: ReadonlyMap<string, Pick<Recipe, 'name'>>): string {
+  return meal.custom?.name ?? meal.combo?.name ?? recipes.get(meal.recipeId)?.name ?? ''
+}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Blocks, BookOpen, CheckCircle2, CornerDownRight, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake, Undo2 } from 'lucide-react'
 import { MEAL_SLOT_LABELS, type MealSlot, type PlannedMeal } from '../../types'
@@ -10,9 +10,9 @@ import { listAllMeals, listPrepItems, listRecipes, markMealCooked, setMealsOnSho
 import { addDays, parseISODate, toISODate } from '../../lib/dates'
 import { newId } from '../../lib/ids'
 import { encodeCombo } from '../../lib/comboShare'
-import { allocatePrep } from '../../lib/planning'
+import { allocatePrep, plannedMealName } from '../../lib/planning'
 import { minutesSavedWithPrepBases } from '../../lib/schedule'
-import { navigate } from '../../lib/useHashRoute'
+import { navigate, routeHash } from '../../lib/useHashRoute'
 import { useSwipe } from '../../lib/useSwipe'
 import { formatDay, formatRange, formatWeekday, isoWeekNumber, startOfWeek, weekDates } from '../../lib/week'
 import { MealEditor } from './MealEditor'
@@ -22,6 +22,7 @@ import { COURSE_LABELS } from '../../types'
 import { useCourseShares } from '../settings/useCourseShares'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
 
+/** Routen: `#/planner[/:datum]`, `/:datum/meal/:mealId` (Detailansicht der Mahlzeit offen, z. B. aus der Einkaufsliste). */
 export function WeekPlanner({ params }: { params: string[] }) {
   const today = toISODate(new Date())
   const monday = startOfWeek(params[0] && /^\d{4}-\d{2}-\d{2}$/.test(params[0]) ? parseISODate(params[0]) : new Date())
@@ -39,14 +40,30 @@ export function WeekPlanner({ params }: { params: string[] }) {
   // Richtung des letzten Wochenwechsels – steuert die Einblend-Animation der neuen Woche.
   const [enterFrom, setEnterFrom] = useState<'left' | 'right' | null>(null)
   const daysRef = useRef<HTMLDivElement>(null)
+  // Per Link geöffnete Mahlzeit; `closedLink` merkt sich, dass die Detailansicht geschlossen wurde.
+  const linkedId = params[1] === 'meal' ? params[2] : undefined
+  const [closedLink, setClosedLink] = useState<string | null>(null)
+  const linkedMeal = linkedId ? allMeals?.find((m) => m.id === linkedId) : undefined
   const [addingStarter, setAddingStarter] = useState<PlannedMeal | null>(null)
+
+  // Verlinkte Mahlzeit in den Blick holen, damit sie nach dem Schließen sichtbar ist
+  const linkedLoaded = recipes && prepList ? linkedMeal?.id : undefined
+  useEffect(() => {
+    if (linkedLoaded) document.getElementById(`meal-${linkedLoaded}`)?.scrollIntoView?.({ block: 'center' })
+  }, [linkedLoaded])
+
+  const open = editing ?? (linkedMeal && linkedMeal.id !== closedLink ? { draft: linkedMeal, isNew: false } : null)
+  const closeEditor = () => {
+    setEditing(null)
+    setClosedLink(linkedId ?? null)
+  }
 
   const goWeek = (delta: number) => {
     setEnterFrom(delta > 0 ? 'right' : 'left')
     navigate('planner', toISODate(addDays(monday, delta * 7)))
   }
   // Nach links wischen = nächste Woche, nach rechts = vorherige (wie beim Blättern).
-  const swipe = useSwipe({ onSwipe: (dir) => goWeek(dir === 'left' ? 1 : -1), dragTarget: daysRef, enabled: !editing && !addingStarter })
+  const swipe = useSwipe({ onSwipe: (dir) => goWeek(dir === 'left' ? 1 : -1), dragTarget: daysRef, enabled: !open && !addingStarter })
 
   const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
   const prepItems = useMemo(() => new Map((prepList ?? []).map((p) => [p.id, p])), [prepList])
@@ -61,7 +78,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
       .filter((m) => m.date === date && m.slot === slot)
       // stabil nach Name, damit Karten beim Abhaken oder Übernehmen nicht springen
       .sort((a, b) => mealName(a).localeCompare(mealName(b), 'de') || a.id.localeCompare(b.id))
-  const mealName = (m: PlannedMeal) => m.custom?.name ?? m.combo?.name ?? recipeMap.get(m.recipeId)?.name ?? ''
+  const mealName = (m: PlannedMeal) => plannedMealName(m, recipeMap)
   const weekMeals = allMeals.filter((m) => m.date >= from && m.date <= to)
   const weekOpen = weekMeals.filter((m) => !m.cookedAt)
   const weekPending = weekOpen.filter((m) => !m.onShoppingList)
@@ -77,6 +94,17 @@ export function WeekPlanner({ params }: { params: string[] }) {
       isNew: true,
       draft: { id: newId(), date, slot, recipeId: '', servings: defaultServings, addonSelections: [], usePrepBase: false },
     })
+
+  const openRecipe = (meal: Omit<PlannedMeal, 'updatedAt'>) => {
+    const share = shares.get(meal.id) ?? 1
+    if (meal.combo) navigate('build', 'cook', encodeCombo({ ...meal.combo, servings: meal.servings }), ...(share !== 1 ? [String(Math.round(share * 100))] : []))
+    else navigate('recipes', meal.recipeId, 'meal', meal.id)
+  }
+  // Aus der Detailansicht: „Zurück“ soll wieder in der Detailansicht landen
+  const openRecipeFromDetails = (meal: Omit<PlannedMeal, 'updatedAt'>) => {
+    history.replaceState(history.state, '', routeHash('planner', meal.date, 'meal', meal.id))
+    openRecipe(meal)
+  }
 
   const renderMeal = (meal: PlannedMeal, slot: MealSlot, isStarter = false) => {
     const recipe = recipeMap.get(meal.recipeId)
@@ -99,7 +127,8 @@ export function WeekPlanner({ params }: { params: string[] }) {
     return (
       <div
         key={meal.id}
-        className={`rounded-xl border p-2.5 ${meal.cookedAt ? 'border-green-200 bg-green-50/60' : 'border-stone-200 bg-stone-50'}`}
+        id={`meal-${meal.id}`}
+        className={`rounded-xl border p-2.5 ${meal.id === linkedId ? 'ring-2 ring-terra/50 ' : ''}${meal.cookedAt ? 'border-green-200 bg-green-50/60' : 'border-stone-200 bg-stone-50'}`}
       >
         <button type="button" className="w-full text-left" onClick={() => setEditing({ draft: meal, isNew: false })}>
           <p className="text-xs text-stone-500">
@@ -109,6 +138,11 @@ export function WeekPlanner({ params }: { params: string[] }) {
             {meal.custom?.name ?? meal.combo?.name ?? recipe?.name ?? 'Rezept gelöscht'}
           </p>
           <div className="mt-1 flex flex-wrap gap-1 text-xs">
+            {meal.onShoppingList && !meal.cookedAt && (
+              <span role="img" aria-label="Auf der Einkaufsliste" title="Auf der Einkaufsliste" className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-green-800">
+                <ShoppingCart className="size-3.5" aria-hidden />
+              </span>
+            )}
             {meal.custom && (
               <span className="rounded-full bg-stone-200 px-2 py-0.5 text-stone-700">
                 ohne Rezept{meal.custom.ingredients.length > 0 && ` · ${meal.custom.ingredients.length} ${meal.custom.ingredients.length === 1 ? 'Zutat' : 'Zutaten'}`}
@@ -141,24 +175,10 @@ export function WeekPlanner({ params }: { params: string[] }) {
                 variant="secondary"
                 className="min-h-9 flex-1 px-2 text-xs"
                 aria-label={`Rezept öffnen: ${mealName(meal)}`}
-                onClick={() =>
-                  meal.combo
-                    ? navigate('build', 'cook', encodeCombo({ ...meal.combo, servings: meal.servings }), ...(share !== 1 ? [String(Math.round(share * 100))] : []))
-                    : recipe && navigate('recipes', recipe.id, 'meal', meal.id)
-                }
+                onClick={() => openRecipe(meal)}
               >
                 <BookOpen className="size-4" aria-hidden /> Rezept
               </Button>
-            )}
-            {!meal.cookedAt && (
-              <IconButton
-                label={meal.onShoppingList ? 'Von der Einkaufsliste nehmen' : 'Auf die Einkaufsliste'}
-                aria-pressed={Boolean(meal.onShoppingList)}
-                onClick={() => void setMealsOnShoppingList([meal.id], !meal.onShoppingList)}
-                className={meal.onShoppingList ? 'bg-green-700 !text-white hover:bg-green-800' : 'bg-white ring-1 ring-inset ring-stone-300'}
-              >
-                <ShoppingCart className="size-4" />
-              </IconButton>
             )}
             {meal.cookedAt ? (
               <Button variant="ghost" className="min-h-9 flex-1 px-2 text-xs" onClick={() => void unmarkMealCooked(meal.id)}>
@@ -278,16 +298,18 @@ export function WeekPlanner({ params }: { params: string[] }) {
         />
       )}
 
-      {editing && (
-        <Sheet title={editing.isNew ? 'Mahlzeit planen' : 'Mahlzeit bearbeiten'} onClose={() => setEditing(null)}>
+      {open && (
+        <Sheet title={open.isNew ? 'Mahlzeit planen' : 'Mahlzeit bearbeiten'} onClose={closeEditor}>
           <MealEditor
-            draft={editing.draft}
-            isNew={editing.isNew}
+            key={open.draft.id}
+            draft={open.draft}
+            isNew={open.isNew}
             recipes={recipes}
             prepItems={prepItems}
             allMeals={allMeals}
             today={today}
-            onDone={() => setEditing(null)}
+            onDone={closeEditor}
+            onOpenRecipe={openRecipeFromDetails}
           />
         </Sheet>
       )}

@@ -67,7 +67,7 @@ describe('applyShoppingEdits', () => {
     amount,
     unit,
     category: 'Gemüse',
-    sources: ['Curry'],
+    sources: ['Curry'], mealIds: [],
   })
   const groups = [
     {
