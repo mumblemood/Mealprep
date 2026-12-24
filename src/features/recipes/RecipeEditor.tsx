@@ -199,6 +199,10 @@ export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew
         </Section>
       )}
 
+      <Section title="Tipps & Tricks" hint="Ein Tipp pro Zeile.">
+        <TextArea aria-label="Tipps & Tricks" value={recipe.tips ?? ''} onChange={(e) => update({ tips: e.target.value || undefined })} />
+      </Section>
+
       <Section title="Bild" hint="Beim Import kommt das Bild von der Quelle – hier kannst du es jederzeit ändern.">
         <RecipeImageField
           name={recipe.name}

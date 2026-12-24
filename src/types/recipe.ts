@@ -120,6 +120,8 @@ export interface Recipe extends SyncMeta {
   course?: Course
   /** Optionale Paarungs-Hinweise für Menüs. */
   pairing?: RecipePairing
+  /** Tipps & Tricks zum Rezept, ein Tipp pro Zeile. */
+  tips?: string
   /** Favorit in der Rezeptbibliothek (Herz). */
   favorite?: boolean
   /**

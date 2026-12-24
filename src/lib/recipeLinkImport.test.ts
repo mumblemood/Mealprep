@@ -5,6 +5,7 @@ import {
   guessCategory,
   guessLane,
   isMeatIngredient,
+  isRecipeTextFile,
   isVideoLink,
   matchingRecipes,
   sharedRecipeLink,
@@ -53,6 +54,8 @@ describe('Hilfsfunktionen', () => {
   it('schätzt Kategorie, Spur und Fleisch', () => {
     expect(guessCategory('Zwiebeln')).toBe('Gemüse')
     expect(guessCategory('Parmesan')).toBe('Kühlregal')
+    expect(guessCategory('frisch gehackter Schnittlauch')).toBe('Gemüse')
+    expect(guessCategory('Rinderhack')).toBe('Kühlregal')
     expect(guessCategory('Mehl')).toBe('Trockenvorrat')
     expect(guessCategory('Salz')).toBe('Gewürze')
     expect(guessLane('Im Ofen bei 200 °C backen')).toBe('oven')
@@ -254,5 +257,169 @@ Fry small pancakes in a hot pan.`
 
   it('liefert nichts bei Text ohne Rezept', () => {
     expect(recipeFromText('Hallo', opts)).toBeUndefined()
+  })
+})
+
+describe('recipeFromText: gegliedertes Markdown', () => {
+  // Erfundenes Rezept im Format der eigenen Markdown-Dateien
+  const text = `# Geschmorte Ofenkeule mit Biersoße & Stampf-Guide
+
+*Nach dem Video „Butterzart von allein!“ von Kim – Testküche*
+
+---
+
+## Zutatenliste
+
+### Keule & Biersoße
+* **1,5 kg** Lammkeule, Schweineschulter oder Ochsenbacken
+* **2** Zwiebeln
+* **1 EL** Tomatenmark (beim Anrösten darf es ruhig etwas mehr sein, ca. ½ EL als Richtwert)
+* **500 ml** Rinderbrühe (alternativ Kalbsbrühe)
+* **10** Korianderkörner
+* **Außerdem:** Neutrales Öl zum Anbraten, Salz, optional Pilze, ca. 2 Knoblauchzehen, ggf. Speisestärke zum Binden.
+
+### Stampf-Varianten (Beilagen-Guide)
+* **Basis-Zutaten:** Pastinaken, Kartoffeln (ca. 2 pro Topf, je nach Größe)
+* **Zum Würzen:** Salz
+* **Optional:** Walnussöl, Croûtons
+
+---
+
+## Zubereitung
+
+### 1. Fleisch anbraten
+* Fleisch salzen.
+* Im Bräter mit Öl **kräftig** anrösten.
+
+### 2. Schmoren
+* Von der Hitze nehmen und mit Brühe auffüllen.
+* Bei **160 °C im Ofen** ca. **2 bis 2,5 Stunden** schmoren.
+
+### 3. Anrichten
+* Stampf auf den Teller geben und Soße angießen.
+
+---
+
+## Tipps & Tricks
+
+* **Warum Keule?** Sie bleibt saftig.
+* **Zubereitung am Vortag:** Mit 1 Schuss Sojasauce abschmecken.`
+
+  const read = () => recipeFromText(text, opts)!
+
+  it('liest Name, Beschreibung und Quelle', () => {
+    const { recipe: r } = read()
+    expect(validateRecipe(r)).toEqual([])
+    expect(r.name).toBe('Geschmorte Ofenkeule mit Biersoße & Stampf-Guide')
+    expect(r.description).toBe('Nach dem Video „Butterzart von allein!“ von Kim – Testküche')
+    expect(r.source).toEqual({ name: 'Testküche (Kim)' })
+  })
+
+  it('übernimmt Zutaten ohne Zwischenüberschriften und teilt Sammelzeilen auf', () => {
+    const { recipe: r } = read()
+    expect(r.ingredients.map((i) => [i.name, i.amount, i.unit, i.category])).toEqual([
+      ['Zwiebeln', 2, 'Stk', 'Gemüse'],
+      ['Tomatenmark (beim Anrösten darf es ruhig etwas mehr sein, ca. ½ EL als Richtwert)', 1, 'EL', 'Trockenvorrat'],
+      ['Gemüsebrühe (Original: Rinderbrühe (alternativ Kalbsbrühe))', 500, 'ml', 'Trockenvorrat'],
+      ['Korianderkörner', 10, 'Stk', 'Gewürze'],
+      ['Neutrales Öl zum Anbraten', 0, '', 'Trockenvorrat'],
+      ['Salz', 1, 'Prise', 'Gewürze'],
+      ['Pilze (optional)', 0, '', 'Gemüse'],
+      ['Knoblauchzehen', 2, 'Stk', 'Gemüse'],
+      ['Speisestärke zum Binden (optional)', 0, '', 'Trockenvorrat'],
+    ])
+  })
+
+  it('macht aus Fleisch und aus Varianten je ein Add-on', () => {
+    const { recipe: r } = read()
+    expect(r.optionalAddons.map((a) => [a.name, a.ingredients.map((i) => [i.name, i.amount, i.unit])])).toEqual([
+      ['Original mit Fleisch/Fisch', [['Lammkeule, Schweineschulter oder Ochsenbacken', 0.75, 'kg']]],
+      [
+        'Stampf-Varianten',
+        [
+          ['Pastinaken', 0, ''],
+          ['Kartoffeln (ca. 2 pro Topf, je nach Größe)', 0, ''],
+          ['Salz', 0, ''],
+          ['Walnussöl (optional)', 0, ''],
+          ['Croûtons (optional)', 0, ''],
+        ],
+      ],
+    ])
+  })
+
+  it('fasst jeden nummerierten Abschnitt zu einem Schritt zusammen', () => {
+    const { recipe: r } = read()
+    expect(r.steps.map((s) => [s.title, s.lane])).toEqual([
+      ['Fleisch anbraten', 'stove'],
+      ['Schmoren', 'oven'],
+      ['Anrichten', 'finish'],
+    ])
+    expect(r.steps[0]!.description).toBe('• Fleisch salzen.\n• Im Bräter mit Öl kräftig anrösten.')
+    expect(r.steps[1]!.durationMinutes).toBe(150)
+    expect(r.steps[2]!.description).toBe('Stampf auf den Teller geben und Soße angießen.')
+  })
+
+  it('hebt Tipps getrennt auf', () => {
+    expect(read().recipe.tips).toBe('Warum Keule? Sie bleibt saftig.\nZubereitung am Vortag: Mit 1 Schuss Sojasauce abschmecken.')
+  })
+
+  it('behält nummerierte Schritte unter Zwischenüberschriften einzeln', () => {
+    const r = recipeFromText(
+      '# Kuchen\n\n## Zutaten\n- 200 g Mehl\n\n## Zubereitung\n\n### Für den Teig\n1. Mehl sieben.\n2. Alles verrühren.\n\n### Für den Guss\n1. Zucker schmelzen.',
+      opts,
+    )!.recipe
+    expect(r.steps.map((s) => s.description)).toEqual(['Mehl sieben.', 'Alles verrühren.', 'Zucker schmelzen.'])
+  })
+
+  it('weist auf mehrere Rezepte in einem Text hin', () => {
+    const one = '# A\n## Zutaten\n- 200 g Mehl\n## Zubereitung\n1. Backen.\n'
+    expect(recipeFromText(one, opts)!.notes.join()).not.toContain('mehrere Rezepte')
+    expect(recipeFromText(one + one.replace('# A', '# B'), opts)!.notes.join()).toContain('mehrere Rezepte')
+  })
+
+  it('liest Kopfzeilen mit Portionen, Tags und Videolink, auch im Codeblock', () => {
+    const { recipe: r, notes } = recipeFromText(
+      '```markdown\n# Ofengemüse\n\n*Nach dem Video „Alles vom Blech“ von Testküche*\n\n* **Quelle:** [Video](https://www.youtube.com/watch?v=abcdefghijk)\n* **Portionen:** 3\n* **Tags:** Schnell, Italienisch\n\n## Zutatenliste\n* **400 g** Karotten\n\n## Zubereitung\n### 1. Backen\n* 30 Minuten im Ofen backen.\n```',
+      opts,
+    )!
+    expect(r.name).toBe('Ofengemüse')
+    expect(r.servings).toBe(3)
+    expect(r.tags).toEqual(expect.arrayContaining(['Schnell', 'Italienisch']))
+    expect(r.source).toEqual({ name: 'Testküche', url: 'https://www.youtube.com/watch?v=abcdefghijk' })
+    expect(r.imageUrl).toContain('abcdefghijk')
+    expect(r.description).toBe('Nach dem Video „Alles vom Blech“ von Testküche')
+    expect(r.steps).toHaveLength(1)
+    expect(notes).toEqual([])
+  })
+})
+
+describe('recipeFromText: Kopfblock', () => {
+  const read = (head: string, ingredient = '**400 g** Karotten') =>
+    recipeFromText(`# Test\n\n*Nach dem Video „X“ von Testküche*\n\n${head}\n\n## Zutatenliste\n* ${ingredient}\n\n## Zubereitung\n### 1. Backen\n* Im Ofen backen.`, opts)!.recipe
+
+  it('liest Typ, Gang, Quelle und Video', () => {
+    const r = read('* **Typ:** Kochbasis\n* **Gang:** Vorspeise\n* **Quelle:** Andere Küche\n* **Video:** https://www.youtube.com/watch?v=abcdefghijk')
+    expect(r.kind).toBe('base')
+    expect(r.course).toBe('starter')
+    expect(r.source).toEqual({ name: 'Andere Küche', url: 'https://www.youtube.com/watch?v=abcdefghijk' })
+    expect(r.description).toBe('Nach dem Video „X“ von Testküche')
+  })
+
+  it('übernimmt die Ernährung, wo die Zutaten nichts anderes sagen', () => {
+    expect(read('* **Ernährung:** Vegan').baseDiet).toBe('vegan')
+    expect(read('* **Ernährung:** Vegetarisch').baseDiet).toBe('vegetarian')
+    expect(read('* **Ernährung:** Vegan', '**100 g** Butter').baseDiet).toBe('vegetarian')
+    expect(read('* **Ernährung:** Mit Fleisch').tags).not.toContain('Vegetarisch')
+    expect(read('* **Ernährung:** Vegetarisch').tags).toContain('Vegetarisch')
+  })
+})
+
+describe('isRecipeTextFile', () => {
+  it('unterscheidet Rezepttext von JSON-Dateien', () => {
+    expect(isRecipeTextFile('rezept.md', '# Suppe')).toBe(true)
+    expect(isRecipeTextFile('rezept.TXT', 'Suppe')).toBe(true)
+    expect(isRecipeTextFile('rezepte.json', '{"recipes":[]}')).toBe(false)
+    expect(isRecipeTextFile('rezepte.txt', ' [{"name":"A"}]')).toBe(false)
+    expect(isRecipeTextFile('kaputt.json', '# Suppe')).toBe(false)
   })
 })
