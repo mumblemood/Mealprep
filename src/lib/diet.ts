@@ -1,5 +1,5 @@
 import { DIET_FILTER_LABELS, type DietFilter, type Recipe } from '../types'
-import { MEAT_ORIGINAL_TAG } from './recipeTags'
+import { hasMeatBase, MEAT_ORIGINAL_TAG } from './recipeTags'
 
 /**
  * Ernährungs-Vorfilter einer Person (Optionen → Ernährung). Er bestimmt nur, was
@@ -11,13 +11,13 @@ export function normalizeDiet(raw: unknown): DietFilter {
 }
 
 /**
- * Passt das Rezept zum Vorfilter? Jede Basis ist vegetarisch (`baseDiet`), deshalb
- * zählt das Original: Umgebaute Fleisch- und Fischgerichte fallen heraus.
+ * Passt das Rezept zum Vorfilter? Rezepte mit Fleisch oder Fisch in
+ * der Basis fallen heraus, ebenso umgebaute Gerichte („Original mit Fleisch“).
  * „Vegetarisch“ schließt vegane Rezepte ein.
  */
 export function recipeFitsDiet(recipe: Pick<Recipe, 'baseDiet' | 'tags'>, diet: DietFilter): boolean {
   if (diet === 'all') return true
-  if (recipe.tags.includes(MEAT_ORIGINAL_TAG)) return false
+  if (hasMeatBase(recipe.baseDiet) || recipe.tags.includes(MEAT_ORIGINAL_TAG)) return false
   return diet === 'vegetarian' || recipe.baseDiet === 'vegan'
 }
 

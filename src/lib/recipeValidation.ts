@@ -1,4 +1,5 @@
 import {
+  BASE_DIETS,
   LANES,
   type Course,
   type RecipePairing,
@@ -67,7 +68,7 @@ export function normalizeRecipe(v: unknown): Recipe {
     id: str(o.id) || newId(),
     name: str(o.name).trim(),
     description: str(o.description),
-    baseDiet: o.baseDiet === 'vegan' ? 'vegan' : 'vegetarian',
+    baseDiet: BASE_DIETS.find((d) => d === o.baseDiet) ?? 'vegetarian',
     servings: num(o.servings, 2),
     tags: arr(o.tags).filter((t): t is string => typeof t === 'string'),
     ingredients: arr(o.ingredients).map(normalizeIngredient),

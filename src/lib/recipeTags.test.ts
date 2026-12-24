@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Recipe } from '../types'
-import { CUISINES, TAG_GROUPS, canonicalTag, detectCuisines, normalizeTags, tidyRecipeTags, withVegetarianTag } from './recipeTags'
+import { CUISINES, TAG_GROUPS, canonicalTag, detectCuisines, normalizeTags, tidyRecipeTags, withDietTags } from './recipeTags'
 
 const ing = (name: string) => ({ id: name, name, amount: 1, unit: 'g', category: 'Gemüse' as const })
 const r = (name: string, extra: Partial<Pick<Recipe, 'description' | 'ingredients' | 'tags'>> = {}) => ({
@@ -49,9 +49,14 @@ describe('Tag „Vegetarisch“', () => {
   })
 
   it('wird ergänzt, wenn das Original kein Fleisch enthielt', () => {
-    expect(withVegetarianTag(['Indisch', 'Curry'])).toEqual(['Indisch', 'Curry', 'Vegetarisch'])
-    expect(withVegetarianTag(['Burger', 'Original mit Fleisch'])).toEqual(['Burger', 'Original mit Fleisch'])
-    expect(withVegetarianTag(['Vegetarisch'])).toEqual(['Vegetarisch'])
+    expect(withDietTags(['Indisch', 'Curry'], 'vegan')).toEqual(['Indisch', 'Curry', 'Vegetarisch'])
+    expect(withDietTags(['Burger', 'Original mit Fleisch'], 'vegetarian')).toEqual(['Burger', 'Original mit Fleisch'])
+    expect(withDietTags(['Vegetarisch'], 'vegetarian')).toEqual(['Vegetarisch'])
+  })
+
+  it('entfällt bei Fleisch oder Fisch in der Basis, ebenso „Original mit Fleisch“', () => {
+    expect(withDietTags(['Curry', 'Veggie'], 'meat')).toEqual(['Curry'])
+    expect(withDietTags(['Curry', 'Original mit Fleisch'], 'fish')).toEqual(['Curry'])
   })
 })
 

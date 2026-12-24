@@ -11,6 +11,7 @@ import {
   listPrepItems,
   listRecipes,
   resetShoppingItem,
+  saveRecipe,
   setShoppingChecked,
   setShoppingItemRemoved,
 } from './repositories'
@@ -41,6 +42,14 @@ describe('Vorrats-Repository', () => {
 })
 
 describe('Rezept-Repository', () => {
+  it('speichert und importiert Fleisch- und Fischgerichte ohne „Vegetarisch“', async () => {
+    const base = { description: '', servings: 2, ingredients: [], optionalAddons: [], usablePrepBases: [], steps: [], updatedAt: '2026-12-24T00:00:00.000Z' }
+    await saveRecipe({ ...base, id: 'gulasch', name: 'Gulasch', baseDiet: 'meat', tags: ['Vegetarisch', 'Eintopf'] }, db)
+    await importRecipes([{ ...base, id: 'lachs', name: 'Ofenlachs', baseDiet: 'fish', tags: ['Ofen'] }], db)
+    expect(await db.recipes.get('gulasch')).toMatchObject({ baseDiet: 'meat', tags: ['Eintopf'] })
+    expect(await db.recipes.get('lachs')).toMatchObject({ baseDiet: 'fish', tags: ['Ofen'] })
+  })
+
   it('blendet gelöschte Rezepte aus', async () => {
     await deleteRecipe(SEED_RECIPE_IDS.falafel, db)
     expect(await listRecipes(db)).toHaveLength(3)

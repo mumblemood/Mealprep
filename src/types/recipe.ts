@@ -1,7 +1,16 @@
 import type { ID, ShoppingCategory, SyncMeta } from './common'
 import type { Course, RecipePairing } from './menu'
 
-export type BaseDiet = 'vegetarian' | 'vegan'
+/** Ernährung der Basis (ohne Add-ons). Fleisch zusammen mit Fisch gilt als Fleisch. */
+export const BASE_DIETS = ['vegetarian', 'vegan', 'meat', 'fish'] as const
+export type BaseDiet = (typeof BASE_DIETS)[number]
+
+export const BASE_DIET_LABELS: Record<BaseDiet, string> = {
+  vegetarian: 'vegetarisch',
+  vegan: 'vegan',
+  meat: 'mit Fleisch',
+  fish: 'mit Fisch',
+}
 
 /**
  * Gericht = vollständige Mahlzeit (Standard). Baustein = fertige Komponente, die

@@ -49,6 +49,11 @@ describe('eigene Bausteine', () => {
     expect(d.art).toEqual({ sauce: 'creamy' })
   })
 
+  it('übernimmt Fleisch und Fisch, damit der Filter der Bauküche greift', () => {
+    expect(blockDraftFromRecipe(recipe({ baseDiet: 'meat' })).diet).toBe('meat')
+    expect(blockDraftFromRecipe(recipe({ baseDiet: 'fish' })).diet).toBe('fish')
+  })
+
   it('prüft Pflichtangaben', () => {
     expect(validateBlockDraft(emptyBlockDraft('veg'))).toContain('Bitte einen Namen eingeben.')
     expect(validateBlockDraft({ ...emptyBlockDraft('veg'), name: 'Kürbis' })).toEqual([])

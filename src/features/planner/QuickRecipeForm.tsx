@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { BaseDiet, Recipe } from '../../types'
+import { BASE_DIET_LABELS, BASE_DIETS, type BaseDiet, type Recipe } from '../../types'
 import { Button } from '../../components/ui/Button'
 import { Field, NumberInput, Select, TextInput } from '../../components/ui/Field'
 import { saveRecipe } from '../../db/repositories'
@@ -44,8 +44,9 @@ export function QuickRecipeForm({ initialName, onCreated, onCancel }: Props) {
         </Field>
         <Field label="Basis">
           <Select value={recipe.baseDiet} onChange={(e) => update({ baseDiet: e.target.value as BaseDiet })}>
-            <option value="vegetarian">vegetarisch</option>
-            <option value="vegan">vegan</option>
+            {BASE_DIETS.map((d) => (
+              <option key={d} value={d}>{BASE_DIET_LABELS[d]}</option>
+            ))}
           </Select>
         </Field>
         <Field label="Portionen">

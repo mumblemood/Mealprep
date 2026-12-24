@@ -1,4 +1,4 @@
-import type { Recipe } from '../types'
+import type { BaseDiet, Recipe } from '../types'
 import { normalizeSearch } from './recipeSearch'
 
 /**
@@ -142,9 +142,10 @@ for (const g of TAG_GROUPS)
     for (const a of d.aliases ?? []) ALIAS.set(normalizeSearch(a), d.tag)
   }
 /**
- * Eigener Tag für Gerichte, die schon im Original vegetarisch sind. Die Basis
- * aller Rezepte ist vegetarisch (`baseDiet`); umgebaute Fleischgerichte tragen
- * stattdessen „Original mit Fleisch“ – beide Tags schließen sich aus.
+ * Eigener Tag für Gerichte, die schon im Original vegetarisch sind. Umgebaute
+ * Fleischgerichte mit vegetarischer Basis tragen stattdessen „Original mit
+ * Fleisch“ – beide Tags schließen sich aus. Steckt Fleisch oder Fisch in der
+ * Basis selbst (`baseDiet`), trägt das Rezept keinen von beiden.
  */
 export const VEGETARIAN_TAG = 'Vegetarisch'
 export const MEAT_ORIGINAL_TAG = 'Original mit Fleisch'
@@ -187,12 +188,22 @@ export function normalizeTags(tags: readonly string[]): string[] {
   return out.filter((t) => !(t === 'Asiatisch' && out.some((x) => SPECIFIC_ASIAN.has(x))) && !(meat && t === VEGETARIAN_TAG))
 }
 
+/** Steckt Fleisch oder Fisch in der Basis (nicht nur in einem Add-on)? */
+export const hasMeatBase = (diet: BaseDiet): boolean => diet === 'meat' || diet === 'fish'
+
+/** Entfernt „Vegetarisch“ und „Original mit Fleisch“ – beide passen nur zu vegetarischer oder veganer Basis. */
+export function withoutVeggieTags(tags: readonly string[]): string[] {
+  return tags.filter((t) => ![VEGETARIAN_TAG, MEAT_ORIGINAL_TAG].includes(canonicalTag(t)))
+}
+
 /**
- * Ergänzt „Vegetarisch“ bei Rezepten, deren Original kein Fleisch enthielt
- * (kein Tag „Original mit Fleisch“). Für Import und einmalige Migration.
+ * Räumt die Tags auf und gleicht sie mit der Basis ab: „Vegetarisch“ kommt dazu,
+ * wenn auch das Original kein Fleisch enthielt, und entfällt bei Fleisch oder
+ * Fisch in der Basis. Für Import und einmalige Migration.
  */
-export function withVegetarianTag(tags: readonly string[]): string[] {
+export function withDietTags(tags: readonly string[], diet: BaseDiet): string[] {
   const tidy = normalizeTags(tags)
+  if (hasMeatBase(diet)) return withoutVeggieTags(tidy)
   return tidy.includes(MEAT_ORIGINAL_TAG) || tidy.includes(VEGETARIAN_TAG) ? tidy : [...tidy, VEGETARIAN_TAG]
 }
 

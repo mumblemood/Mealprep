@@ -4,7 +4,7 @@ import {
   findRecipeNode,
   guessCategory,
   guessLane,
-  isMeatIngredient,
+  ingredientDiet,
   isRecipeTextFile,
   isVideoLink,
   matchingRecipes,
@@ -61,11 +61,11 @@ describe('Hilfsfunktionen', () => {
     expect(guessLane('Im Ofen bei 200 °C backen')).toBe('oven')
     expect(guessLane('In der Pfanne anbraten')).toBe('stove')
     expect(guessLane('Zwiebeln fein würfeln')).toBe('prep')
-    expect(isMeatIngredient('500 g Hähnchenbrust')).toBe(true)
-    expect(isMeatIngredient('chickpeas')).toBe(false)
-    expect(isMeatIngredient('Hühnerbrühe')).toBe(false)
-    expect(isMeatIngredient('Fleischtomaten')).toBe(false)
-    expect(isMeatIngredient('bacon')).toBe(true)
+    expect(ingredientDiet('500 g Hähnchenbrust')).toBe('meat')
+    expect(ingredientDiet('chickpeas')).toBe('vegan')
+    expect(ingredientDiet('Hühnerbrühe')).toBe('meat')
+    expect(ingredientDiet('Fleischtomaten')).toBe('vegan')
+    expect(ingredientDiet('bacon')).toBe('meat')
   })
 
   it('prüft Links', () => {
@@ -116,7 +116,7 @@ describe('recipeFromPage', () => {
     ],
   }
 
-  it('baut ein gültiges Rezept mit Fleisch-Add-on, Quelle und Bild', () => {
+  it('baut ein gültiges Rezept mit Fleisch in der Basis, Quelle und Bild', () => {
     const res = recipeFromPage(page, opts)
     expect(res).toBeDefined()
     const r = res!.recipe
@@ -126,14 +126,16 @@ describe('recipeFromPage', () => {
     expect(r.servings).toBe(4)
     expect(r.imageUrl).toBe('https://www.example.com/chili.jpg')
     expect(r.source).toEqual({ name: 'Anna (Beispielküche)', url: 'https://www.example.com/rezepte/chili' })
-    expect(r.ingredients.map((i) => i.name)).toEqual(['Zwiebeln', 'Kidneybohnen', 'Gemüsebrühe (Original: Rinderbrühe)', 'Salz'])
+    expect(r.ingredients.map((i) => i.name)).toEqual(['Rinderhackfleisch', 'Zwiebeln', 'Kidneybohnen', 'Rinderbrühe', 'Salz'])
+    expect(r.ingredients[0]).toMatchObject({ amount: 500, unit: 'g', category: 'Kühlregal' })
+    expect(r.ingredients[3]).toMatchObject({ amount: 400, unit: 'ml', category: 'Trockenvorrat' })
     expect(r.ingredients.find((i) => i.name === 'Salz')).toMatchObject({ amount: 1, unit: 'Prise', category: 'Gewürze' })
-    expect(r.optionalAddons).toHaveLength(1)
-    expect(r.optionalAddons[0]!.ingredients[0]).toMatchObject({ name: 'Rinderhackfleisch', amount: 125, unit: 'g' })
-    expect(r.tags).toContain('Original mit Fleisch')
+    expect(r.optionalAddons).toEqual([])
+    expect(res!.notes.join()).toContain('mit Fleisch')
+    expect(r.tags).not.toContain('Original mit Fleisch')
     expect(r.tags).toContain('Mexikanisch')
     expect(r.tags).not.toContain('Vegetarisch')
-    expect(r.baseDiet).toBe('vegetarian')
+    expect(r.baseDiet).toBe('meat')
     expect(r.steps.map((s) => [s.title, s.lane, s.startMinute, s.durationMinutes])).toEqual([
       ['Vorbereiten', 'prep', 0, 15],
       ['Hack in der Pfanne 8 Minuten anbraten', 'stove', 15, 8],
@@ -216,8 +218,10 @@ Quelle: Oma Erna`
       ['rote Linsen', 200, 'g'],
       ['Kokosmilch', 1, 'Dose'],
       ['Koriander', 1, 'Bund'],
+      ['Hähnchenbrust', 150, 'g'],
     ])
-    expect(r.optionalAddons[0]!.ingredients[0]).toMatchObject({ name: 'Hähnchenbrust', amount: 37.5 })
+    expect(r.optionalAddons).toEqual([])
+    expect(r.baseDiet).toBe('meat')
     expect(r.steps.map((s) => s.description)).toEqual(['Linsen waschen und abtropfen lassen.', 'Mit Kokosmilch 20 Minuten köcheln.'])
     expect(r.steps[1]!.durationMinutes).toBe(20)
     expect(r.source).toEqual({ name: 'Oma Erna' })
@@ -318,9 +322,10 @@ describe('recipeFromText: gegliedertes Markdown', () => {
   it('übernimmt Zutaten ohne Zwischenüberschriften und teilt Sammelzeilen auf', () => {
     const { recipe: r } = read()
     expect(r.ingredients.map((i) => [i.name, i.amount, i.unit, i.category])).toEqual([
+      ['Lammkeule, Schweineschulter oder Ochsenbacken', 1.5, 'kg', 'Kühlregal'],
       ['Zwiebeln', 2, 'Stk', 'Gemüse'],
       ['Tomatenmark (beim Anrösten darf es ruhig etwas mehr sein, ca. ½ EL als Richtwert)', 1, 'EL', 'Trockenvorrat'],
-      ['Gemüsebrühe (Original: Rinderbrühe (alternativ Kalbsbrühe))', 500, 'ml', 'Trockenvorrat'],
+      ['Rinderbrühe (alternativ Kalbsbrühe)', 500, 'ml', 'Trockenvorrat'],
       ['Korianderkörner', 10, 'Stk', 'Gewürze'],
       ['Neutrales Öl zum Anbraten', 0, '', 'Trockenvorrat'],
       ['Salz', 1, 'Prise', 'Gewürze'],
@@ -330,10 +335,9 @@ describe('recipeFromText: gegliedertes Markdown', () => {
     ])
   })
 
-  it('macht aus Fleisch und aus Varianten je ein Add-on', () => {
+  it('lässt Fleisch in der Basis und macht aus Varianten ein Add-on', () => {
     const { recipe: r } = read()
     expect(r.optionalAddons.map((a) => [a.name, a.ingredients.map((i) => [i.name, i.amount, i.unit])])).toEqual([
-      ['Original mit Fleisch/Fisch', [['Lammkeule, Schweineschulter oder Ochsenbacken', 0.75, 'kg']]],
       [
         'Stampf-Varianten',
         [
@@ -409,8 +413,39 @@ describe('recipeFromText: Kopfblock', () => {
     expect(read('* **Ernährung:** Vegan').baseDiet).toBe('vegan')
     expect(read('* **Ernährung:** Vegetarisch').baseDiet).toBe('vegetarian')
     expect(read('* **Ernährung:** Vegan', '**100 g** Butter').baseDiet).toBe('vegetarian')
-    expect(read('* **Ernährung:** Mit Fleisch').tags).not.toContain('Vegetarisch')
+    expect(read('* **Ernährung:** Mit Fleisch')).toMatchObject({ baseDiet: 'meat', tags: [] })
+    expect(read('* **Ernährung:** Mit Fisch')).toMatchObject({ baseDiet: 'fish', tags: [] })
     expect(read('* **Ernährung:** Vegetarisch').tags).toContain('Vegetarisch')
+  })
+})
+
+describe('recipeFromText: Fleisch und Fisch erkennen', () => {
+  const diet = (...ingredients: string[]) =>
+    recipeFromText(`Test\nZutaten:\n${ingredients.map((i) => `- ${i}`).join('\n')}\nZubereitung:\n1. Kochen.`, opts)!.recipe.baseDiet
+
+  it.each([
+    ['200 g Lachsfilet', 'fish'],
+    ['400 g weißes Fischfilet', 'fish'],
+    ['2 EL Fischsauce', 'fish'],
+    ['500 ml Fischfond', 'fish'],
+    ['500 ml Hühnerbrühe', 'meat'],
+    ['500 g Hackfleisch (alternativ Tofu)', 'meat'],
+    ['250 g Champignons (alternativ Hackfleisch)', 'vegan'],
+    ['500 ml Gemüsebrühe oder Hühnerbrühe', 'vegan'],
+    ['3 cloves garlic, minced', 'vegan'],
+    ['1 Rolle Flammkuchenteig', 'vegan'],
+    ['200 g veganes Hack', 'vegan'],
+    ['4 Hühnereier', 'vegetarian'],
+    ['1 TL Salz (für das Hähnchen)', 'vegan'],
+    ['1 TL Salz zum Würzen des Steaks', 'vegan'],
+    ['4 Salsiccia-Würste', 'meat'],
+    ['1 EL Olivenöl', 'vegan'],
+  ])('%s → %s', (line, expected) => {
+    expect(diet(line)).toBe(expected)
+  })
+
+  it('ordnet Fleisch mit Fisch als Fleisch ein', () => {
+    expect(diet('200 g Garnelen', '100 g Chorizo')).toBe('meat')
   })
 })
 

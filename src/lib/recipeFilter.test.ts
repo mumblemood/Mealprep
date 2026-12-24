@@ -32,6 +32,8 @@ const ctx = { stock: new Map([['reis', 2]]) }
 describe('Facetten', () => {
   it('leitet Diät, Zeit, Favorit und Vorrat ab', () => {
     expect([...recipeFacetKeys(dal, ctx)]).toEqual(expect.arrayContaining(['tag:Indisch', 'diaet:vegan', 'zeit:20', 'zeit:45']))
+    expect(recipeFacetKeys({ ...korma, baseDiet: 'meat' }, ctx).has('diaet:meat')).toBe(true)
+    expect(recipeFacetKeys({ ...korma, baseDiet: 'fish' }, ctx).has('diaet:fish')).toBe(true)
     expect(recipeFacetKeys(korma, ctx).has('vorrat')).toBe(true)
     expect(recipeFacetKeys(korma, { stock: new Map() }).has('vorrat')).toBe(false)
     // Aus Vorrat ab der Hälfte der Zutaten

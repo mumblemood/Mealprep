@@ -50,6 +50,8 @@ export const NO_SOURCE_KEY = 'quelle:ohne'
 
 const STATIC_FACETS: Facet[] = [
   { key: 'diaet:vegan', group: 'diaet', label: 'Vegan', emoji: '🌱', aliases: ['pflanzlich'] },
+  { key: 'diaet:meat', group: 'diaet', label: 'Mit Fleisch', emoji: '🥩', aliases: ['fleisch'] },
+  { key: 'diaet:fish', group: 'diaet', label: 'Mit Fisch', emoji: '🐟', aliases: ['fisch', 'meeresfrüchte'] },
   { key: 'zeit:20', group: 'zeit', label: 'Unter 20 Min', emoji: '⏱️', aliases: ['schnell', 'zeit', 'minuten'] },
   { key: 'zeit:45', group: 'zeit', label: 'Unter 45 Min', emoji: '🕒', aliases: ['zeit', 'minuten'] },
   { key: 'vorrat', group: 'vorrat', label: 'Aus Vorrat', emoji: '🧊', aliases: ['baukasten', 'tresor', 'vorrat', 'kühlschrank', 'da'] },
@@ -122,7 +124,7 @@ export function buildFacets(recipes: readonly Recipe[]): Facet[] {
 /** Welche Facetten-Schlüssel ein Rezept erfüllt. */
 export function recipeFacetKeys(recipe: Recipe, ctx: FilterContext): Set<string> {
   const keys = new Set(recipe.tags.map(tagKey))
-  if (recipe.baseDiet === 'vegan') keys.add('diaet:vegan')
+  if (recipe.baseDiet !== 'vegetarian') keys.add(`diaet:${recipe.baseDiet}`)
   const minutes = nominalDuration(recipe)
   if (minutes > 0 && minutes <= 20) keys.add('zeit:20')
   if (minutes > 0 && minutes <= 45) keys.add('zeit:45')

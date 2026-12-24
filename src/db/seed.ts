@@ -1,4 +1,4 @@
-import { sameTags, tidyRecipeTags, withVegetarianTag } from '../lib/recipeTags'
+import { sameTags, tidyRecipeTags, withDietTags } from '../lib/recipeTags'
 import { builtinRecipeSource } from '../seed/recipeSources'
 import type { Recipe } from '../types'
 import { guessRecipeKind } from '../lib/recipeKind'
@@ -26,7 +26,7 @@ const asSeedRecipes = (rows: Recipe[]): Recipe[] => asSeed(rows.map(withBuiltinE
 
 function withBuiltinExtras(r: Recipe): Recipe {
   const source = r.source ?? builtinRecipeSource(r.id)
-  return { ...r, tags: withVegetarianTag(r.tags), ...(source ? { source } : {}) }
+  return { ...r, tags: withDietTags(r.tags, r.baseDiet), ...(source ? { source } : {}) }
 }
 
 /** Unveränderte Seed-Daten behalten bei Migrationen ihren alten Stand. */
@@ -171,7 +171,7 @@ export async function tagVegetarianAndSourcesIfNeeded(db: MealMatrixDB, now: Dat
     const changed: Recipe[] = []
     for (const r of await db.recipes.toArray()) {
       if (r.deletedAt) continue
-      const tags = withVegetarianTag(r.tags)
+      const tags = withDietTags(r.tags, r.baseDiet)
       // Eingebaute Rezepte bekommen ihre feste Quelle (bei Baukasten-Rezepten mit Link aufs Original).
       const source = r.source ? undefined : builtinRecipeSource(r.id)
       if (sameTags(tags, r.tags) && !source) continue
