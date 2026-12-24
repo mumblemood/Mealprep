@@ -1,31 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, EyeOff, Pencil, RotateCcw, Snowflake, Undo2 } from 'lucide-react'
+import { CalendarDays, ChevronRight, RotateCcw, Snowflake, Undo2 } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, TextInput } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { db } from '../../db'
 import {
   clearShoppingChecks,
-  editShoppingItem,
   listAllMeals,
   listPrepItems,
   listRecipes,
-  resetShoppingItem,
   setShoppingChecked,
-  setShoppingItemRemoved,
 } from '../../db/repositories'
 import { pushChanges } from '../../db/sync'
 import { addDays, parseISODate, toISODate } from '../../lib/dates'
-import { buildShoppingList, displayQuantity } from '../../lib/shoppingList'
+import { plannedMealName } from '../../lib/planning'
+import { buildShoppingList } from '../../lib/shoppingList'
 import { applyShoppingEdits } from '../../lib/shoppingEdits'
-import type { ShoppingCheck, ShoppingListItem } from '../../types'
-import { ShoppingItemEditor } from './ShoppingItemEditor'
+import { MEAL_SLOT_LABELS, type PlannedMeal } from '../../types'
+import { RemovedItemRow, ShoppingItemRow } from './ShoppingItemRow'
 import { useBlockCatalog } from '../builder/useBlockCatalog'
 import { navigate } from '../../lib/useHashRoute'
 import { chipClass } from '../../components/ui/Chip'
-import { formatRange, startOfWeek, weekDates } from '../../lib/week'
-import { formatAmount } from '../recipes/listUtils'
+import { formatDay, formatRange, formatWeekday, startOfWeek, weekDates } from '../../lib/week'
 import { useCourseShares } from '../settings/useCourseShares'
 import { ShoppingExtras } from './ShoppingExtras'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
@@ -48,7 +45,8 @@ export function ShoppingList({ params }: { params: string[] }) {
   const meals = useLiveQuery(() => listAllMeals(), [])
   const checks = useLiveQuery(() => db.shoppingChecks.toArray(), [])
 
-  const [editing, setEditing] = useState<string | null>(null)
+  // Eintrag, für den gerade eines von mehreren Gerichten im Plan ausgewählt wird
+  const [choosing, setChoosing] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [undoKeys, setUndoKeys] = useState<string[] | null>(null)
 
@@ -59,11 +57,14 @@ export function ShoppingList({ params }: { params: string[] }) {
     return () => clearTimeout(t)
   }, [undoKeys])
 
+  const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
+  const mealMap = useMemo(() => new Map((meals ?? []).map((m) => [m.id, m])), [meals])
+
   const computed = useMemo(() => {
     if (!recipes || !prepList || !meals) return null
     return buildShoppingList({
       meals,
-      recipes: new Map(recipes.map((r) => [r.id, r])),
+      recipes: recipeMap,
       prepItems: new Map(prepList.map((p) => [p.id, p])),
       from,
       to,
@@ -71,7 +72,7 @@ export function ShoppingList({ params }: { params: string[] }) {
       catalog,
       courseShares,
     })
-  }, [recipes, prepList, meals, from, to, today, catalog, courseShares])
+  }, [recipes, recipeMap, prepList, meals, from, to, today, catalog, courseShares])
 
   // Bearbeitungen von Hand (Name, Menge, entfernt) auf die berechnete Liste anwenden
   const list = useMemo(() => {
@@ -83,6 +84,8 @@ export function ShoppingList({ params }: { params: string[] }) {
 
   if (!list) return <p className="text-stone-500">Lade …</p>
 
+  const openMeal = (meal: PlannedMeal) => navigate('planner', meal.date, 'meal', meal.id)
+
   const doneCount = list.items.filter((i) => checked.has(i.key)).length
   const presets = [
     { label: 'Diese Woche', from: thisWeek[0]!, to: thisWeek[6]! },
@@ -90,32 +93,6 @@ export function ShoppingList({ params }: { params: string[] }) {
     { label: 'Nächste Woche', from: nextWeek[0]!, to: nextWeek[6]! },
   ]
 
-  const toggle = async (key: string) => {
-    const check = await setShoppingChecked(key, !checked.has(key))
-    pushChanges({ shoppingChecks: [check] })
-  }
-  const sync = (check: ShoppingCheck) => pushChanges({ shoppingChecks: [check] })
-  const saveEdit = async (item: ShoppingListItem, d: { name: string; amount?: number; unit: string }) => {
-    setEditing(null)
-    const base = item.original ?? item
-    // Unveränderte Werte nicht als Bearbeitung speichern
-    if (d.name === base.name && d.amount === base.amount && d.unit === base.unit) return sync(await resetShoppingItem(item.key))
-    sync(
-      await editShoppingItem(item.key, {
-        name: d.name,
-        amount: d.amount ?? base.amount,
-        unit: d.amount !== undefined ? d.unit : base.unit,
-      }),
-    )
-  }
-  const resetEdit = async (key: string) => {
-    setEditing(null)
-    sync(await resetShoppingItem(key))
-  }
-  const remove = async (key: string, removed: boolean) => {
-    setEditing(null)
-    sync(await setShoppingItemRemoved(key, removed))
-  }
   // Zurücksetzen in zwei Schritten (Bestätigen) und danach kurz rückgängig machbar
   const reset = async () => {
     setConfirmReset(false)
@@ -206,7 +183,7 @@ export function ShoppingList({ params }: { params: string[] }) {
       {list.items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-500">
           <p>Für diesen Zeitraum ist noch nichts aus dem Wochenplan übernommen.</p>
-          <p className="mt-1 text-sm">Tippe im Planer bei einem Gericht auf den Einkaufswagen oder auf „Woche auf die Einkaufsliste“.</p>
+          <p className="mt-1 text-sm">Öffne im Planer ein Gericht und schalte „Zutaten auf die Einkaufsliste“ ein, oder tippe auf „Woche auf die Einkaufsliste“.</p>
           <Button variant="secondary" className="mt-3" onClick={() => navigate('planner', from)}>
             Zum Wochenplaner
           </Button>
@@ -226,60 +203,42 @@ export function ShoppingList({ params }: { params: string[] }) {
                   </h3>
                   <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
                     {sorted.map((item) => {
-                      const isChecked = checked.has(item.key)
-                      const q = displayQuantity(item.amount, item.unit)
-                      return editing === item.key ? (
-                        <li key={item.key}>
-                          <ShoppingItemEditor
-                            initial={{
-                              name: item.name,
-                              amount: item.amount,
-                              unit: item.unit,
-                            }}
-                            onCancel={() => setEditing(null)}
-                            onSave={(d) => void saveEdit(item, d)}
-                            extra={
-                              <>
-                                {item.original && (
-                                  <Button variant="ghost" onClick={() => void resetEdit(item.key)}>
-                                    <Undo2 className="size-4" aria-hidden /> Berechnete Menge
-                                  </Button>
-                                )}
-                                <Button variant="danger" onClick={() => void remove(item.key, true)}>
-                                  <EyeOff className="size-4" aria-hidden /> Von der Liste nehmen
-                                </Button>
-                              </>
-                            }
-                          />
-                        </li>
-                      ) : (
-                        <li key={item.key} className="flex items-center pr-1">
-                          <button
-                            type="button"
-                            role="checkbox"
-                            aria-checked={isChecked}
-                            aria-label={item.name}
-                            onClick={() => void toggle(item.key)}
-                            className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
-                          >
-                            <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg border-2 ${isChecked ? 'border-green-700 bg-green-700 text-white' : 'border-stone-300'}`}>
-                              {isChecked && <Check className="size-4" />}
-                            </span>
-                            <span className={`min-w-0 flex-1 ${isChecked ? 'text-stone-400 line-through' : ''}`}>
-                              <span className="block font-medium">{item.name}</span>
-                              <span className="block truncate text-xs text-stone-500">
-                                {item.original && <span className="font-medium text-olive">angepasst · </span>}
-                                {item.sources.join(' · ')}
-                              </span>
-                            </span>
-                            <span className={`shrink-0 tabular-nums ${isChecked ? 'text-stone-400' : 'text-stone-700'}`}>
-                              {formatAmount(q.amount)} {q.unit}
-                            </span>
-                          </button>
-                          <IconButton label={`${item.name} bearbeiten`} onClick={() => setEditing(item.key)} className="text-stone-400">
-                            <Pencil className="size-4" />
-                          </IconButton>
-                        </li>
+                      const itemMeals = item.mealIds.flatMap((id) => mealMap.get(id) ?? [])
+                      return (
+                        <ShoppingItemRow
+                          key={item.key}
+                          item={item}
+                          checked={checked.has(item.key)}
+                          note={item.sources.join(' · ')}
+                          action={
+                            itemMeals.length > 0 && (
+                              <IconButton
+                                label={`${item.name} im Plan zeigen`}
+                                aria-expanded={itemMeals.length > 1 ? choosing === item.key : undefined}
+                                onClick={() => (itemMeals.length === 1 ? openMeal(itemMeals[0]!) : setChoosing(choosing === item.key ? null : item.key))}
+                                className="text-stone-400"
+                              >
+                                <CalendarDays className="size-4" />
+                              </IconButton>
+                            )
+                          }
+                        >
+                          {choosing === item.key && itemMeals.length > 1 && (
+                            <ul className="border-t border-stone-100 bg-stone-50 px-3 py-1" aria-label={`Gerichte mit ${item.name}`}>
+                              {itemMeals.map((m) => (
+                                <li key={m.id}>
+                                  <button type="button" onClick={() => openMeal(m)} className="flex min-h-11 w-full items-center gap-2 text-left text-sm">
+                                    <span className="shrink-0 text-stone-500">
+                                      {formatWeekday(m.date)} {formatDay(m.date)} · {MEAL_SLOT_LABELS[m.slot]}
+                                    </span>
+                                    <span className="min-w-0 flex-1 font-medium">{plannedMealName(m, recipeMap) || 'Gericht'}</span>
+                                    <ChevronRight className="size-4 shrink-0 text-stone-400" aria-hidden />
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </ShoppingItemRow>
                       )
                     })}
                   </ul>
@@ -294,22 +253,9 @@ export function ShoppingList({ params }: { params: string[] }) {
         <details className="mt-5 rounded-2xl border border-dashed border-stone-300 bg-white p-3 text-sm">
           <summary className="cursor-pointer font-medium text-stone-600">Von der Liste genommen ({list.removed.length})</summary>
           <ul className="mt-2 divide-y divide-stone-100">
-            {list.removed.map((item) => {
-              const q = displayQuantity(item.amount, item.unit)
-              return (
-                <li key={item.key} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 text-stone-500">
-                    {item.name}{' '}
-                    <span className="tabular-nums text-stone-400">
-                      {formatAmount(q.amount)} {q.unit}
-                    </span>
-                  </span>
-                  <Button variant="ghost" onClick={() => void remove(item.key, false)}>
-                    <Undo2 className="size-4" aria-hidden /> Zurückholen
-                  </Button>
-                </li>
-              )
-            })}
+            {list.removed.map((item) => (
+              <RemovedItemRow key={item.key} item={item} />
+            ))}
           </ul>
         </details>
       )}

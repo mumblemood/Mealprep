@@ -114,6 +114,7 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 4. Zusammenführen nach normalisiertem Namen + Einheit (kg→g, l→ml), Gruppierung nach `SHOPPING_CATEGORIES`.
 5. Abhak-Status liegt in `shoppingChecks` (Schlüssel = Name|Einheit) und wird über `pushChanges` (`src/db/sync.ts`) an den Sync-Adapter gereicht.
 6. **Eigene Artikel** (`ShoppingExtra`, Dexie-Tabelle `shoppingExtras` ab Version 4, synchronisiert als `shopping_extras`): Freitext oder Foto eines handgeschriebenen Zettels (Data-URL, max. 1600 px). Unabhängig vom Zeitraum; bleiben stehen, bis sie abgehakt und über „Erledigte entfernen“ weich gelöscht werden (das Foto wird dabei verworfen). Zugriff über `src/db/shoppingExtras.ts`.
+7. **Verknüpfung mit dem Plan:** `ShoppingListItem.mealIds` nennt die Mahlzeiten hinter einem Eintrag. Die Einkaufsliste springt damit zu `#/planner/:datum/meal/:mealId` (Detailansicht offen). Umgekehrt zeigt `MealShoppingSection` in der Detailansicht die Einträge der Mahlzeit (Mengen der ganzen Kalenderwoche) mit denselben Zeilen (`ShoppingItemRow`). In der Wochenübersicht ist der Einkaufswagen nur ein Info-Symbol; übernommen und entfernt wird in der Detailansicht oder gesammelt über „Woche auf die Einkaufsliste“.
 
 ## Rezept-Import/-Export
 

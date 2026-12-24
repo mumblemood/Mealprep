@@ -97,8 +97,14 @@ describe('WeekPlanner', () => {
       { ...base, id: 'b', slot: 'lunch', recipeId: SEED_RECIPE_IDS.falafel, updatedAt: '2026-12-14T10:00:00.000Z' },
     ])
     render(<WeekPlanner params={['2026-12-14']} />)
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Auf die Einkaufsliste' }))[0]!)
-    await waitFor(async () => expect((await db.plannedMeals.toArray()).filter((m) => m.onShoppingList)).toHaveLength(1))
+    // In der Übersicht nur ein Info-Symbol, geschaltet wird in der Detailansicht
+    fireEvent.click(await screen.findByText(/Kokos-Gemüse-Curry/))
+    expect(screen.queryByRole('img', { name: 'Auf der Einkaufsliste' })).toBeNull()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('switch', { name: 'Zutaten auf die Einkaufsliste' }))
+    await waitFor(async () => expect((await db.plannedMeals.toArray()).filter((m) => m.onShoppingList).map((m) => m.id)).toEqual(['a']))
+    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))
+    expect(await screen.findByRole('img', { name: 'Auf der Einkaufsliste' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Von der Einkaufsliste nehmen/ })).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: 'Woche auf die Einkaufsliste (1)' }))
     await waitFor(async () => expect((await db.plannedMeals.toArray()).every((m) => m.onShoppingList)).toBe(true))
   })
@@ -113,7 +119,7 @@ describe('WeekPlanner', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Zutat' }))
     fireEvent.change(within(form).getByRole('textbox', { name: 'Zutat' }), { target: { value: 'Eier' } })
     fireEvent.change(within(form).getByRole('spinbutton', { name: 'Menge' }), { target: { value: '4' } })
-    fireEvent.click(within(form).getByRole('button', { name: 'Einplanen' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Einplanen' }))
     await waitFor(async () => {
       const meals = await db.plannedMeals.toArray()
       expect(meals).toEqual([expect.objectContaining({ date: '2026-12-16', slot: 'dinner', recipeId: '', custom: expect.objectContaining({ name: 'Reste-Pfanne' }) })])
@@ -122,11 +128,45 @@ describe('WeekPlanner', () => {
     expect(await db.recipes.filter((r) => r.name === 'Reste-Pfanne').count()).toBe(0)
 
     fireEvent.click(await screen.findByText('Reste-Pfanne'))
-    const edit = within(await screen.findByRole('dialog')).getByRole('form', { name: 'Gericht ohne Rezept' })
+    const editDialog = await screen.findByRole('dialog')
+    const edit = within(editDialog).getByRole('form', { name: 'Gericht ohne Rezept' })
     fireEvent.change(within(edit).getByRole('textbox', { name: 'Gericht' }), { target: { value: 'Reste-Pfanne mit Ei' } })
-    fireEvent.click(within(edit).getByRole('checkbox', { name: 'Zutaten auf die Einkaufsliste' }))
-    fireEvent.click(within(edit).getByRole('button', { name: 'Speichern' }))
+    fireEvent.click(within(editDialog).getByRole('switch', { name: 'Zutaten auf die Einkaufsliste' }))
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'Speichern' }))
     await waitFor(async () => expect((await db.plannedMeals.toArray())[0]).toMatchObject({ custom: { name: 'Reste-Pfanne mit Ei' }, onShoppingList: true }))
+  })
+
+  it('öffnet eine verlinkte Mahlzeit mit ihren Einkaufseinträgen und führt zum Rezept', async () => {
+    const base = { date: '2026-12-15', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false, recipeId: '', onShoppingList: true, updatedAt: '' }
+    const ing = (name: string, amount: number) => ({ id: name, name, amount, unit: 'g', category: 'Gemüse' as const })
+    await db.plannedMeals.bulkPut([
+      { ...base, id: 'a', recipeId: SEED_RECIPE_IDS.curry },
+      { ...base, id: 'b', custom: { name: 'Pfanne', ingredients: [ing('Lauch', 100)] } },
+      { ...base, id: 'c', slot: 'lunch', custom: { name: 'Suppe', ingredients: [ing('Lauch', 200), ing('Rettich', 50)] } },
+    ])
+    const view = render(<WeekPlanner params={['2026-12-15', 'meal', 'b']} />)
+    const dialog = await screen.findByRole('dialog', { name: 'Mahlzeit bearbeiten' })
+    const row = await within(dialog).findByRole('checkbox', { name: 'Lauch' })
+    expect(row.textContent).toContain('300 g')
+    expect(row.textContent).toContain('Menge auch für Suppe')
+    expect(within(dialog).queryByRole('checkbox', { name: 'Rettich' })).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lauch bearbeiten' }))
+    const form = within(dialog).getByRole('form', { name: 'Lauch bearbeiten' })
+    fireEvent.change(within(form).getByLabelText('Menge'), { target: { value: '400' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Speichern' }))
+    await waitFor(async () => expect(await db.shoppingChecks.toArray()).toEqual([expect.objectContaining({ id: 'lauch|g', amount: 400 })]))
+    // Der Eintrag wird bearbeitet, die Mahlzeit bleibt offen
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    view.unmount()
+
+    render(<WeekPlanner params={['2026-12-15', 'meal', 'a']} />)
+    const curry = await screen.findByRole('dialog', { name: 'Mahlzeit bearbeiten' })
+    fireEvent.click(within(curry).getByRole('button', { name: 'Portionen erhöhen' }))
+    fireEvent.click(within(curry).getByRole('button', { name: 'Speichern & Rezept öffnen' }))
+    await waitFor(() => expect(window.location.hash).toBe(`#/recipes/${SEED_RECIPE_IDS.curry}/meal/a`))
+    expect((await db.plannedMeals.get('a'))?.servings).toBe(3)
   })
 
   it('zeigt mehrere Mahlzeiten im selben Slot (gleichzeitig im Haushalt geplant)', async () => {

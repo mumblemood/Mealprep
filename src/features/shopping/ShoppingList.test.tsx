@@ -117,3 +117,23 @@ describe('Einkaufsliste – Häkchen zurücksetzen', () => {
     await waitFor(() => expect(isChecked()).toBe('true'))
   })
 })
+
+describe('Einkaufsliste – Sprung in den Plan', () => {
+  it('öffnet die Mahlzeit direkt oder fragt bei mehreren nach', async () => {
+    const date = toISODate(new Date())
+    const ing = (name: string) => ({ id: name, name, amount: 100, unit: 'g', category: 'Gemüse' as const })
+    const base = { date, slot: 'dinner' as const, recipeId: '', servings: 2, addonSelections: [], usePrepBase: false, onShoppingList: true, updatedAt: '' }
+    await db.plannedMeals.bulkPut([
+      { ...base, id: 'b', custom: { name: 'Pfanne', ingredients: [ing('Lauch')] } },
+      { ...base, id: 'c', custom: { name: 'Suppe', ingredients: [ing('Lauch'), ing('Rettich')] } },
+    ])
+    render(<ShoppingList params={[date, date]} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Rettich im Plan zeigen' }))
+    expect(window.location.hash).toBe(`#/planner/${date}/meal/c`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lauch im Plan zeigen' }))
+    const choices = screen.getByRole('list', { name: 'Gerichte mit Lauch' })
+    fireEvent.click(within(choices).getByRole('button', { name: /Pfanne/ }))
+    expect(window.location.hash).toBe(`#/planner/${date}/meal/b`)
+  })
+})
