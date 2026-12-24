@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, ChevronRight, HardDrive, MessageSquarePlus, RefreshCw, SlidersHorizontal, Smartphone, Users, Utensils, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ChevronRight, HardDrive, Leaf, MessageSquarePlus, RefreshCw, SlidersHorizontal, Smartphone, Users, Utensils, type LucideIcon } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { IconButton } from '../../components/ui/Button'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { getPersonName } from '../../db'
 import { navigateBack, routeHash } from '../../lib/useHashRoute'
+import { onlyDietLabel } from '../../lib/diet'
 import { FEATURES, MEAL_SLOT_LABELS } from '../../types'
 import { HouseholdCard } from '../household/HouseholdCard'
 import { HouseholdMembersCard } from '../household/HouseholdMembersCard'
@@ -12,6 +13,7 @@ import { AppSettings } from './AppSettings'
 import { BackupSettings } from './BackupSettings'
 import { CourseSharesCard } from './CourseSharesCard'
 import { DefaultServingsCard } from './DefaultServingsCard'
+import { DietCard } from './DietCard'
 import { FeaturesCard } from './FeaturesCard'
 import { MealSlotsCard } from './MealSlotsCard'
 import { SuggestionCard } from './SuggestionCard'
@@ -19,8 +21,11 @@ import { SyncSettings } from './SyncSettings'
 import { useDefaultServings } from './useDefaultServings'
 import { useFeatures, useStoredFeatures } from './useFeatures'
 import { useMealSlots } from './useMealSlots'
+import { useMyDiet } from './useMyDiet'
 import { usePwa } from './usePwa'
 import { useSyncStatus } from './useSyncStatus'
+
+const SCOPE_LABELS = { device: 'nur dieses Gerät', person: 'nur für dich', household: 'ganzer Haushalt' }
 
 interface Section {
   /** Pfadsegment der Unterseite, z. B. `#/settings/sync`. */
@@ -28,7 +33,7 @@ interface Section {
   title: string
   icon: LucideIcon
   /** Für wen die Einstellung gilt; fehlt, wenn es nichts einzustellen gibt. */
-  scope?: 'device' | 'household'
+  scope?: keyof typeof SCOPE_LABELS
   /** Aktueller Stand in einer Zeile, damit man oft gar nicht erst hineintippen muss. */
   summary: string
   alert?: boolean
@@ -41,6 +46,7 @@ function useSections(): Section[] {
   const stored = useStoredFeatures()
   const servings = useDefaultServings()
   const slots = useMealSlots()
+  const diet = useMyDiet() ?? 'all'
   const pwa = usePwa()
   const name = useLiveQuery(() => getPersonName(), [])
 
@@ -70,6 +76,14 @@ function useSections(): Section[] {
           <MealSlotsCard />
         </>
       ),
+    },
+    {
+      id: 'diet',
+      title: 'Ernährung',
+      icon: Leaf,
+      scope: 'person',
+      summary: diet === 'all' ? 'Alle Rezepte anzeigen' : `${onlyDietLabel(diet)} anzeigen`,
+      content: <DietCard />,
     },
     features.household && {
       id: 'household',
@@ -134,7 +148,7 @@ export function SettingsPage({ params = [] }: { params?: string[] }) {
             <ArrowLeft className="size-5" />
           </IconButton>
           <h2 className="flex-1 font-display text-2xl font-bold tracking-tight text-olive">{open.title}</h2>
-          {open.scope && <span className="text-xs text-stone-500">{open.scope === 'device' ? 'nur dieses Gerät' : 'ganzer Haushalt'}</span>}
+          {open.scope && <span className="text-xs text-stone-500">{SCOPE_LABELS[open.scope]}</span>}
         </div>
         {open.content}
       </section>

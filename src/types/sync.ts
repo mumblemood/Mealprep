@@ -8,7 +8,7 @@ import type { Spice } from './spice'
 import type { Menu } from './menu'
 import type { PantryItem } from './pantry'
 import type { ShoppingCheck, ShoppingExtra } from './shopping'
-import type { AppSettings } from './settings'
+import type { SettingsRow } from './settings'
 
 /** Alle synchronisierbaren Tabellen. */
 export interface SyncTables {
@@ -19,7 +19,7 @@ export interface SyncTables {
   stockBatches: StockBatch[]
   savedCombos: SavedCombo[]
   shoppingExtras: ShoppingExtra[]
-  settings: AppSettings[]
+  settings: SettingsRow[]
   stockMovements: StockMovement[]
   favorites: RecipeFavorite[]
   members: HouseholdMember[]

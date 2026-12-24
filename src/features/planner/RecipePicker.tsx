@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Blocks, Check, Clock, History, Package, Plus, Search, X, PencilLine } from 'lucide-react'
-import type { BaseDiet, Recipe } from '../../types'
+import { DIET_FILTER_LABELS, type DietFilter, type Recipe } from '../../types'
+import { onlyDietLabel, recipeFitsDiet } from '../../lib/diet'
+import { useMyDiet } from '../settings/useMyDiet'
 import { nominalDuration } from '../../lib/recipeValidation'
 import { recentlyPlanned, searchRecipes } from '../../lib/recipeSearch'
 import { DietBadge } from '../recipes/DietBadge'
@@ -9,8 +11,6 @@ import { RecipeImage } from '../recipes/RecipeImage'
 import { byCoverage, FROM_STOCK_PERCENT, recipeCoverage, type StockCoverage } from '../../lib/pantry'
 import { usePantryIndex } from '../pantry/usePantryIndex'
 import { StockPercent } from '../pantry/StockPercent'
-
-type DietFilter = 'all' | BaseDiet
 
 interface Props {
   recipes: Recipe[]
@@ -62,7 +62,10 @@ function RecipeOption({ recipe, selected, coverage, onSelect }: { recipe: Recipe
 /** Durchsuchbare Rezeptauswahl für den Planer, mit „Zuletzt geplant“ und Schnell-Anlage. */
 export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCreate, onFreeEntry, filter }: Props) {
   const [query, setQuery] = useState('')
-  const [diet, setDiet] = useState<DietFilter>('all')
+  // Startet mit dem persönlichen Vorfilter, bis hier etwas anderes gewählt wird
+  const [pickedDiet, setDiet] = useState<DietFilter>()
+  const myDiet = useMyDiet()
+  const diet = pickedDiet ?? myDiet ?? 'all'
   const [filterOn, setFilterOn] = useState(true)
   const [fromStock, setFromStock] = useState(false)
   const pantry = usePantryIndex()
@@ -71,7 +74,7 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
     const stocked = (r: Recipe) =>
       (coverages.get(r.id)?.percent ?? 0) >= FROM_STOCK_PERCENT || r.usablePrepBases.some((b) => pantry.stockedPrepIds.has(b.prepItemId))
     // Kochbasen isst man nicht allein, sie werden mitgekocht.
-    return recipes.filter((r) => r.kind !== 'base' && (diet === 'all' || r.baseDiet === diet) && (!filter || !filterOn || filter.test(r)) && (!fromStock || stocked(r)))
+    return recipes.filter((r) => r.kind !== 'base' && recipeFitsDiet(r, diet) && (!filter || !filterOn || filter.test(r)) && (!fromStock || stocked(r)))
   }, [recipes, diet, filter, filterOn, fromStock, coverages, pantry])
   const results = useMemo(() => searchRecipes(pool, query, lastPlanned), [pool, query, lastPlanned])
   const searching = query.trim() !== ''
@@ -113,7 +116,7 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
               onClick={() => setDiet(d)}
               className={`rounded-lg px-3 py-1.5 font-medium ${diet === d ? 'bg-white shadow-sm' : 'text-stone-600'}`}
             >
-              {d === 'all' ? 'Alle' : d === 'vegan' ? 'Vegan' : 'Vegetarisch'}
+              {d === 'all' ? 'Alle' : DIET_FILTER_LABELS[d]}
             </button>
           ))}
         </div>
@@ -168,8 +171,9 @@ export function RecipePicker({ recipes, lastPlanned, selectedId, onSelect, onCre
         {!searching && recent.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Alle Rezepte</p>}
         {rest.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500">
-            {searching ? 'Kein Rezept gefunden.' : (filter && filterOn) || fromStock ? 'Keine passenden Rezepte.' : 'Noch keine Rezepte.'}
+            {searching ? 'Kein Rezept gefunden.' : (filter && filterOn) || fromStock || diet !== 'all' ? 'Keine passenden Rezepte.' : 'Noch keine Rezepte.'}
             {fromStock && ' Tipp: Im Vorrat unter „Kühlschrank“ antippen, was da ist.'}
+            {diet !== 'all' && ` Gerade gefiltert: ${onlyDietLabel(diet).toLowerCase()}. Mit „Alle“ oben siehst du jedes Rezept.`}
             {filter && filterOn && ` Tipp: „${filter.label}“ abwählen, um alle Gerichte zu sehen.`}
           </p>
         ) : (

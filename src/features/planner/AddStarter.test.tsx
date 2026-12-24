@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { db } from '../../db'
+import { db, setMyDiet } from '../../db'
 import type { Recipe } from '../../types'
 import { WeekPlanner } from './WeekPlanner'
 
@@ -68,5 +68,19 @@ describe('Vorspeise im Planer', () => {
     render(<WeekPlanner params={['2026-12-14']} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Rezept öffnen: Gemüse-Lasagne' }))
     await waitFor(() => expect(window.location.hash).toBe('#/recipes/t-lasagne/meal/p1'))
+  })
+})
+
+describe('Ernährungs-Vorfilter im Planer', () => {
+  it('filtert nur die Auswahl – Geplantes bleibt sichtbar', async () => {
+    await db.recipes.bulkPut([recipe('t-lasagne', 'Hack-Lasagne', ['Original mit Fleisch']), recipe('t-ramen', 'Schweine-Ramen', ['Original mit Fleisch', 'Suppe'])])
+    await setMyDiet('vegetarian')
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Vorspeise zu Hack-Lasagne hinzufügen' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Vorspeise hinzufügen' })
+    await waitFor(() => expect(within(dialog).queryByText('Schweine-Ramen')).toBeNull())
+    expect(within(dialog).getByText('Kürbissuppe')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Alle' }))
+    expect(within(dialog).getByText('Schweine-Ramen')).toBeTruthy()
   })
 })

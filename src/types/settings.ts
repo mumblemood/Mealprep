@@ -1,4 +1,5 @@
 import type { SyncMeta } from './common'
+import type { DietFilter } from './module'
 import type { MealSlot } from './plan'
 
 /** ID der einen Haushalts-Zeile in `settings`. */
@@ -28,3 +29,16 @@ export interface AppSettings extends SyncMeta {
   /** Mengen-Anteile von Vor- und Hauptspeise; fehlende Werte = Standard. */
   courseShares?: Partial<CourseShares>
 }
+
+/**
+ * Einstellungen einer einzelnen Person, eigene Zeile in `settings`. Wandern mit
+ * dem Namen auf alle Geräte dieser Person; andere Haushaltsmitglieder betrifft
+ * das nicht. ID = `person:<personKey>`.
+ */
+export interface PersonSettings extends SyncMeta {
+  id: `person:${string}`
+  /** Vorfilter für Rezepte und Bausteine in der ganzen App. */
+  diet: DietFilter
+}
+
+export type SettingsRow = AppSettings | PersonSettings

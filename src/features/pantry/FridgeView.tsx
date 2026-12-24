@@ -19,6 +19,8 @@ import { PlatePreview } from '../builder/PlatePreview'
 import { useBlockCatalog } from '../builder/useBlockCatalog'
 import { useComboDraft } from '../builder/useComboDraft'
 import { useFeatures } from '../settings/useFeatures'
+import { useMyDiet } from '../settings/useMyDiet'
+import { draftDiet, recipesForDiet } from '../../lib/diet'
 
 /** Alte, nur lokal gemerkte Radar-Auswahl der Bauküche (vor der „Ist da“-Liste). */
 const LEGACY_RADAR_KEY = 'baukueche.fridge'
@@ -47,6 +49,8 @@ export function FridgeView() {
   const C = useBlockCatalog()
   const [draft] = useComboDraft()
   const { builder, fridgeRadar } = useFeatures()
+  const myDiet = useMyDiet()
+  const diet = draftDiet(draft, myDiet)
   const [custom, setCustom] = useState('')
   const [urgentOnly, setUrgentOnly] = useState(false)
 
@@ -58,7 +62,7 @@ export function FridgeView() {
   const present = useMemo(() => pantry.filter((p) => !p.deletedAt), [pantry])
   const presentKeys = useMemo(() => new Set(present.map((p) => pantryMatchKey(p.name))), [present])
   const stock = useMemo(() => radarStock(batches, new Map(prepItems.map((p) => [p.id, p])), C), [batches, prepItems, C])
-  const recipesFor = useMemo(() => recipesByPrepItem(recipes), [recipes])
+  const recipesFor = useMemo(() => recipesByPrepItem(recipesForDiet(recipes, myDiet ?? 'all')), [recipes, myDiet])
 
   // Vorschläge zum Antippen: häufige Lebensmittel, Bauküche-Stichworte und alles schon Angetippte
   const options = useMemo(() => {
@@ -80,8 +84,8 @@ export function FridgeView() {
   const urgentCount = useMemo(() => urgentRadarTags(stock).length, [stock])
   const showSuggestions = builder && fridgeRadar
   const suggestions = useMemo(
-    () => (showSuggestions ? fridgeSuggestions(tags, catalogForDiet(C, draft.diet ?? 'all'), draft.spice) : []),
-    [showSuggestions, tags, C, draft.diet, draft.spice],
+    () => (showSuggestions ? fridgeSuggestions(tags, catalogForDiet(C, diet), draft.spice) : []),
+    [showSuggestions, tags, C, diet, draft.spice],
   )
 
   return (

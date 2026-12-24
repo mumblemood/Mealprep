@@ -16,7 +16,7 @@ export const clampServings = (n: number) => Math.min(MAX_SERVINGS, Math.max(1, M
 
 export async function getHouseholdSettings(db: MealMatrixDB = defaultDb): Promise<AppSettings | undefined> {
   const row = await db.settings.get(HOUSEHOLD_SETTINGS_ID)
-  return row && !row.deletedAt ? row : undefined
+  return row && !row.deletedAt ? (row as AppSettings) : undefined
 }
 
 export async function getDefaultServings(db: MealMatrixDB = defaultDb): Promise<number> {

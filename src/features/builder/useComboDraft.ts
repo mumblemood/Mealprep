@@ -12,6 +12,8 @@ export interface ComboDraft extends ComboState {
   baseServings?: number
   /** Schnellfilter vegetarisch/vegan für Karussells, Zufallsteller und Radar (nur lokal). */
   diet?: DietFilter
+  /** Persönlicher Ernährungs-Vorfilter, auf den `diet` zuletzt gesetzt wurde. */
+  baseDiet?: DietFilter
   /** Schnellfilter „aus Vorrat“: Karussells und Zufallsteller nur mit Vorhandenem (nur lokal). */
   fromStock?: boolean
 }

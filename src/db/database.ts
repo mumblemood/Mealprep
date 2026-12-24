@@ -1,5 +1,5 @@
-import Dexie, { type EntityTable } from 'dexie'
-import type { Menu, AppSettings, PantryItem, HouseholdMember, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, CustomBlock, SavedCombo, ShoppingCheck, ShoppingExtra, Spice, StockBatch, StockMovement } from '../types'
+import Dexie, { type EntityTable, type Table } from 'dexie'
+import type { Menu, SettingsRow, PantryItem, HouseholdMember, MetaEntry, PlannedMeal, PrepItem, Recipe, RecipeFavorite, CustomBlock, SavedCombo, ShoppingCheck, ShoppingExtra, Spice, StockBatch, StockMovement } from '../types'
 import { legacyMovementFor } from '../lib/stock'
 import { initialBatchFor } from './stockMigration'
 
@@ -10,6 +10,9 @@ export const LEGACY_FAVORITES_KEY = 'legacyFavorites'
 
 /** Gerätelokal (nicht synchronisiert): Wer nutzt dieses Gerät? */
 export const PERSON_NAME_KEY = 'personName'
+
+/** Gerätelokal: Ernährungs-Vorfilter, solange noch kein Name eingetragen ist. */
+export const DEVICE_DIET_KEY = 'deviceDiet'
 
 /**
  * Lokale IndexedDB-Datenbank – primärer Datenspeicher (local-first).
@@ -25,7 +28,7 @@ export class MealMatrixDB extends Dexie {
   stockBatches!: EntityTable<StockBatch, 'id'>
   savedCombos!: EntityTable<SavedCombo, 'id'>
   shoppingExtras!: EntityTable<ShoppingExtra, 'id'>
-  settings!: EntityTable<AppSettings, 'id'>
+  settings!: Table<SettingsRow, string>
   stockMovements!: EntityTable<StockMovement, 'id'>
   favorites!: EntityTable<RecipeFavorite, 'id'>
   members!: EntityTable<HouseholdMember, 'id'>

@@ -1,6 +1,7 @@
 import type { Recipe, RecipeFavorite } from '../types'
 import { nowISO } from '../lib/dates'
 import { db as defaultDb, LEGACY_FAVORITES_KEY, PERSON_NAME_KEY, type MealMatrixDB } from './database'
+import { adoptDeviceDiet } from './diet'
 import { joinHousehold } from './members'
 
 export { PERSON_NAME_KEY }
@@ -17,14 +18,16 @@ export async function getPersonName(db: MealMatrixDB = defaultDb): Promise<strin
 
 /**
  * Setzt den Namen dieses Geräts. Beim ersten Mal nach dem Update werden die
- * bisherigen Herzen dieses Geräts zu Favoriten dieser Person.
+ * bisherigen Herzen dieses Geräts zu Favoriten dieser Person; ihr
+ * Ernährungs-Vorfilter wandert ebenfalls mit.
  */
 export async function setPersonName(name: string, db: MealMatrixDB = defaultDb): Promise<void> {
   const trimmed = name.trim()
   if (!trimmed) throw new Error('Name fehlt')
-  await db.transaction('rw', [db.meta, db.favorites, db.members], async () => {
+  await db.transaction('rw', [db.meta, db.favorites, db.members, db.settings], async () => {
     await db.meta.put({ key: PERSON_NAME_KEY, value: trimmed })
     await joinHousehold(trimmed, db)
+    await adoptDeviceDiet(trimmed, db)
     const legacy = (await db.meta.get(LEGACY_FAVORITES_KEY))?.value
     if (!Array.isArray(legacy)) return
     const now = nowISO()

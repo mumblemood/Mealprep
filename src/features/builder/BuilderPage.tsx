@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { BookHeart, Blocks, Package, type LucideIcon } from 'lucide-react'
 import { chipClass } from '../../components/ui/Chip'
 import { db } from '../../db'
@@ -10,10 +10,11 @@ import { navigate } from '../../lib/useHashRoute'
 import { BuilderView } from './BuilderView'
 import { ComboBook } from './ComboBook'
 import { ComboCookView } from './ComboCookView'
-import { useComboDraft } from './useComboDraft'
+import { useComboDraft, type ComboDraft } from './useComboDraft'
 import { useBlockCatalog, useCustomBlocks } from './useBlockCatalog'
 import { useDefaultServings } from '../settings/useDefaultServings'
 import { useFeatures } from '../settings/useFeatures'
+import { useMyDiet } from '../settings/useMyDiet'
 
 const TABS: { id: '' | 'book'; label: string; icon: LucideIcon }[] = [
   { id: '', label: 'Baukasten', icon: Blocks },
@@ -44,6 +45,23 @@ export function BuilderPage({ params }: { params: string[] }) {
     if (defaultServings !== undefined && draft.baseServings !== defaultServings) setDraft({ servings: defaultServings, baseServings: defaultServings })
   }, [defaultServings, draft.baseServings, setDraft])
 
+  const setDiet = useCallback(
+    (diet: DietFilter, patch: Partial<ComboDraft> = {}) =>
+      setDraft((d) => {
+        const picks = adaptPicksToDiet(d.picks, catalog, diet, d.spice)
+        const changed = JSON.stringify(picks) !== JSON.stringify(d.picks)
+        return { ...d, ...patch, diet, picks, ...(changed ? { savedId: undefined, savedName: undefined } : {}) }
+      }),
+    [catalog, setDraft],
+  )
+
+  // Geänderten persönlichen Vorfilter übernehmen (einmal je Änderung); danach gilt der Schalter hier
+  const myDiet = useMyDiet()
+  useEffect(() => {
+    if (view || !catalogReady || myDiet === undefined || (draft.baseDiet ?? 'all') === myDiet) return
+    setDiet(myDiet, { baseDiet: myDiet })
+  }, [view, catalogReady, myDiet, draft.baseDiet, setDiet])
+
   // Kühlschrank ist in den Vorrat umgezogen
   useEffect(() => {
     if (view === 'radar') window.location.replace('#/vault/fridge')
@@ -66,12 +84,6 @@ export function BuilderPage({ params }: { params: string[] }) {
   }
 
   const active = view === 'book' ? view : ''
-  const setDiet = (diet: DietFilter) =>
-    setDraft((d) => {
-      const picks = adaptPicksToDiet(d.picks, catalog, diet, d.spice)
-      const changed = JSON.stringify(picks) !== JSON.stringify(d.picks)
-      return { ...d, diet, picks, ...(changed ? { savedId: undefined, savedName: undefined } : {}) }
-    })
   return (
     <div className="space-y-5">
       {tabs.length > 1 && (
@@ -97,7 +109,7 @@ export function BuilderPage({ params }: { params: string[] }) {
       )}
       {active !== 'book' && (
         <div className="flex flex-wrap gap-2">
-          <DietToggle value={draft.diet ?? 'all'} onChange={setDiet} />
+          <DietToggle value={draft.diet ?? 'all'} onChange={(d) => setDiet(d)} />
           <button
             type="button"
             aria-pressed={Boolean(draft.fromStock)}
