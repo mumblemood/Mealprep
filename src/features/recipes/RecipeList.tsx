@@ -6,6 +6,7 @@ import { chipClass } from '../../components/ui/Chip'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { deleteRecipe, importRecipes, listPrepItems, listRecipes } from '../../db/repositories'
 import { nominalDuration, parseRecipeImport } from '../../lib/recipeValidation'
+import { RECIPE_FILE_ACCEPT, isRecipeTextFile } from '../../lib/recipeLinkImport'
 import { navigate } from '../../lib/useHashRoute'
 import { findDuplicateRecipes, preferredDuplicate } from '../../lib/recipeDuplicates'
 import { descriptionWithoutSource, recipeSource } from '../../lib/recipeSource'
@@ -24,6 +25,7 @@ import { SORT_LABELS, matchesKinds, type SortMode } from '../../lib/recipeKind'
 import type { RecipeKind } from '../../types'
 import { AddRecipeSheet } from './AddRecipeSheet'
 import { DietBadge } from './DietBadge'
+import { SHARED_TEXT_KEY } from './RecipeLinkImport'
 import { RecipeImage } from './RecipeImage'
 import { ActiveFilters } from './library/ActiveFilters'
 import { CuisineRail } from './library/CuisineRail'
@@ -121,7 +123,13 @@ export function RecipeList() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const { recipes: parsed, errors, images } = parseRecipeImport(await file.text())
+    const text = await file.text()
+    if (isRecipeTextFile(file.name, text)) {
+      // Markdown/Text: wie eingefügter Text lesen und als Entwurf zum Prüfen öffnen
+      sessionStorage.setItem(SHARED_TEXT_KEY, text)
+      return navigate('recipes', 'paste')
+    }
+    const { recipes: parsed, errors, images } = parseRecipeImport(text)
     const plan = await importRecipes(parsed, undefined, images)
     const imported = plan.save.length - plan.imagesAdded
     const parts = [`${imported} ${imported === 1 ? 'Rezept' : 'Rezepte'} importiert.`]
@@ -159,7 +167,7 @@ export function RecipeList() {
         }
       />
       {addOpen && <AddRecipeSheet onClose={() => setAddOpen(false)} onImportFile={() => fileInput.current?.click()} />}
-      <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => void onImport(e)} />
+      <input ref={fileInput} type="file" accept={RECIPE_FILE_ACCEPT} hidden onChange={(e) => void onImport(e)} />
 
       {message && (
         <p

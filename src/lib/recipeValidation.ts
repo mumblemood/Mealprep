@@ -78,6 +78,7 @@ export function normalizeRecipe(v: unknown): Recipe {
       .filter((b) => b.prepItemId !== ''),
     steps: arr(o.steps).map(normalizeStep),
     ...(isRecipeImageUrl(o.imageUrl) ? { imageUrl: o.imageUrl.trim() } : {}),
+    ...(optStr(o.tips)?.trim() ? { tips: str(o.tips).trim() } : {}),
     ...(o.favorite === true ? { favorite: true } : {}),
     ...(isObj(o.source) && str(o.source.name).trim()
       ? { source: { name: str(o.source.name).trim(), ...(optStr(o.source.url)?.trim() ? { url: str(o.source.url).trim() } : {}) } }

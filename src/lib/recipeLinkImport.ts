@@ -1,4 +1,4 @@
-import type { BaseDiet, Ingredient, Lane, Recipe, RecipeAddon, RecipeSource, RecipeStep, ShoppingCategory } from '../types'
+import type { BaseDiet, Course, Ingredient, Lane, Recipe, RecipeAddon, RecipeKind, RecipeSource, RecipeStep, ShoppingCategory } from '../types'
 import { recipeNameKey } from './recipeDuplicates'
 import { isRecipeImageUrl } from './recipeImages'
 import { sourceUrlKey } from './recipeSource'
@@ -181,7 +181,7 @@ const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\s*[½¼¾⅓⅔⅛⅜⅝⅞⅕⅙]|
  * nur der Name.
  */
 export function parseIngredientLine(line: string): ParsedIngredientLine {
-  let t = cleanText(line).replace(/\n/g, ' ').replace(/^[-•*▢□☐]\s*/, '').trim()
+  let t = cleanText(line).replace(/\n/g, ' ').replace(/^[-•*▢□☐]\s*/, '').replace(/^(?:ca\.?|circa|etwa)\s+(?=\d|[½¼¾])/i, '').trim()
   const m = new RegExp(String.raw`^(${NUM})(?:\s*(?:-|–|to|bis)\s*(${NUM}))?\s*(.*)$`, 'i').exec(t)
   if (!m) return trailingQuantity(t) ?? { name: t }
   const amount = readNumber(m[2] ?? m[1]!)
@@ -202,9 +202,9 @@ export function parseIngredientLine(line: string): ParsedIngredientLine {
 }
 
 const CATEGORY_RULES: [ShoppingCategory, RegExp][] = [
-  ['Gewürze', /\b(salz|salt|pfeffer|pepper(?!s)|paprikapulver|paprika powder|kreuzk[üu]mmel|cumin|kurkuma|turmeric|zimt|cinnamon|muskat|nutmeg|oregano|thymian|thyme|chili ?flocken|chili flakes|chilipulver|chili powder|curry ?pulver|curry powder|garam masala|koriandersamen|coriander seeds?|lorbeer|bay lea|nelken|cloves? \(ground\)|kardamom|cardamom|vanille|vanilla|piment|allspice|cayenne|gewürz|spice|seasoning|za.?atar|sumach|sumac|fenchelsamen|fennel seeds?|senfsaat|mustard seeds?|rosmarin getrocknet|dried)/i],
-  ['Kühlregal', /(milch|milk|sahne|cream|butter|joghurt|yogh?urt|quark|k[äa]se|cheese|parmesan|mozzarella|feta|ricotta|mascarpone|schmand|cr[èe]me|ei(er)?\b|\beggs?\b|tofu|tempeh|hähnchen|huhn|chicken|rind|beef|schwein|pork|speck|bacon|schinken|ham\b|wurst|sausage|hack|lachs|salmon|fisch|fish|garnele|shrimp|prawn|halloumi|paneer|hefe frisch)/i],
-  ['Gemüse', /(zwiebel|onion|knoblauch|garlic|tomate|tomato|paprika|bell pepper|möhre|karotte|carrot|kartoffel|potato|zucchini|aubergine|eggplant|spinat|spinach|salat|lettuce|gurke|cucumber|kohl|cabbage|brokkoli|broccoli|blumenkohl|cauliflower|pilz|champignon|mushroom|lauch|leek|sellerie|celery|ingwer|ginger|chili|jalape|limette|lime|zitrone|lemon|apfel|apple|avocado|kräuter|petersilie|parsley|koriander|cilantro|basilikum|basil|minze|mint|dill|schnittlauch|chives|frühlingszwiebel|scallion|green onion|kürbis|squash|pumpkin|mais|corn|erbsen|peas|bohnen grün|green beans|rucola|arugula|radieschen|radish|frucht|fruit|beere|berr|banane|banana|orange|mango|ananas|pineapple|süßkartoffel|sweet potato|fenchel|fennel|spargel|asparagus|kale|grünkohl|mangold|chard|okra|rote bete|beet|schalotte|shallot|rosmarin|rosemary|salbei|sage)/i],
+  ['Gewürze', /\b(salz|salt|pfeffer|pepper(?!s)|paprikapulver|paprika powder|kreuzk[üu]mmel|cumin|kurkuma|turmeric|zimt|cinnamon|muskat|nutmeg|oregano|thymian|thyme|chili ?flocken|chili flakes|chilipulver|chili powder|curry ?pulver|curry powder|garam masala|koriandersamen|korianderk[öo]rner|coriander seeds?|lorbeer|bay lea|nelken|cloves? \(ground\)|kardamom|cardamom|vanille|vanilla|piment|allspice|cayenne|gewürz|spice|seasoning|za.?atar|sumach|sumac|fenchelsamen|fennel seeds?|senfsaat|mustard seeds?|rosmarin getrocknet|dried)/i],
+  ['Kühlregal', /(milch|milk|sahne|cream|butter|joghurt|yogh?urt|quark|k[äa]se|cheese|parmesan|mozzarella|feta|ricotta|mascarpone|schmand|cr[èe]me|ei(er)?\b|\beggs?\b|tofu|tempeh|hähnchen|huhn|chicken|rind|kalb|lamm|ochse|beef|schwein|pork|speck|bacon|schinken|ham\b|wurst|sausage|gehacktes|(?<!ge)hack|lachs|salmon|fisch|fish|garnele|shrimp|prawn|halloumi|paneer|hefe frisch)/i],
+  ['Gemüse', /(zwiebel|onion|knoblauch|garlic|tomate(?!nmark)|tomato(?! paste)|paprika|bell pepper|möhre|karotte|carrot|kartoffel|potato|zucchini|aubergine|eggplant|spinat|spinach|salat|lettuce|gurke|cucumber|kohl|cabbage|brokkoli|broccoli|blumenkohl|cauliflower|pilz|champignon|mushroom|lauch|leek|sellerie|celery|ingwer|ginger|chili|jalape|limette|lime|zitrone|lemon|apfel|apple|avocado|kräuter|petersilie|parsley|koriander|cilantro|basilikum|basil|minze|mint|dill|schnittlauch|chives|frühlingszwiebel|scallion|green onion|kürbis|squash|pumpkin|mais|corn|erbsen|peas|bohnen grün|green beans|rucola|arugula|radieschen|radish|frucht|fruit|beere|berr|banane|banana|orange|mango|ananas|pineapple|süßkartoffel|sweet potato|fenchel|fennel|spargel|asparagus|kale|grünkohl|mangold|chard|okra|rote bete|beet|schalotte|shallot|rosmarin|rosemary|salbei|sage)/i],
   ['Trockenvorrat', /(mehl|flour|reis|rice|nudel|pasta|spaghetti|penne|noodle|zucker|sugar|honig|honey|sirup|syrup|öl|oil|essig|vinegar|brühe|broth|stock|fond|linsen|lentil|kichererbsen|chickpea|bohnen|beans|dose|canned|tomatenmark|tomato paste|passata|sojasauce|soy sauce|senf|mustard|ketchup|mayo|nüsse|nuts|mandel|almond|sesam|sesame|haferflocken|oats|brot|bread|tortilla|wrap|panko|semmelbrösel|breadcrumbs|backpulver|baking|natron|soda|stärke|starch|couscous|bulgur|quinoa|polenta|grieß|kokosmilch|coconut milk|wein|wine|schokolade|chocolate|kakao|cocoa|tahin|erdnuss|peanut|miso|gochujang|sriracha|sauce)/i],
 ]
 
@@ -214,7 +214,7 @@ export function guessCategory(name: string): ShoppingCategory {
 
 // Fleisch und Fisch: wandern ins Add-on. Brühen werden zur Gemüsebrühe.
 const BROTH = /(hühner|huhn|hähnchen|rinder|rind|fleisch|fisch|kalbs|geflügel|chicken|beef|bone|fish|veal)\s*-?\s*(brühe|fond|bouillon|broth|stock)|(brühe|fond|bouillon|broth|stock)\s*\((hühner|rind|chicken|beef)/i
-const MEAT = /(hähnchen|hühn|huhn\b|hühnchen|pute\b|puten|truthahn|ente\b|entenbrust|gans\b|rindfleisch|rinder|rinderhack|steak|schwein|kalb|lamm|hackfleisch|\bhack\b|gehacktes|speck|schinken|salami|chorizo|wurst|würstchen|bratwurst|pancetta|guanciale|prosciutto|leber|lachs|thunfisch|forelle|kabeljau|dorsch|seelachs|garnele|krabbe|shrimp|muschel|tintenfisch|sardelle|anchovis|sardine|fischsauce|austernsauce|\bchicken\b|\bbeef\b|\bpork\b|\bbacon\b|\bham\b|\blamb\b|\bturkey\b|\bduck\b|\bveal\b|sausage|ground meat|mince|\bsalmon\b|\btuna\b|\bcod\b|\bfish\b|\bprawns?\b|\bshrimps?\b|\bcrab\b|anchov|clams?\b|mussels?\b|squid|calamari|fish sauce|oyster sauce|\bmeat\b|fleisch)/i
+const MEAT = /(hähnchen|hühn|huhn\b|hühnchen|pute\b|puten|truthahn|ente\b|entenbrust|gans\b|rindfleisch|rinder|rinderhack|ochsen|steak|schwein|kalb|lamm|hackfleisch|\bhack\b|gehacktes|speck|schinken|salami|chorizo|wurst|würstchen|bratwurst|pancetta|guanciale|prosciutto|leber|lachs|thunfisch|forelle|kabeljau|dorsch|seelachs|garnele|krabbe|shrimp|muschel|tintenfisch|sardelle|anchovis|sardine|fischsauce|austernsauce|\bchicken\b|\bbeef\b|\bpork\b|\bbacon\b|\bham\b|\blamb\b|\bturkey\b|\bduck\b|\bveal\b|sausage|ground meat|mince|\bsalmon\b|\btuna\b|\bcod\b|\bfish\b|\bprawns?\b|\bshrimps?\b|\bcrab\b|anchov|clams?\b|mussels?\b|squid|calamari|fish sauce|oyster sauce|\bmeat\b|fleisch)/i
 const NOT_MEAT = /(vegan|vegetar|veggie|plant|soja|soy|tofu|seitan|jackfruit|fleischtomate|beefsteak tomato|eggplant)/i
 const PLANT_BASED = /(kokos|coconut|hafer|oat|soja|soy|mandel|almond|cashew|reis(milch|drink)|rice milk|vegan|pflanz|plant|erdnussbutter|peanut butter|kakaobutter|cocoa butter|eggplant)/i
 const ANIMAL = /(milch|milk|sahne|cream|butter|joghurt|yogh?urt|quark|käse|cheese|parmesan|mozzarella|feta|ricotta|mascarpone|schmand|crème|creme fraiche|\beier?\b|\beggs?\b|eigelb|yolk|eiweiß|honig|honey|ghee|gelatine|gelatin|paneer|halloumi|mayo)/i
@@ -237,7 +237,7 @@ export function minutesInText(text: string): number | undefined {
 
 export function guessLane(text: string): Lane {
   if (/(ofen|backofen|oven|airfryer|air fryer|heißluft|backen\b|bake|roast|rösten im|grill(?!pfanne)|broil|°)/i.test(text)) return 'oven'
-  if (/(pfanne|topf|wok|anbraten|braten|kochen|köcheln|dünsten|erhitzen|aufkochen|simmer|boil|saut|fry|pan\b|skillet|pot\b|heat|sear|melt|schmelzen|garen|blanch)/i.test(text)) return 'stove'
+  if (/(pfanne|topf|wok|anbraten|braten|bräter|anrösten|kochen|köcheln|dünsten|erhitzen|aufkochen|simmer|boil|saut|fry|pan\b|skillet|pot\b|heat|sear|melt|schmelzen|garen|blanch)/i.test(text)) return 'stove'
   if (/(ruhen|rest\b|abkühlen|cool|servieren|serve|anrichten|garnish|garnieren|toppen)/i.test(text)) return 'finish'
   return 'prep'
 }
@@ -311,11 +311,31 @@ export interface LinkImportResult {
   notes: string[]
 }
 
+/** Menge einer Zutatenzeile; ohne Angabe eine Prise (Gewürze) oder 0 = „nach Bedarf“. */
+function quantityOf(p: ParsedIngredientLine, name: string): Pick<Ingredient, 'amount' | 'unit'> {
+  if (p.amount !== undefined) return { amount: p.amount, unit: p.unit ?? 'Stk' }
+  return guessCategory(name) === 'Gewürze' ? { amount: 1, unit: 'Prise' } : { amount: 0, unit: '' }
+}
+
+/** Was gegliederter Text über schema.org hinaus enthält. */
+export interface TextExtras {
+  /** Zutaten-Abschnitte wie „Püree-Varianten“ – werden zu eigenen Add-ons. */
+  optionalGroups?: { name: string; ingredients: string[] }[]
+  /** Abschnitt „Tipps & Tricks“, eine Zeile je Tipp. */
+  tips?: string[]
+  /** Kopfzeile „Tags: Schnell, Italienisch“. */
+  tags?: string[]
+  kind?: RecipeKind
+  course?: Course
+  /** Angabe „Ernährung: …“; die Zutaten haben Vorrang. */
+  diet?: 'meat' | BaseDiet
+}
+
 /**
  * Baut aus den Seitendaten einen Rezept-Entwurf. Gibt `undefined` zurück, wenn
  * die Seite kein schema.org-Rezept enthält.
  */
-export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions): LinkImportResult | undefined {
+export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions, extras: TextExtras = {}): LinkImportResult | undefined {
   const node = findRecipeNode(page.jsonld)
   if (!node) return undefined
   const notes: string[] = []
@@ -331,10 +351,9 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions)
     const p = parseIngredientLine(line)
     if (!p.name) return
     let ingName = p.name
-    if (BROTH.test(ingName) && !NOT_MEAT.test(ingName)) ingName = `Gemüsebrühe (Original: ${ingName})`
-    const category = guessCategory(ingName)
-    const fallbackUnit = category === 'Gewürze' ? 'Prise' : 'Stk'
-    const ing: Ingredient = { id: `${id}-i${n}`, name: ingName, amount: p.amount ?? 1, unit: p.unit ?? fallbackUnit, category }
+    const meatBroth = BROTH.test(ingName) && !NOT_MEAT.test(ingName)
+    if (meatBroth) ingName = `Gemüsebrühe (Original: ${ingName})`
+    const ing: Ingredient = { id: `${id}-i${n}`, name: ingName, ...quantityOf(p, ingName), category: meatBroth ? 'Trockenvorrat' : guessCategory(ingName) }
     if (isMeatIngredient(ingName)) meat.push({ ...ing, id: `${id}-a${n}`, amount: Math.round((ing.amount / servings) * 100) / 100 })
     else base.push(ing)
   })
@@ -342,8 +361,18 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions)
   const addons: RecipeAddon[] = []
   if (meat.length) {
     addons.push({ id: `${id}-addon`, name: 'Original mit Fleisch/Fisch', ingredients: meat })
-    notes.push(`${meat.length} ${meat.length === 1 ? 'Zutat' : 'Zutaten'} mit Fleisch/Fisch stehen im Add-on „Original mit Fleisch/Fisch“ (Menge pro Portion).`)
+    notes.push(`${meat.length} ${meat.length === 1 ? 'Zutat' : 'Zutaten'} mit Fleisch/Fisch ${meat.length === 1 ? 'steht' : 'stehen'} im Add-on „Original mit Fleisch/Fisch“ (Menge pro Portion).`)
   }
+  extras.optionalGroups?.forEach((group, g) => {
+    const ingredients = group.ingredients.map(parseIngredientLine).flatMap((p, n): Ingredient[] => {
+      if (!p.name) return []
+      const q = p.amount === undefined ? { amount: 0, unit: '' } : quantityOf(p, p.name)
+      return [{ id: `${id}-g${g}-${n}`, name: p.name, amount: Math.round((q.amount / servings) * 100) / 100, unit: q.unit, category: guessCategory(p.name) }]
+    })
+    if (!ingredients.length) return
+    addons.push({ id: `${id}-addon-g${g}`, name: group.name, ingredients })
+    notes.push(`„${group.name}“ steht als Add-on zum Dazuwählen im Rezept.`)
+  })
 
   const raws = flattenInstructions(node.recipeInstructions)
   const totalTime = parseIsoDuration(node.totalTime) ?? ((parseIsoDuration(node.prepTime) ?? 0) + (parseIsoDuration(node.cookTime) ?? 0) || undefined)
@@ -355,7 +384,7 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions)
     const prev = steps[steps.length - 1]
     steps.push({
       id: `${id}-s${n}`,
-      lane: guessLane(raw.text),
+      lane: guessLane(raw.title ? `${raw.title}. ${raw.text}` : raw.text),
       startMinute: start,
       durationMinutes: Math.max(1, minutes),
       title: stepTitle(raw),
@@ -374,10 +403,10 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions)
   const source: RecipeSource | undefined = page.url ? { name: sourceName, url: page.url } : author ? { name: author } : undefined
 
   const animal = base.some((i) => ANIMAL.test(i.name) && !PLANT_BASED.test(i.name))
-  const baseDiet: BaseDiet = !meat.length && !animal ? 'vegan' : 'vegetarian'
+  const baseDiet: BaseDiet = !meat.length && !animal && (extras.diet ?? 'vegan') === 'vegan' ? 'vegan' : 'vegetarian'
   const description = cleanText(node.description) || cleanText(page.meta['og:description']) || cleanText(page.meta.description)
   const cuisines = asArray(node.recipeCuisine).flatMap((c) => (typeof c === 'string' ? c.split(/[,;]/) : [])).map((c) => c.trim()).filter(Boolean)
-  const rawTags = [...cuisines, ...(meat.length ? [MEAT_ORIGINAL_TAG] : [])]
+  const rawTags = [...cuisines, ...(extras.tags ?? []), ...(meat.length || extras.diet === 'meat' ? [MEAT_ORIGINAL_TAG] : [])]
   const tags = withVegetarianTag(tidyRecipeTags({ name, description, ingredients: base, tags: rawTags }))
   const imageUrl = imageOf(node.image) ?? imageOf(page.meta['og:image'])
   if (!imageUrl) notes.push('Kein Bild gefunden – du kannst unten eins hinzufügen.')
@@ -393,7 +422,9 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions)
     optionalAddons: addons,
     usablePrepBases: [],
     steps,
-    kind: 'dish',
+    kind: extras.kind ?? 'dish',
+    ...(extras.course ? { course: extras.course } : {}),
+    ...(extras.tips?.length ? { tips: extras.tips.join('\n') } : {}),
     ...(source ? { source } : {}),
     ...(imageUrl ? { imageUrl } : {}),
     updatedAt: opts.now ?? new Date().toISOString(),
@@ -425,9 +456,28 @@ export function sharedRecipeLink(search: string): string | undefined {
 // ---------------------------------------------------------------------------
 // Rezept als Text (Zwischenablage, geteilter Text, eigene Markdown-Listen)
 
-const INGREDIENT_HEAD = /^(zutaten|ingredients|einkaufsliste|du brauchst|you(?:'ll)? need|was du brauchst)\b\s*(?:\([^)]*\))?\s*:?\s*(.*)$/i
+const INGREDIENT_HEAD = /^(zutaten(?:liste)?|ingredients|einkaufsliste|du brauchst|you(?:'ll)? need|was du brauchst)\b\s*(?:\([^)]*\))?\s*:?\s*(.*)$/i
 const STEP_HEAD = /^(zubereitung|anleitung|instructions|directions|method|schritte|so geht'?s|so wird'?s gemacht|steps|preparation|vorgehen)\b\s*:?\s*(.*)$/i
 const YIELD_LINE = /^(?:für|for|serves|ergibt|makes|portionen|personen|servings|yield)\b[^\d]{0,20}(\d+)|^(\d+)\s*(?:portionen|personen|servings|people|stück)\b/i
+const TAGS_LINE = /^(?:tags?|schlagw[oö]rte?r?|stichw[oö]rte?r?)\s*:\s*(.+)$/i
+/** Kopfzeilen „Typ: Baustein“, „Gang: Vorspeise“, „Ernährung: Vegan“, „Video: https://…“. */
+const HEAD_FIELD = /^(typ|gang|ernährung|video)\s*:\s*(.+)$/i
+
+function readHeadField(key: string, value: string): Pick<TextExtras, 'kind' | 'course' | 'diet'> {
+  if (key === 'typ') return { kind: /kochbasis/i.test(value) ? 'base' : /baustein/i.test(value) ? 'component' : 'dish' }
+  if (key === 'gang') return /vorspeise/i.test(value) ? { course: 'starter' } : /haupt/i.test(value) ? { course: 'main' } : {}
+  if (key === 'ernährung') return /vegan/i.test(value) ? { diet: 'vegan' } : /vegetar/i.test(value) ? { diet: 'vegetarian' } : /fleisch|fisch/i.test(value) ? { diet: 'meat' } : {}
+  return {}
+}
+
+/** Überschrift nach der Zubereitung, deren Inhalt zu den Tipps gehört. */
+const TIPS_HEAD = /^(tipps?|tips?|tricks?|hinweise?|notizen|notes?|anmerkungen?|gut zu wissen|aufbewahrung|haltbarkeit|storage)\b/i
+/** „Nach dem Video „…“ von Kim – Testküche“ (auch „Nach einem Rezept von …“). */
+const BASED_ON = /^nach (?:de[mr]|eine[mr]) \S+\s+(?:[„“"»].*?[“”"«]\s+)?von (.+?)\.?$/i
+/** Zutaten-Abschnitte, die nicht fest zum Gericht gehören. */
+const OPTIONAL_GROUP = /variante|optional|beilage|alternativ/i
+/** Fett gesetztes Etikett vor einer Aufzählung: „* **Außerdem:** Öl, Salz“. */
+const LABELLED = /^\s*(?:[-•*]\s+)?\*\*([^*]+?)(?::\*\*|\*\*:)\s*(.+)$/
 const SOURCE_LINE = /^(?:quelle|source|von|via|original)\s*:?\s*(.*)$/i
 
 /** Markdown und Aufzählungszeichen weg: „### 1. **Chili**“ → „Chili“. */
@@ -437,8 +487,33 @@ function plainLine(line: string): string {
     .replace(/\[([^\]]*)\]\(([^)]*)\)/g, '$1 $2')
     .replace(/^\s*#{1,6}\s*/, '')
     .replace(/\*\*|__/g, '')
+    .replace(/(?<![*\w])\*(?!\s)([^*]+?)(?<!\s)\*(?![*\w])/g, '$1')
     .replace(/^\s*>\s*/, '')
     .trim()
+}
+
+/** „Kim – Testküche“ → „Testküche (Kim)“, wie die übrigen Quellen der App. */
+function creatorName(who: string): string {
+  const m = /^(.+?)\s+[–-]\s+(.+)$/.exec(who.trim())
+  return m ? `${m[2]} (${m[1]})` : who.trim()
+}
+
+/** Teilt „Öl zum Anbraten, Salz, optional Pilze (frisch, klein)“ an Kommas außerhalb von Klammern. */
+function splitIngredientList(list: string, allOptional: boolean): string[] {
+  return list
+    .split(/[,;]\s+(?![^(]*\))/)
+    .map((part) => part.trim().replace(/\.$/, ''))
+    .filter(Boolean)
+    .map((part) => {
+      const name = part.replace(/^(?:optional|ggf\.?|gegebenenfalls|evtl\.?|eventuell)\s+/i, '')
+      return allOptional || name !== part ? `${name} (optional)` : name
+    })
+}
+
+/** Abschnitt der Zubereitung („### 1. Fleisch anbraten“) mit seinen Zeilen. */
+interface StepSection {
+  name: string
+  lines: string[]
 }
 
 const BULLET = /^\s*(?:[-•*▢□☐✓▪◦·]|\[\s?[x ]?\])\s+/i
@@ -455,17 +530,30 @@ function looksLikeIngredient(line: string): boolean {
  * Personen“), Abschnitte „Zutaten“ und „Zubereitung“ (auch englisch und als
  * Markdown). Ohne Überschriften werden kurze Zeilen mit Mengen zu Zutaten und
  * ganze Sätze zu Schritten.
+ *
+ * In gegliedertem Markdown (`##`/`###`) wird jeder nummerierte Abschnitt der
+ * Zubereitung ein Schritt, Zutaten-Abschnitte wie „Varianten“ werden Add-ons und
+ * „Tipps & Tricks“ landet in `extras.tips`.
  */
-export function recipeNodeFromText(text: string): { node: Record<string, unknown>; url?: string } | undefined {
-  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.replace(/\s+$/, ''))
-  let mode: 'head' | 'ing' | 'step' = 'head'
+export function recipeNodeFromText(text: string): { node: Record<string, unknown>; url?: string; extras: TextExtras; multiple: boolean } | undefined {
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').map((l) => l.replace(/\s+$/, ''))
+  let mode: 'head' | 'ing' | 'step' | 'tips' = 'head'
   let name = ''
   let yieldNum: number | undefined
   let url: string | undefined
   let author = ''
   const description: string[] = []
   const ingredients: string[] = []
-  const steps: string[] = []
+  const steps: (string | StepSection)[] = []
+  const tips: string[] = []
+  const tags: string[] = []
+  let headFields: Pick<TextExtras, 'kind' | 'course' | 'diet'> = {}
+  const optionalGroups: { name: string; ingredients: string[] }[] = []
+  let group: string[] | undefined
+  let section: StepSection | undefined
+  let stepHeadLevel = 0
+  let ingredientHeads = 0
+  let stepHeads = 0
   const loose: string[] = []
   let sawHeaders = false
   let stepsNumbered = false
@@ -474,17 +562,29 @@ export function recipeNodeFromText(text: string): { node: Record<string, unknown
     const t = raw.replace(NUMBERED, '').replace(BULLET, '').trim()
     if (!t) return
     const last = steps.length - 1
+    const before = steps[last]
     // Fortsetzungszeile ohne Nummer an einen nummerierten Schritt anhängen
-    if (!numbered && last >= 0 && stepsNumbered && !/^[A-ZÄÖÜ]/.test(t)) steps[last] = `${steps[last]} ${t}`
+    if (!numbered && typeof before === 'string' && stepsNumbered && !/^[A-ZÄÖÜ]/.test(t)) steps[last] = `${before} ${t}`
     else steps.push(t)
   }
 
   for (const rawLine of lines) {
     const line = plainLine(rawLine)
-    if (!line) continue
+    if (!line || /^```/.test(line) || /^([-*_])(?:\s*\1){2,}$/.test(line)) continue
+    const level = /^\s*(#{1,6})\s/.exec(rawLine)?.[1]?.length ?? 0
+    const bullet = BULLET.test(rawLine)
+    // In Zubereitung und Tipps sind Aufzählungspunkte immer Inhalt („* Von der Hitze nehmen“)
+    const content = bullet && (mode === 'step' || mode === 'tips')
     const link = /https?:\/\/\S+/.exec(line)?.[0]?.replace(/[).,]+$/, '')
+    const field = mode === 'head' ? HEAD_FIELD.exec(line.replace(BULLET, '')) : null
+    if (field) {
+      const key = field[1]!.toLowerCase()
+      if (key === 'video' && link) url = link
+      headFields = { ...headFields, ...readHeadField(key, field[2]!) }
+      continue
+    }
     const src = SOURCE_LINE.exec(line.replace(BULLET, ''))
-    if (src) {
+    if (src && (!content || /^(quelle|source)\s*:/i.test(line.replace(BULLET, '')))) {
       if (link) url ??= link
       const who = src[1]!.replace(/https?:\/\/\S+/g, '').replace(/\b(video|link)\b/gi, '').replace(/[,:;\s]+$/, '').trim()
       if (who) author ||= who
@@ -494,22 +594,41 @@ export function recipeNodeFromText(text: string): { node: Record<string, unknown
       url ??= link
       continue
     }
-    const ih = INGREDIENT_HEAD.exec(line)
+    const ih = content ? null : INGREDIENT_HEAD.exec(line)
     if (ih) {
       mode = 'ing'
+      group = undefined
+      ingredientHeads++
       sawHeaders = true
       if (!yieldNum) yieldNum = parseYield(line.replace(/^\D*?(?=\d)/, ''))
       if (ih[2] && !/^\(?\s*(für|for)\b/i.test(ih[2]) && /\d|,/.test(ih[2])) ingredients.push(...ih[2].split(/\s*[,;]\s*/).filter(Boolean))
       continue
     }
-    const sh = STEP_HEAD.exec(line)
+    const sh = content ? null : STEP_HEAD.exec(line)
     if (sh) {
       mode = 'step'
+      section = undefined
+      stepHeadLevel = level
+      stepHeads++
       sawHeaders = true
       if (sh[2]) addStep(sh[2], false)
       continue
     }
-    const y = YIELD_LINE.exec(line)
+    const tipsHead = TIPS_HEAD.test(line) && (level > 0 || (/:$/.test(line) && line.length < 40))
+    if (tipsHead && mode !== 'head') {
+      mode = 'tips'
+      continue
+    }
+    if (mode === 'tips') {
+      tips.push(line.replace(BULLET, ''))
+      continue
+    }
+    const tagLine = mode === 'step' ? null : TAGS_LINE.exec(line.replace(BULLET, ''))
+    if (tagLine) {
+      tags.push(...tagLine[1]!.split(/[,;]/).map((t) => t.trim().replace(/^#/, '')).filter(Boolean))
+      continue
+    }
+    const y = YIELD_LINE.exec(mode === 'head' ? line.replace(/^[-•*]\s+(?=portionen|personen|servings)/i, '') : line)
     if (y && line.length < 60 && mode !== 'step') {
       yieldNum ??= Number(y[1] ?? y[2])
       continue
@@ -526,18 +645,49 @@ export function recipeNodeFromText(text: string): { node: Record<string, unknown
     if (mode === 'ing') {
       // Zwischenüberschriften wie „Für die Sauce:“
       if (/:$/.test(line) && !/\d/.test(line)) continue
-      if (!looksLikeIngredient(rawLine) && line.length > 70) {
+      if (level > 0) {
+        group = undefined
+        if (OPTIONAL_GROUP.test(line)) {
+          group = []
+          optionalGroups.push({ name: line.replace(/\s*\([^)]*\)\s*$/, '').replace(/:$/, ''), ingredients: group })
+        }
+        continue
+      }
+      const target = group ?? ingredients
+      const labelled = LABELLED.exec(rawLine)
+      if (labelled && !new RegExp(String.raw`^${NUM}`).test(labelled[2]!)) {
+        target.push(...splitIngredientList(plainLine(labelled[2]!), /optional|nach belieben/i.test(labelled[1]!)))
+        continue
+      }
+      if (!bullet && !looksLikeIngredient(rawLine) && line.length > 70) {
         mode = 'step'
         addStep(line, NUMBERED.test(rawLine))
         continue
       }
-      ingredients.push(line.replace(BULLET, ''))
+      target.push(line.replace(BULLET, ''))
+      continue
+    }
+    if (level > 0) {
+      const numberedHead = NUMBERED.test(line)
+      // Gleichrangiger Abschnitt nach „Zubereitung“ gehört nicht mehr zu den Schritten
+      if (stepHeadLevel > 0 && level <= stepHeadLevel && !numberedHead && !/^(für|for)\b/i.test(line)) {
+        mode = 'tips'
+        tips.push(line)
+        continue
+      }
+      section = { name: line.replace(NUMBERED, '').replace(/:$/, ''), lines: [] }
+      steps.push(section)
       continue
     }
     if (/:$/.test(line) && line.length < 40 && !NUMBERED.test(rawLine)) continue
     const numbered = NUMBERED.test(rawLine)
     if (numbered) stepsNumbered = true
-    addStep(line, numbered)
+    // Abschnitt mit Text oder Punkten = ein Schritt; nummerierte Zeilen bleiben eigene Schritte
+    if (section && !numbered) section.lines.push(line.replace(BULLET, ''))
+    else {
+      section = undefined
+      addStep(line, numbered)
+    }
   }
 
   if (!sawHeaders) {
@@ -557,7 +707,14 @@ export function recipeNodeFromText(text: string): { node: Record<string, unknown
       else ingredients.push(plainLine(raw).replace(BULLET, ''))
     }
   }
-  if (!name || (!ingredients.length && !steps.length)) return undefined
+  const instructions = steps.flatMap((s): unknown[] => {
+    if (typeof s === 'string') return [s]
+    if (!s.lines.length) return []
+    return [{ '@type': 'HowToStep', name: s.name, text: s.lines.length > 1 ? s.lines.map((l) => `• ${l}`).join('\n') : s.lines[0] }]
+  })
+  if (!name || (!ingredients.length && !instructions.length)) return undefined
+  const basedOn = BASED_ON.exec(description[0] ?? '')?.[1]
+  if (basedOn) author ||= creatorName(basedOn)
   return {
     node: {
       '@type': 'Recipe',
@@ -566,18 +723,29 @@ export function recipeNodeFromText(text: string): { node: Record<string, unknown
       ...(yieldNum ? { recipeYield: String(yieldNum) } : {}),
       ...(author ? { author: { name: author } } : {}),
       recipeIngredient: ingredients,
-      recipeInstructions: steps,
+      recipeInstructions: instructions,
     },
     ...(url ? { url } : {}),
+    extras: { optionalGroups, tips, tags, ...headFields },
+    multiple: ingredientHeads > 1 && stepHeads > 1,
   }
+}
+
+/** Dateiauswahl beim Import; Android kennt `.md` oft nur als unbekannten Typ. */
+export const RECIPE_FILE_ACCEPT = 'application/json,.json,text/markdown,text/plain,.md,.markdown,.txt,application/octet-stream'
+
+/** Markdown-/Textdatei mit einem Rezept (statt JSON-Sicherung oder -Sammlung). */
+export function isRecipeTextFile(fileName: string, content: string): boolean {
+  return !/\.json$/i.test(fileName) && !/^\s*[[{]/.test(content.replace(/^\uFEFF/, ''))
 }
 
 /** Rezept-Entwurf aus eingefügtem Text (gleiche Regeln wie beim Link-Import). */
 export function recipeFromText(text: string, opts: LinkImportOptions): LinkImportResult | undefined {
   const parsed = recipeNodeFromText(text)
   if (!parsed) return undefined
-  const res = recipeFromPage({ url: parsed.url ?? '', jsonld: [parsed.node], meta: {} }, opts)
+  const res = recipeFromPage({ url: parsed.url ?? '', jsonld: [parsed.node], meta: {} }, opts, parsed.extras)
   if (!res) return undefined
+  if (parsed.multiple) res.notes.unshift('Der Text enthält anscheinend mehrere Rezepte. Lies sie am besten einzeln ein.')
   // Video als Quelle: Vorschaubild wie bei den eigenen Importen
   const video = /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(parsed.url ?? '')?.[1]
   if (!res.recipe.imageUrl && video) {
