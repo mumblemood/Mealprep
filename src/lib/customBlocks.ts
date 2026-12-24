@@ -111,7 +111,7 @@ export function blockDraftFromRecipe(recipe: Recipe, slot: Slot = guessSlot(reci
   const active = recipe.steps.filter((s) => s.lane === 'prep').reduce((sum, s) => sum + s.durationMinutes, 0)
   const prepMinutes = Math.min(active || Math.min(end, 5), end || active)
   const cookMinutes = Math.max(0, end - prepMinutes)
-  const diet: ModuleDiet = recipe.baseDiet === 'vegan' ? 'vegan' : 'vegetarian'
+  const diet: ModuleDiet = recipe.baseDiet
   return {
     ...draft,
     name: recipe.name,

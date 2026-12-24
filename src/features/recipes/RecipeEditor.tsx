@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import { COURSE_LABELS, type BaseDiet, type Course, type Recipe, type RecipeKind } from '../../types'
+import { BASE_DIET_LABELS, BASE_DIETS, COURSE_LABELS, type BaseDiet, type Course, type Recipe, type RecipeKind } from '../../types'
 import { classifyCourse } from '../../lib/starters'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, NumberInput, Select, TextArea, TextInput } from '../../components/ui/Field'
@@ -10,7 +10,7 @@ import { deleteRecipe, listPrepItems, listRecipes, saveRecipe } from '../../db/r
 import { newId } from '../../lib/ids'
 import { nominalDuration, validateRecipe } from '../../lib/recipeValidation'
 import { parseSourceFromDescription } from '../../lib/recipeSource'
-import { VEGETARIAN_TAG } from '../../lib/recipeTags'
+import { hasMeatBase, MEAT_ORIGINAL_TAG, VEGETARIAN_TAG, withoutVeggieTags } from '../../lib/recipeTags'
 import { navigate, navigateBack } from '../../lib/useHashRoute'
 import { IngredientRows } from './IngredientRows'
 import { PlatterComponentsField } from './PlatterComponentsField'
@@ -71,6 +71,16 @@ export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew
   const update = (patch: Partial<Recipe>) => {
     setRecipe((r) => ({ ...r, ...patch }))
     setDirty(true)
+  }
+
+  /** Basis wechseln und den Ernährungs-Tag im Textfeld gleich mitführen. */
+  const changeDiet = (baseDiet: BaseDiet) => {
+    if (hasMeatBase(baseDiet) !== hasMeatBase(recipe.baseDiet)) {
+      const rest = withoutVeggieTags(tagsText.split(',').map((t) => t.trim()).filter(Boolean))
+      const dietTag = initial.tags.includes(MEAT_ORIGINAL_TAG) ? MEAT_ORIGINAL_TAG : VEGETARIAN_TAG
+      setTagsText((hasMeatBase(baseDiet) ? rest : [...rest, dietTag]).join(', '))
+    }
+    update({ baseDiet })
   }
 
   useEffect(() => {
@@ -134,9 +144,10 @@ export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew
             <TextArea value={recipe.description} onChange={(e) => update({ description: e.target.value })} />
           </Field>
           <Field label="Basis">
-            <Select value={recipe.baseDiet} onChange={(e) => update({ baseDiet: e.target.value as BaseDiet })}>
-              <option value="vegetarian">vegetarisch</option>
-              <option value="vegan">vegan</option>
+            <Select value={recipe.baseDiet} onChange={(e) => changeDiet(e.target.value as BaseDiet)}>
+              {BASE_DIETS.map((d) => (
+                <option key={d} value={d}>{BASE_DIET_LABELS[d]}</option>
+              ))}
             </Select>
           </Field>
           <Field label="Portionen">

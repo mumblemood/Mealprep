@@ -1,15 +1,14 @@
-import type { BaseDiet, Course, Ingredient, Lane, Recipe, RecipeAddon, RecipeKind, RecipeSource, RecipeStep, ShoppingCategory } from '../types'
+import { BASE_DIET_LABELS, type BaseDiet, type Course, type Ingredient, type Lane, type Recipe, type RecipeAddon, type RecipeKind, type RecipeSource, type RecipeStep, type ShoppingCategory } from '../types'
 import { recipeNameKey } from './recipeDuplicates'
 import { isRecipeImageUrl } from './recipeImages'
 import { sourceUrlKey } from './recipeSource'
-import { MEAT_ORIGINAL_TAG, tidyRecipeTags, withVegetarianTag } from './recipeTags'
+import { hasMeatBase, tidyRecipeTags, withDietTags } from './recipeTags'
 
 /**
  * Rezept-Import per Link: Die Edge Function `recipe-import` liefert die
  * schema.org-Daten (JSON-LD) einer Rezeptseite, diese Funktionen machen daraus
- * einen Rezept-Entwurf im App-Format – nach denselben Regeln wie die privaten
- * Importdateien: vegetarische Basis, Fleisch/Fisch als Add-on „Original mit
- * Fleisch/Fisch“ (pro Portion), Bild und Quelle der Seite, einfache Schrittkette.
+ * einen Rezept-Entwurf im App-Format: Zutaten wie im Original, dazu passende Basis
+ * (`baseDiet`), Bild und Quelle der Seite, einfache Schrittkette.
  */
 
 /** Antwort der Edge Function. */
@@ -212,15 +211,31 @@ export function guessCategory(name: string): ShoppingCategory {
   return CATEGORY_RULES.find(([, rx]) => rx.test(name))?.[0] ?? 'Sonstiges'
 }
 
-// Fleisch und Fisch: wandern ins Add-on. Brühen werden zur Gemüsebrühe.
+// Fleisch und Fisch bleiben in der Zutatenliste und bestimmen die Basis (`baseDiet`).
 const BROTH = /(hühner|huhn|hähnchen|rinder|rind|fleisch|fisch|kalbs|geflügel|chicken|beef|bone|fish|veal)\s*-?\s*(brühe|fond|bouillon|broth|stock)|(brühe|fond|bouillon|broth|stock)\s*\((hühner|rind|chicken|beef)/i
-const MEAT = /(hähnchen|hühn|huhn\b|hühnchen|pute\b|puten|truthahn|ente\b|entenbrust|gans\b|rindfleisch|rinder|rinderhack|ochsen|steak|schwein|kalb|lamm|hackfleisch|\bhack\b|gehacktes|speck|schinken|salami|chorizo|wurst|würstchen|bratwurst|pancetta|guanciale|prosciutto|leber|lachs|thunfisch|forelle|kabeljau|dorsch|seelachs|garnele|krabbe|shrimp|muschel|tintenfisch|sardelle|anchovis|sardine|fischsauce|austernsauce|\bchicken\b|\bbeef\b|\bpork\b|\bbacon\b|\bham\b|\blamb\b|\bturkey\b|\bduck\b|\bveal\b|sausage|ground meat|mince|\bsalmon\b|\btuna\b|\bcod\b|\bfish\b|\bprawns?\b|\bshrimps?\b|\bcrab\b|anchov|clams?\b|mussels?\b|squid|calamari|fish sauce|oyster sauce|\bmeat\b|fleisch)/i
-const NOT_MEAT = /(vegan|vegetar|veggie|plant|soja|soy|tofu|seitan|jackfruit|fleischtomate|beefsteak tomato|eggplant)/i
+// Nur Gemüsebrühe oder „Gemüse- oder Hühnerbrühe“: geht auch ohne Fleisch
+const VEG_BROTH = /gemüse-?\s*(oder|brühe|fond|bouillon)|vegetable (or|broth|stock)/i
+const MEAT = /(hähnchen|hühn|huhn\b|pute\b|puten|truthahn|ente\b|entenbrust|gans\b|\brind\b|rindfleisch|rinder|ochsen|steak|schwein|kalb|(?<!f)lamm|hirsch|kaninchen|gulasch|hackfleisch|\bhack\b|gehacktes|speck|schinken|salami|chorizo|wurst|würst|salsiccia|pepperoni|querrippe|rippchen|pancetta|guanciale|prosciutto|(?<!k)leber|fleisch|geflügel|\bchicken\b|\bbeef\b|\bpork\b|\bbacon\b|\bham\b|\blamb\b|\bturkey\b|\bduck\b|\bveal\b|sausage|\bmince\b|\bmeat\b|bone broth)/i
+const FISH = /(fisch|lachs|forelle|kabeljau|dorsch|makrele|hering|matjes|zander|heilbutt|garnele|krabbe|scampi|shrimp|muschel|calamari|sardelle|anchovis|sardine|bonito|austernsauce|\bfish\b|\bsalmon\b|\btuna\b|\bcod\b|\bprawns?\b|\bcrab\b|anchov|clams?\b|mussels?\b|squid|oyster sauce)/i
+/** Klingt nach Fleisch oder Fisch, ist aber keins. */
+const NOT_MEAT = /(vegan|vegetar|veggie|plant|soja|soy|tofu|seitan|jackfruit|fleischtomate|fruchtfleisch|fleischersatz|hühnerei|muschelnudel|beefsteak tomato|eggplant)/i
 const PLANT_BASED = /(kokos|coconut|hafer|oat|soja|soy|mandel|almond|cashew|reis(milch|drink)|rice milk|vegan|pflanz|plant|erdnussbutter|peanut butter|kakaobutter|cocoa butter|eggplant)/i
-const ANIMAL = /(milch|milk|sahne|cream|butter|joghurt|yogh?urt|quark|käse|cheese|parmesan|mozzarella|feta|ricotta|mascarpone|schmand|crème|creme fraiche|\beier?\b|\beggs?\b|eigelb|yolk|eiweiß|honig|honey|ghee|gelatine|gelatin|paneer|halloumi|mayo)/i
+const ANIMAL = /(milch|milk|sahne|cream|butter|joghurt|yogh?urt|quark|käse|cheese|parmesan|mozzarella|feta|ricotta|mascarpone|schmand|crème|creme fraiche|\beier?\b|\beggs?\b|hühnerei|eigelb|yolk|eiweiß|honig|honey|ghee|gelatine|gelatin|paneer|halloumi|mayo)/i
 
-export function isMeatIngredient(name: string): boolean {
-  return MEAT.test(name) && !NOT_MEAT.test(name) && !BROTH.test(name)
+/** Ernährung nach Strenge: Die am wenigsten strenge Zutat bestimmt die Basis. */
+const DIET_ORDER: readonly BaseDiet[] = ['vegan', 'vegetarian', 'fish', 'meat']
+const loosestDiet = (diets: readonly BaseDiet[]): BaseDiet => DIET_ORDER.filter((d) => diets.includes(d)).at(-1) ?? 'vegan'
+
+const isMeatBroth = (name: string) => BROTH.test(name) && !VEG_BROTH.test(name) && !NOT_MEAT.test(name)
+
+/** Ernährung einer Zutat; Alternativen und Zweck („alternativ Hack“, „für das Hähnchen“) zählen nicht. */
+export function ingredientDiet(name: string): BaseDiet {
+  const main = name.replace(/\((?:alternativ|oder|or|statt|für|for)(?![a-zäöüß])[^)]*\)/gi, '').replace(/\s(?:für|zum|zur|for)\s.*$/i, '')
+  if (!NOT_MEAT.test(main) && !VEG_BROTH.test(main)) {
+    if (MEAT.test(main)) return 'meat'
+    if (FISH.test(main)) return 'fish'
+  }
+  return ANIMAL.test(main) && !PLANT_BASED.test(main) ? 'vegetarian' : 'vegan'
 }
 
 const STEP_MINUTES = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to|bis)\s*(\d+(?:[.,]\d+)?))?\s*(min(?:ute[ns]?|s|\.)?|stunden?|std\.?|hours?|hrs?)\b/gi
@@ -327,8 +342,8 @@ export interface TextExtras {
   tags?: string[]
   kind?: RecipeKind
   course?: Course
-  /** Angabe „Ernährung: …“; die Zutaten haben Vorrang. */
-  diet?: 'meat' | BaseDiet
+  /** Angabe „Ernährung: …“; Zutaten, die nicht dazu passen, haben Vorrang. */
+  diet?: BaseDiet
 }
 
 /**
@@ -345,24 +360,14 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions,
   if (parseYield(node.recipeYield) === undefined) notes.push(`Die Seite nennt keine Portionen – ${servings} angenommen.`)
 
   const lines = asArray(node.recipeIngredient ?? node.ingredients).flatMap((x) => (typeof x === 'string' ? cleanText(x).split(/\n+/) : []))
-  const base: Ingredient[] = []
-  const meat: Ingredient[] = []
+  const ingredients: Ingredient[] = []
   lines.forEach((line, n) => {
     const p = parseIngredientLine(line)
     if (!p.name) return
-    let ingName = p.name
-    const meatBroth = BROTH.test(ingName) && !NOT_MEAT.test(ingName)
-    if (meatBroth) ingName = `Gemüsebrühe (Original: ${ingName})`
-    const ing: Ingredient = { id: `${id}-i${n}`, name: ingName, ...quantityOf(p, ingName), category: meatBroth ? 'Trockenvorrat' : guessCategory(ingName) }
-    if (isMeatIngredient(ingName)) meat.push({ ...ing, id: `${id}-a${n}`, amount: Math.round((ing.amount / servings) * 100) / 100 })
-    else base.push(ing)
+    ingredients.push({ id: `${id}-i${n}`, name: p.name, ...quantityOf(p, p.name), category: isMeatBroth(p.name) ? 'Trockenvorrat' : guessCategory(p.name) })
   })
 
   const addons: RecipeAddon[] = []
-  if (meat.length) {
-    addons.push({ id: `${id}-addon`, name: 'Original mit Fleisch/Fisch', ingredients: meat })
-    notes.push(`${meat.length} ${meat.length === 1 ? 'Zutat' : 'Zutaten'} mit Fleisch/Fisch ${meat.length === 1 ? 'steht' : 'stehen'} im Add-on „Original mit Fleisch/Fisch“ (Menge pro Portion).`)
-  }
   extras.optionalGroups?.forEach((group, g) => {
     const ingredients = group.ingredients.map(parseIngredientLine).flatMap((p, n): Ingredient[] => {
       if (!p.name) return []
@@ -402,12 +407,13 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions,
   // Text ohne Link: Quelle nur, wenn ein Autor genannt ist
   const source: RecipeSource | undefined = page.url ? { name: sourceName, url: page.url } : author ? { name: author } : undefined
 
-  const animal = base.some((i) => ANIMAL.test(i.name) && !PLANT_BASED.test(i.name))
-  const baseDiet: BaseDiet = !meat.length && !animal && (extras.diet ?? 'vegan') === 'vegan' ? 'vegan' : 'vegetarian'
+  const baseDiet = loosestDiet([extras.diet ?? 'vegan', ...ingredients.map((i) => ingredientDiet(i.name))])
+  const deciding = ingredients.filter((i) => ingredientDiet(i.name) === baseDiet).map((i) => i.name)
+  if (hasMeatBase(baseDiet) && deciding.length) notes.push(`Basis „${BASE_DIET_LABELS[baseDiet]}“ gewählt wegen: ${deciding.join(', ')}.`)
   const description = cleanText(node.description) || cleanText(page.meta['og:description']) || cleanText(page.meta.description)
   const cuisines = asArray(node.recipeCuisine).flatMap((c) => (typeof c === 'string' ? c.split(/[,;]/) : [])).map((c) => c.trim()).filter(Boolean)
-  const rawTags = [...cuisines, ...(extras.tags ?? []), ...(meat.length || extras.diet === 'meat' ? [MEAT_ORIGINAL_TAG] : [])]
-  const tags = withVegetarianTag(tidyRecipeTags({ name, description, ingredients: base, tags: rawTags }))
+  const rawTags = [...cuisines, ...(extras.tags ?? [])]
+  const tags = withDietTags(tidyRecipeTags({ name, description, ingredients, tags: rawTags }), baseDiet)
   const imageUrl = imageOf(node.image) ?? imageOf(page.meta['og:image'])
   if (!imageUrl) notes.push('Kein Bild gefunden – du kannst unten eins hinzufügen.')
 
@@ -418,7 +424,7 @@ export function recipeFromPage(page: FetchedRecipePage, opts: LinkImportOptions,
     baseDiet,
     servings,
     tags,
-    ingredients: base,
+    ingredients,
     optionalAddons: addons,
     usablePrepBases: [],
     steps,
@@ -466,7 +472,7 @@ const HEAD_FIELD = /^(typ|gang|ernährung|video)\s*:\s*(.+)$/i
 function readHeadField(key: string, value: string): Pick<TextExtras, 'kind' | 'course' | 'diet'> {
   if (key === 'typ') return { kind: /kochbasis/i.test(value) ? 'base' : /baustein/i.test(value) ? 'component' : 'dish' }
   if (key === 'gang') return /vorspeise/i.test(value) ? { course: 'starter' } : /haupt/i.test(value) ? { course: 'main' } : {}
-  if (key === 'ernährung') return /vegan/i.test(value) ? { diet: 'vegan' } : /vegetar/i.test(value) ? { diet: 'vegetarian' } : /fleisch|fisch/i.test(value) ? { diet: 'meat' } : {}
+  if (key === 'ernährung') return /vegan/i.test(value) ? { diet: 'vegan' } : /vegetar/i.test(value) ? { diet: 'vegetarian' } : /fleisch/i.test(value) ? { diet: 'meat' } : /fisch/i.test(value) ? { diet: 'fish' } : {}
   return {}
 }
 

@@ -16,6 +16,12 @@ describe('Ernährungs-Vorfilter', () => {
     expect([veggie, vegan, meatOriginal, veganMeatOriginal].every((r) => recipeFitsDiet(r, 'all'))).toBe(true)
   })
 
+  it('blendet Rezepte mit Fleisch oder Fisch in der Basis aus, auch ohne passenden Tag', () => {
+    const meat = { baseDiet: 'meat' as const, tags: ['Vegetarisch'] }
+    const fish = { baseDiet: 'fish' as const, tags: [] }
+    for (const r of [meat, fish]) expect((['all', 'vegetarian', 'vegan'] as const).map((d) => recipeFitsDiet(r, d))).toEqual([true, false, false])
+  })
+
   it('liest unbekannte Werte als „alles“', () => {
     expect(normalizeDiet('vegan')).toBe('vegan')
     expect(normalizeDiet('fleisch')).toBe('all')

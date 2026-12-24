@@ -137,7 +137,7 @@ export function RecipeLinkImport({ mode, initialUrl }: { mode: 'link' | 'text'; 
       {mode === 'link' ? (
         <>
           <p className="text-sm text-stone-600">
-            Füge den Link einer Rezeptseite ein. Die App liest Zutaten, Schritte, Portionen und Bild und zeigt dir einen Entwurf zum Prüfen. Fleisch und Fisch landen wie gewohnt im Add-on.
+            Füge den Link einer Rezeptseite ein. Die App liest Zutaten, Schritte, Portionen und Bild und zeigt dir einen Entwurf zum Prüfen. Bei Fleisch oder Fisch in den Zutaten stellt sie die Basis passend ein.
           </p>
           <Field label="Link zur Rezeptseite">
             <TextInput type="url" inputMode="url" autoFocus={!initialUrl} placeholder="https://…" value={input} onChange={(e) => setInput(e.target.value)} disabled={loading} />

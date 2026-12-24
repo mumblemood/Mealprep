@@ -21,7 +21,7 @@ import { db as defaultDb, type MealMatrixDB } from './database'
 import { recomputeStock } from './stockAggregate'
 import { getPersonName, myFavoriteIds, setDeviceFavorite, setMyFavorite, withFavorites } from './person'
 import { planRecipeImport, type ImportPlan } from '../lib/recipeDuplicates'
-import { withVegetarianTag } from '../lib/recipeTags'
+import { hasMeatBase, withDietTags, withoutVeggieTags } from '../lib/recipeTags'
 import { absorbBaukastenOriginals } from './baukastenMerge'
 import { linkCookingBases } from './cookingBases'
 import { getMealWithShare } from './starters'
@@ -289,9 +289,10 @@ export async function getRecipe(id: string, db: MealMatrixDB = defaultDb): Promi
   return recipe && withFavorites([recipe], await myFavoriteIds(db))[0]
 }
 
+/** Speichert ein Rezept; Tags wie „Vegetarisch“ entfallen, sobald Fleisch oder Fisch in der Basis steckt. */
 export async function saveRecipe(recipe: Omit<Recipe, 'updatedAt'>, db: MealMatrixDB = defaultDb): Promise<void> {
   const { deletedAt: _ignored, ...rest } = recipe as Recipe
-  await db.recipes.put({ ...rest, updatedAt: nowISO() })
+  await db.recipes.put({ ...rest, ...(hasMeatBase(rest.baseDiet) ? { tags: withoutVeggieTags(rest.tags) } : {}), updatedAt: nowISO() })
 }
 
 export async function deleteRecipe(id: string, db: MealMatrixDB = defaultDb): Promise<void> {
@@ -323,7 +324,7 @@ export async function importRecipes(
   images: Record<string, string> = {},
 ): Promise<ImportPlan> {
   const result = await db.transaction('rw', db.recipes, async () => {
-    const tidied = recipes.map((r) => ({ ...r, tags: withVegetarianTag(r.tags) }))
+    const tidied = recipes.map((r) => ({ ...r, tags: withDietTags(r.tags, r.baseDiet) }))
     const plan = planRecipeImport(await db.recipes.toArray(), tidied, images)
     const now = nowISO()
     await db.recipes.bulkPut(plan.save.map(({ deletedAt: _d, ...r }) => ({ ...r, updatedAt: now })))
