@@ -11,10 +11,10 @@ Der Kommentar `vorschlag:<id>` am Eintrag verhindert doppelte Übernahme und ble
 
 ## Vorschläge
 
-- [ ] **2026-12-24** <!-- vorschlag:095ff6fd-164e-4f85-97c0-0a9258fc8d97 -->
+- [x] **2026-12-24** <!-- vorschlag:095ff6fd-164e-4f85-97c0-0a9258fc8d97 --> → umgesetzt in PR 65
 
   > Ich möchte nur vegetarische Rezepte angezeigt bekommen.
 
-- [ ] **2026-12-24** <!-- vorschlag:62c01f30-3952-4f54-98d8-15be3c77eeb7 -->
+- [x] **2026-12-24** <!-- vorschlag:62c01f30-3952-4f54-98d8-15be3c77eeb7 --> → Testeintrag, nichts zu tun
 
   > Test
