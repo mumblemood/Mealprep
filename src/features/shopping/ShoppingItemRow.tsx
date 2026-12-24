@@ -5,7 +5,7 @@ import { editShoppingItem, resetShoppingItem, setShoppingChecked, setShoppingIte
 import { pushChanges } from '../../db/sync'
 import { displayQuantity } from '../../lib/shoppingList'
 import type { ShoppingCheck, ShoppingListItem } from '../../types'
-import { formatAmount } from '../recipes/listUtils'
+import { formatQuantity } from '../recipes/listUtils'
 import { ShoppingItemEditor, type ShoppingItemDraft } from './ShoppingItemEditor'
 
 const sync = (check: ShoppingCheck) => pushChanges({ shoppingChecks: [check] })
@@ -99,7 +99,7 @@ export function ShoppingItemRow({
             )}
           </span>
           <span className={`shrink-0 tabular-nums ${checked ? 'text-stone-400' : 'text-stone-700'}`}>
-            {formatAmount(q.amount)} {q.unit}
+            {formatQuantity(q.amount, q.unit)}
           </span>
         </button>
         {action}
@@ -120,7 +120,7 @@ export function RemovedItemRow({ item }: { item: ShoppingListItem }) {
       <span className="min-w-0 flex-1 text-stone-500">
         {item.name}{' '}
         <span className="tabular-nums text-stone-400">
-          {formatAmount(q.amount)} {q.unit}
+          {formatQuantity(q.amount, q.unit)}
         </span>
       </span>
       <Button variant="ghost" onClick={async () => sync(await setShoppingItemRemoved(item.key, false))}>

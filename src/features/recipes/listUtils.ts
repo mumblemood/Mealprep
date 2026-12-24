@@ -15,6 +15,11 @@ export function move<T>(list: T[], index: number, delta: number): T[] {
   return next
 }
 
+/** Menge mit Einheit; ohne Menge (0) „nach Bedarf“. */
+export function formatQuantity(amount: number, unit: string): string {
+  return amount === 0 ? 'nach Bedarf' : `${formatAmount(amount)} ${unit}`.trim()
+}
+
 /** Formatiert Mengen deutsch, ohne überflüssige Nachkommastellen. */
 export function formatAmount(n: number): string {
   return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(n)

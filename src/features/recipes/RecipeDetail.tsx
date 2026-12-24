@@ -18,7 +18,7 @@ import { recipesForDiet } from '../../lib/diet'
 import { useMyDiet } from '../settings/useMyDiet'
 import { RecipeImage } from './RecipeImage'
 import { LinkifiedText } from '../../components/ui/LinkifiedText'
-import { formatAmount } from './listUtils'
+import { formatAmount, formatQuantity } from './listUtils'
 import { StepTimelinePreview } from './StepTimelinePreview'
 import { useFeatures } from '../settings/useFeatures'
 import { FavoriteButton } from './library/FavoriteButton'
@@ -283,7 +283,7 @@ export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: 
                   <span className="ml-2 text-xs text-sky-700">in {prepById.get(i.coveredByPrepBaseId)?.name ?? 'Basis'}</span>
                 )}
               </span>
-              <span className="shrink-0 tabular-nums text-stone-600">{formatAmount(i.amount * factor)} {i.unit}</span>
+              <span className="shrink-0 tabular-nums text-stone-600">{formatQuantity(i.amount * factor, i.unit)}</span>
             </li>
           ))}
         </ul>
@@ -293,7 +293,7 @@ export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: 
             {recipe.optionalAddons.map((a) => (
               <p key={a.id} className="text-stone-600">
                 <span className="font-medium text-stone-800">{a.name}:</span>{' '}
-                {a.ingredients.map((i) => `${formatAmount(i.amount * share)} ${i.unit} ${i.name}`).join(', ')}
+                {a.ingredients.map((i) => (i.amount === 0 ? i.name : `${formatQuantity(i.amount * share, i.unit)} ${i.name}`)).join(', ')}
               </p>
             ))}
           </div>
@@ -315,7 +315,7 @@ export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: 
                       {LANE_LABELS[s.lane]} · Min. {s.startMinute}–{s.startMinute + s.durationMinutes}
                     </p>
                   </div>
-                  <p className="mt-1 text-sm text-stone-600"><LinkifiedText text={s.description} /></p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-stone-600"><LinkifiedText text={s.description} /></p>
                   <div className="mt-1 flex flex-wrap gap-2 text-xs">
                     {s.skippableWithPrepBaseId && (
                       <span className="text-sky-700">entfällt mit {prepById.get(s.skippableWithPrepBaseId)?.name ?? 'Basis'}</span>
@@ -332,6 +332,24 @@ export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: 
                 </li>
               ))}
           </ol>
+        </section>
+      )}
+
+      {recipe.tips && (
+        <section>
+          <h3 className="mb-2 text-lg font-semibold">Tipps & Tricks</h3>
+          <ul className="list-disc space-y-2 rounded-2xl border border-stone-200 bg-white py-3 pl-8 pr-4 text-sm text-stone-600">
+            {recipe.tips.split('\n').filter((t) => t.trim()).map((tip, n) => {
+              // „Warum Keule? …“ / „Vortag: …“: Stichwort am Anfang hervorheben
+              const lead = /^[^.:?!]{2,60}[:?](?=\s)/.exec(tip)?.[0] ?? ''
+              return (
+                <li key={n}>
+                  {lead && <span className="font-medium text-stone-800">{lead}</span>}
+                  <LinkifiedText text={tip.slice(lead.length)} />
+                </li>
+              )
+            })}
+          </ul>
         </section>
       )}
     </article>

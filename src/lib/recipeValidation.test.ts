@@ -60,6 +60,7 @@ describe('nominalDuration', () => {
 
 describe('Rezeptbilder im Import', () => {
   it('übernimmt gültige Bild-URLs und verwirft ungültige', () => {
+    expect(normalizeRecipe({ name: 'A', tips: 'Am Vortag kochen.' }).tips).toBe('Am Vortag kochen.')
     expect(normalizeRecipe({ name: 'A', imageUrl: 'https://x.y/a.jpg' }).imageUrl).toBe('https://x.y/a.jpg')
     expect(normalizeRecipe({ name: 'A', imageUrl: 'javascript:alert(1)' }).imageUrl).toBeUndefined()
   })

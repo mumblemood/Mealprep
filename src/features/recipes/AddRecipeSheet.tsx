@@ -33,7 +33,7 @@ export function AddRecipeSheet({ onClose, onImportFile }: { onClose: () => void;
         <Option
           icon={<FileUp className="size-5" aria-hidden />}
           title="Datei importieren"
-          hint="Bauküche-Sicherung oder Rezeptsammlung (.json)"
+          hint="Rezept als Markdown oder Text (.md, .txt) oder Rezeptsammlung (.json)"
           onClick={() => {
             onClose()
             onImportFile()
