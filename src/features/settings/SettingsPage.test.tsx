@@ -116,6 +116,7 @@ describe('Übersicht', () => {
       '#/settings/sync',
       '#/settings/backup',
       '#/settings/app',
+      '#/settings/suggest',
     ])
     expect(screen.queryByRole('switch')).toBeNull()
   })

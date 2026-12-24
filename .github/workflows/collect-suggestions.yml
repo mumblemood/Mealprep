@@ -1,0 +1,67 @@
+name: Änderungsvorschläge einsammeln
+
+# Holt neue Vorschläge aus Supabase (Tabelle change_suggestions) und hängt sie an
+# docs/AENDERUNGSVORSCHLAEGE.md auf main an. Benötigt das Secret SUPABASE_DB_URL
+# (siehe supabase-schema.yml); ohne Secret wird der Lauf übersprungen.
+# Der Zeitplan greift nur, wenn diese Datei auf dem Standard-Branch des Repos liegt.
+# Der Commit mit GITHUB_TOKEN löst keine weiteren Workflows aus (kein Deploy, keine Schleife).
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-suggestions
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Vorschläge übernehmen
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::warning::Secret SUPABASE_DB_URL fehlt – keine Vorschläge eingesammelt."
+            exit 0
+          fi
+          sql() { psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 -qAt "$@"; }
+          if [ "$(sql -c "select to_regclass('public.change_suggestions') is not null")" != "t" ]; then
+            echo "Tabelle change_suggestions gibt es noch nicht."
+            exit 0
+          fi
+          new="$RUNNER_TEMP/new.json"
+          file=docs/AENDERUNGSVORSCHLAEGE.md
+          sql -c "select coalesce(json_agg(json_build_object('id', id, 'text', text, 'date', to_char(created_at at time zone 'Europe/Berlin', 'YYYY-MM-DD')) order by created_at), '[]') from public.change_suggestions where collected_at is null" > "$new"
+          ids=$(jq -r 'map(.id) | join(",")' "$new")
+          if [ -z "$ids" ]; then
+            echo "Keine neuen Vorschläge."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pushed=false
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            node scripts/collect-suggestions.mjs "$new" "$file"
+            # Schon enthalten (früherer Lauf brach vor dem Abhaken ab)
+            if git diff --quiet -- "$file"; then pushed=true; break; fi
+            git commit -q -m "Neue Änderungsvorschläge aus der App" -- "$file"
+            if git push -q origin HEAD:main; then pushed=true; break; fi
+            sleep 3
+          done
+          $pushed || { echo "::error::Push nach main fehlgeschlagen."; exit 1; }
+          sql -c "update public.change_suggestions set collected_at = now() where id = any(string_to_array('$ids', ',')::uuid[])"
+          echo "Übernommen: $(jq length "$new")"

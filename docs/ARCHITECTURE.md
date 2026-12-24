@@ -35,7 +35,7 @@ Local-Fallback (JSON-Export/-Import)  |  Supabase (PostgREST, supabase/schema.sq
 | `src/features/cook/` | Swimlane-Kochmodus: Zeitstrahl, Fokus-Ansicht, parallele Timer (Ton, Vibration, Wake-Lock) |
 | `src/features/planner/` | Wochenplaner (Mo–So × Frühstück/Mittag/Snack/Abend, im Haushalt ein- und ausschaltbar), Mahlzeit-Editor, „Gekocht“ bucht Basen ab |
 | `src/features/shopping/` | Einkaufsliste mit Zeitraumwahl, Kategorien, Abhaken |
-| `src/features/settings/` | Optionen: Übersicht `#/settings` mit Unterseiten `features`, `meals`, `household`, `sync`, `backup`, `app` (`#/settings/<id>`) |
+| `src/features/settings/` | Optionen: Übersicht `#/settings` mit Unterseiten `features`, `meals`, `household`, `sync`, `backup`, `app`, `suggest` (`#/settings/<id>`) |
 | `src/components/ui/` | Button, Field, Sheet, PageHeader |
 | `src/features/builder/` | Bauküche: Baukasten (Slot-Karussells, Teller-Vorschau, Swap, Fokus, Schärfe), Filter „Aus Vorrat“ (Karussells je Slot auf Vorhandenes, Prozent am Teller), Rezeptbuch mit Einkauf, Koch-Modus |
 | `src/features/vault/` | Vorrat: Lebensmittel-Karten mit Einlagerungen, Lagerort-/Gefrierübersicht, „Zuerst verbrauchen“, Einlagern, Schnellerfassung (Foodsharing) |
@@ -159,3 +159,9 @@ Die Auswahl filtert standardmäßig auf Vorspeisen (`classifyCourse`: zuerst `Re
 **Mengen:** Gehören Vor- und Hauptspeise zusammen, verkleinert `portionShares` beide, damit sie zusammen etwa eine normale Mahlzeit ergeben: Hauptspeise 75 %, Vorspeisen-Rezept 75 % (die Portion ist schon klein), normales Gericht als Vorspeise 25 % (`DEFAULT_COURSE_SHARES`). Die Anteile stellt der Haushalt unter Optionen → Essen & Planer ein (`AppSettings.courseShares`, synchronisiert; lesen über `useCourseShares`). Der Anteil einer Mahlzeit wird nur berechnet, nie gespeichert – `servings` bleibt die Personenzahl, und ohne Vorspeise gilt wieder die volle Menge. Er wirkt auf Einkaufsliste, Vorrats-Reservierung, Abbuchen beim Kochen, Rezeptansicht (`#/recipes/:id/meal/:mealId`) und Bauküche-Kochmodus. Freie Gerichte bleiben unverändert, weil ihre Mengen von Hand für die ganze Mahlzeit eingetragen sind.
 
 Alt: Am 2026-12-21 gab es kurz feste Menüs (Tabelle `menus`, `PlannedMeal.menuId`/`menuCourse`). Die Oberfläche dafür ist entfernt; Tabelle und Sync bleiben, damit keine Daten verloren gehen, und alte Menü-Einträge im Plan werden als Vorspeise unter ihrer Hauptspeise angezeigt.
+
+## Änderungsvorschläge
+
+*Optionen → Vorschlag machen* (`SuggestionCard`, `src/db/suggestions.ts`) schreibt anonym in die Supabase-Tabelle `change_suggestions`. Sie gehört nicht zum Sync: Die App darf nur einreichen, nicht lesen; ein Trigger begrenzt auf 30 pro Stunde. Der Workflow `collect-suggestions.yml` hängt neue Einträge auf `main` an `docs/AENDERUNGSVORSCHLAEGE.md` an (`scripts/collect-suggestions.mjs`, entschärft HTML/Markdown) und setzt `collected_at`. Er läuft bei jedem Push auf `main` und stündlich; der Zeitplan greift nur, wenn `main` der Standard-Branch des Repos ist.
+
+Server ist der im Build hinterlegte (`VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`), sonst der auf dem Gerät eingerichtete. Zeigt der auf einen eigenen Server statt auf Supabase, sammelt der Workflow von dort nichts ein, solange `SUPABASE_DB_URL` nicht dorthin zeigt.

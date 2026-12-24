@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, ChevronRight, HardDrive, RefreshCw, SlidersHorizontal, Smartphone, Users, Utensils, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ChevronRight, HardDrive, MessageSquarePlus, RefreshCw, SlidersHorizontal, Smartphone, Users, Utensils, type LucideIcon } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { IconButton } from '../../components/ui/Button'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -14,6 +14,7 @@ import { CourseSharesCard } from './CourseSharesCard'
 import { DefaultServingsCard } from './DefaultServingsCard'
 import { FeaturesCard } from './FeaturesCard'
 import { MealSlotsCard } from './MealSlotsCard'
+import { SuggestionCard } from './SuggestionCard'
 import { SyncSettings } from './SyncSettings'
 import { useDefaultServings } from './useDefaultServings'
 import { useFeatures, useStoredFeatures } from './useFeatures'
@@ -26,7 +27,8 @@ interface Section {
   id: string
   title: string
   icon: LucideIcon
-  scope: 'device' | 'household'
+  /** Für wen die Einstellung gilt; fehlt, wenn es nichts einzustellen gibt. */
+  scope?: 'device' | 'household'
   /** Aktueller Stand in einer Zeile, damit man oft gar nicht erst hineintippen muss. */
   summary: string
   alert?: boolean
@@ -107,6 +109,13 @@ function useSections(): Section[] {
       summary: pwa.standalone ? 'Installiert' : 'Auf dem Startbildschirm installieren',
       content: <AppSettings />,
     },
+    {
+      id: 'suggest',
+      title: 'Vorschlag machen',
+      icon: MessageSquarePlus,
+      summary: 'Sag uns, was wir ändern sollen',
+      content: <SuggestionCard />,
+    },
   ]
   return sections.filter((s) => s !== false)
 }
@@ -125,7 +134,7 @@ export function SettingsPage({ params = [] }: { params?: string[] }) {
             <ArrowLeft className="size-5" />
           </IconButton>
           <h2 className="flex-1 font-display text-2xl font-bold tracking-tight text-olive">{open.title}</h2>
-          <span className="text-xs text-stone-500">{open.scope === 'device' ? 'nur dieses Gerät' : 'ganzer Haushalt'}</span>
+          {open.scope && <span className="text-xs text-stone-500">{open.scope === 'device' ? 'nur dieses Gerät' : 'ganzer Haushalt'}</span>}
         </div>
         {open.content}
       </section>

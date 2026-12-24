@@ -62,3 +62,33 @@ begin
   end loop;
 end
 $$;
+
+-- Änderungsvorschläge aus der App (Optionen → Vorschlag machen). Kein Sync: Die App
+-- darf nur einreichen, nichts lesen. `.github/workflows/collect-suggestions.yml`
+-- übernimmt neue Zeilen nach docs/AENDERUNGSVORSCHLAEGE.md und setzt `collected_at`.
+create table if not exists public.change_suggestions (
+  id           uuid        primary key,
+  text         text        not null check (char_length(btrim(text)) between 3 and 2000),
+  created_at   timestamptz not null default now(),
+  collected_at timestamptz
+);
+alter table public.change_suggestions enable row level security;
+revoke all on public.change_suggestions from anon, authenticated;
+grant insert (id, text) on public.change_suggestions to anon, authenticated;
+drop policy if exists suggestions_insert on public.change_suggestions;
+create policy suggestions_insert on public.change_suggestions for insert to anon, authenticated with check (true);
+
+-- Der Anon-Key ist nicht geheim, deshalb eine Obergrenze gegen Fluten (HTTP 429).
+create or replace function public.change_suggestions_limit() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.change_suggestions where created_at > now() - interval '1 hour') >= 30 then
+    raise sqlstate 'PT429' using message = 'Zu viele Vorschläge, bitte später erneut versuchen.';
+  end if;
+  return new;
+end
+$$;
+revoke all on function public.change_suggestions_limit() from public, anon, authenticated;
+drop trigger if exists change_suggestions_limit on public.change_suggestions;
+create trigger change_suggestions_limit before insert on public.change_suggestions
+  for each row execute function public.change_suggestions_limit();
