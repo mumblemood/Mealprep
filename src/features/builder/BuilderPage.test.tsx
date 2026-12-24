@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { db } from '../../db'
+import { db, saveCombo, setMyDiet } from '../../db'
 import { setDefaultServings } from '../../db/preferences'
 import { seedBlockRecipesIfNeeded } from '../../db'
 import { BLOCK_RECIPE_IDS } from '../../seed/blockRecipes'
@@ -135,6 +135,40 @@ describe('BuilderPage', () => {
     const [saved] = await db.customBlocks.toArray()
     expect(saved).toMatchObject({ slot: 'protein', name: 'Räuchertofu', art: { piece: 'tofu' } })
     await db.customBlocks.clear()
+  })
+
+  it('übernimmt den persönlichen Vorfilter, der Schalter bleibt danach frei', async () => {
+    await db.open()
+    const draft = () => JSON.parse(localStorage.getItem('baukueche.draft') ?? '{}')
+    localStorage.setItem('baukueche.draft', JSON.stringify({ picks: { base: 'b-quinoa', protein: 'p-lachs', veg: 'v-gurke' } }))
+    await setMyDiet('vegetarian')
+    const { unmount } = render(<BuilderPage params={[]} />)
+    await waitFor(() => expect(screen.queryByRole('option', { name: /Ofen-Lachs/ })).toBeNull())
+    expect(draft()).toMatchObject({ diet: 'vegetarian', baseDiet: 'vegetarian' })
+    expect(draft().picks.protein).not.toBe('p-lachs')
+
+    fireEvent.click(screen.getByRole('radio', { name: /Alles/ }))
+    expect(screen.getByRole('option', { name: /Ofen-Lachs/ })).toBeTruthy()
+    unmount()
+    render(<BuilderPage params={[]} />)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByRole('option', { name: /Ofen-Lachs/ })).toBeTruthy()
+    await setMyDiet('all')
+  })
+
+  it('Rezeptbuch blendet unpassende Kombis aus, abwählbar', async () => {
+    await db.open()
+    await setMyDiet('vegetarian')
+    const base = { servings: 2, spice: 1 as const, focus: 'balanced' as const }
+    await saveCombo(db, { ...base, name: 'Tofu-Bowl', picks: { base: 'b-quinoa', protein: 'p-tofu' } })
+    await saveCombo(db, { ...base, name: 'Lachs-Bowl', picks: { base: 'b-quinoa', protein: 'p-lachs' } })
+    render(<BuilderPage params={['book']} />)
+    expect(await screen.findByText('Tofu-Bowl')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('Lachs-Bowl')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Nur vegetarisch' }))
+    expect(await screen.findByText('Lachs-Bowl')).toBeTruthy()
+    await db.savedCombos.clear()
+    await setMyDiet('all')
   })
 
   it('zeigt keine Schärfe-Einstellung mehr und setzt alte Werte zurück', () => {

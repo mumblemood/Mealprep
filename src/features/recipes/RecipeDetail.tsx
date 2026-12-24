@@ -14,6 +14,8 @@ import { nominalDuration } from '../../lib/recipeValidation'
 import { descriptionWithoutSource, recipeSource } from '../../lib/recipeSource'
 import { navigate, navigateBack } from '../../lib/useHashRoute'
 import { DietBadge } from './DietBadge'
+import { recipesForDiet } from '../../lib/diet'
+import { useMyDiet } from '../settings/useMyDiet'
 import { RecipeImage } from './RecipeImage'
 import { LinkifiedText } from '../../components/ui/LinkifiedText'
 import { formatAmount } from './listUtils'
@@ -35,6 +37,7 @@ export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: 
   const recipe = useLiveQuery(() => getRecipe(recipeId), [recipeId])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
   const allRecipes = useLiveQuery(() => listRecipes(), [])
+  const myDiet = useMyDiet() ?? 'all'
   const [servings, setServings] = useState<number | null>(null)
   const [planning, setPlanning] = useState(false)
   const { cookTimeline } = useFeatures()
@@ -58,7 +61,9 @@ export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: 
   const factor = (current * share) / recipe.servings
   const prepById = new Map((prepItems ?? []).map((p) => [p.id, p]))
   const stepTitle = new Map(recipe.steps.map((s) => [s.id, s.title]))
-  const shared = sharedBaseRecipes(recipe, allRecipes ?? [])
+  // Verweise auf andere Gerichte folgen dem persönlichen Vorfilter
+  const suggestable = recipesForDiet(allRecipes ?? [], myDiet)
+  const shared = sharedBaseRecipes(recipe, suggestable)
   const unitLabel = recipe.kind === 'platter' ? (current === 1 ? 'Person' : 'Personen') : 'Portionen'
   const recipeById = new Map((allRecipes ?? []).map((r) => [r.id, r]))
   const platterParts = (recipe.components ?? []).flatMap((c) => {
@@ -74,7 +79,7 @@ export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: 
   }
   // Kochbasis: eigener Vorrat und alle Gerichte, die sie mitkochen
   const ownItems = isCookingBase(recipe) ? (prepItems ?? []).filter((p) => !p.deletedAt && prepItemRecipeId(p, allRecipes ?? [], DEFAULT_PREP_RECIPES) === recipe.id) : []
-  const byPrep = recipesByPrepItem(ownItems.length ? (allRecipes ?? []) : [])
+  const byPrep = recipesByPrepItem(ownItems.length ? suggestable : [])
   const cooksWith = [...new Map(ownItems.flatMap((p) => byPrep.get(p.id) ?? []).map((r) => [r.id, r])).values()].filter((r) => r.id !== recipe.id)
 
   const duplicate = async () => {

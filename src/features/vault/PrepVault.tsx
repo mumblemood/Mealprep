@@ -15,6 +15,8 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { Sheet } from '../../components/ui/Sheet'
 import { listPrepItems, listRecipes, listStockBatches } from '../../db/repositories'
 import { recipesByPrepItem } from '../../lib/baukasten'
+import { recipesForDiet } from '../../lib/diet'
+import { useMyDiet } from '../settings/useMyDiet'
 import { prepItemRecipeId } from '../../lib/blockRecipes'
 import { DEFAULT_PREP_RECIPES } from '../../seed/prepRecipes'
 import { compareBatchesFifo, getBatchShelfInfo, isBatchActive, urgentBatches } from '../../lib/stock'
@@ -44,7 +46,8 @@ export function PrepVault({ params = [] }: { params?: string[] }) {
   const items = useLiveQuery(() => listPrepItems(), [])
   const batches = useLiveQuery(() => listStockBatches(), [])
   const recipes = useLiveQuery(() => listRecipes(), [])
-  const usedIn = useMemo(() => recipesByPrepItem(recipes ?? []), [recipes])
+  const diet = useMyDiet() ?? 'all'
+  const usedIn = useMemo(() => recipesByPrepItem(recipesForDiet(recipes ?? [], diet)), [recipes, diet])
   const recipeById = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
   const ownRecipe = (item: PrepItem) => {
     const id = prepItemRecipeId(item, recipes ?? [], DEFAULT_PREP_RECIPES)

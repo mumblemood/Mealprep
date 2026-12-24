@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { RecipeKind } from '../../../types'
+import type { DietFilter, RecipeKind } from '../../../types'
 import type { SortMode } from '../../../lib/recipeKind'
 
 const KEY = 'mealmatrix.recipeLibraryFilter'
@@ -11,6 +11,8 @@ interface Stored {
   sort: SortMode
   /** Aktuelle Mischung für die zufällige Reihenfolge. */
   seed: number
+  /** Abgewählter Ernährungs-Vorfilter; ändert die Person ihn in den Optionen, greift er wieder. */
+  dietOff?: DietFilter
 }
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31)
@@ -26,6 +28,7 @@ function load(): Stored {
       kind: v.kind === 'component' || v.kind === 'base' || v.kind === 'platter' ? v.kind : 'dish',
       sort: v.sort === 'az' || v.sort === 'time' || v.sort === 'stock' ? v.sort : 'random',
       seed: typeof v.seed === 'number' ? v.seed : fallback.seed,
+      ...(v.dietOff === 'vegetarian' || v.dietOff === 'vegan' ? { dietOff: v.dietOff } : {}),
     }
   } catch {
     return fallback
@@ -69,6 +72,7 @@ export function useLibraryFilter() {
   const setKind = useCallback((kind: RecipeKind) => setState((s) => ({ ...s, kind })), [])
   const setSort = useCallback((sort: SortMode) => setState((s) => ({ ...s, sort, seed: sort === 'random' ? newSeed() : s.seed })), [])
   const reshuffle = useCallback(() => setState((s) => ({ ...s, sort: 'random', seed: newSeed() })), [])
+  const toggleDiet = useCallback((diet: DietFilter) => setState((s) => ({ ...s, dietOff: s.dietOff === diet ? undefined : diet })), [])
 
-  return { ...state, setQuery, toggle, pick, clear, setKind, setSort, reshuffle }
+  return { ...state, toggleDiet, setQuery, toggle, pick, clear, setKind, setSort, reshuffle }
 }

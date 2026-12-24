@@ -4,10 +4,12 @@ import { BookHeart, ChefHat, ClipboardCopy, Package, Share2, ShoppingBasket, Tra
 import { db, deleteCombo, listSavedCombos } from '../../db'
 import { Button, IconButton } from '../../components/ui/Button'
 import { FOCUS_LABELS, type SavedCombo } from '../../types'
-import { matchForPicks, pickedBlocks } from '../../lib/combo'
+import { fitsDiet, matchForPicks, pickedBlocks } from '../../lib/combo'
 import { comboShoppingList } from '../../lib/comboShopping'
 import { encodeCombo } from '../../lib/comboShare'
 import { navigate } from '../../lib/useHashRoute'
+import { DietPrefilterChip } from '../../components/DietPrefilterChip'
+import { useMyDiet } from '../settings/useMyDiet'
 import { MatchBadge } from './MatchBadge'
 import { PlatePreview } from './PlatePreview'
 import { shareCombo } from './share'
@@ -22,6 +24,11 @@ export function ComboBook() {
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [], [])
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [notice, setNotice] = useState<string | null>(null)
+
+  const [showAll, setShowAll] = useState(false)
+  const diet = useMyDiet() ?? 'all'
+  const fitting = combos.filter((c) => pickedBlocks(c.picks, C).every((b) => fitsDiet(b, diet)))
+  const shown = showAll ? combos : fitting
 
   const chosen = combos.filter((c) => selected.has(c.id))
   const shopping = useMemo(() => comboShoppingList(chosen, C, prepItems), [chosen, prepItems, C])
@@ -60,8 +67,14 @@ export function ComboBook() {
         <h2 className="font-display text-3xl leading-tight">Rezeptbuch</h2>
         <p className="text-olive-700">Deine Lieblingssets. Hake mehrere an, um für alle gemeinsam einzukaufen.</p>
       </header>
+      {diet !== 'all' && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <DietPrefilterChip diet={diet} active={!showAll} onToggle={() => setShowAll(!showAll)} />
+          {!showAll && combos.length > fitting.length && <p className="text-sm text-olive-700">{combos.length - fitting.length} ausgeblendet</p>}
+        </div>
+      )}
       <ul className="space-y-3">
-        {combos.map((c) => {
+        {shown.map((c) => {
           const blocks = pickedBlocks(c.picks, C)
           const fmt = blocks.find((b) => b.slot === 'base')?.format ?? 'bowl'
           const state = { picks: c.picks, servings: c.servings, spice: c.spice, focus: c.focus }

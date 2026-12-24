@@ -64,7 +64,7 @@ Jede Entität trägt `updatedAt` (und optional `deletedAt` für Soft-Deletes). Z
 
 **Haushalt (mehrere Personen in einem Sync-Raum):**
 - *Geteilt:* Vorrat (Lebensmittel, Einlagerungen, Bewegungen), Wochenplan, Abhak-Status der Einkaufsliste, Rezepte (auch private Importe), Kombis, Haushalts-Einstellungen.
-- *Pro Person:* Favoriten (`favorites`, ID = `<name>:<rezeptId>`); der Name liegt gerätelokal in `meta.personName` und wird beim Start abgefragt (`PersonPrompt`).
+- *Pro Person:* Favoriten (`favorites`, ID = `<name>:<rezeptId>`); der Name liegt gerätelokal in `meta.personName` und wird beim Start abgefragt (`PersonPrompt`). Ernährungs-Vorfilter (`settings`, Zeile `person:<name>`, Zugriff über `src/db/diet.ts`; ohne Namen gerätelokal in `meta.deviceDiet`).
 - *Pro Gerät:* Sync-Zugang, Cursor, Seed-Marker, Bauküche-Entwurf. Die „Ist da“-Liste des Kühlschranks ist synchronisiert (`pantry`).
 - *Bewegungsbuch:* Entnahmen, Korrekturen und „Gekocht“ sind eigene Einträge in `stockMovements`; `StockBatch.quantity` = `initialQuantity` + Summe der aktiven `delta` und wird wie `PrepItem.portionsAvailable`/`frozenDate` lokal ohne neues `updatedAt` abgeleitet (`recomputeStock`). „Gekocht“-Bewegungen haben die ID `cook-<mahlzeit>-<charge>`, doppeltes Kochen auf zwei Geräten zählt einmal; „Rückgängig“ löscht sie weich. Einlagerungen ohne Bewegungen (alte Sicherungen/App-Versionen) werden mit `mig-<charge>` übernommen.
 - *Seeds* tragen `updatedAt = 2000-01-01` (`SEED_UPDATED_AT`), damit ein neues Gerät nie Haushaltsdaten überschreibt.
@@ -150,6 +150,10 @@ Gerichte bestehen aus fünf Slots: **Basis, Protein, Gemüse, Sauce, Finish** (F
 ## Standard-Portionen
 
 Ein gemeinsamer Wert des Haushalts in der synchronisierten Tabelle `settings` (Zeile `household`, Dexie v4, remote `app_settings`; Zugriff über `src/db/preferences.ts`), einstellbar unter Optionen → Essen & Planer. Startwert für Bauküche (Entwurf übernimmt neue Werte einmal je Änderung über `baseServings`), neue Mahlzeiten im Planer, Rezeptansicht von Gerichten und Tafeln (Bausteine zeigen ihre Rezeptmenge) und neue Rezepte. Lesen über `useDefaultServings`.
+
+## Ernährungs-Vorfilter pro Person (`src/lib/diet.ts`)
+
+Optionen → Ernährung: Alles, Vegetarisch oder Vegan, nur für die Person dieses Geräts (`useMyDiet`). Vorgefiltert werden Rezeptbibliothek, Rezeptauswahl im Planer (auch Vorspeisen), Bauküche (Entwurf übernimmt neue Werte einmal je Änderung über `baseDiet`), Rezeptbuch, Teller-Vorschläge im Kühlschrank und Verweise auf passende Gerichte in Vorrat und Rezeptansicht. In Listen mit eigener Auswahl ist der Filter abwählbar. **Nicht** gefiltert werden Wochenplan, Einkaufsliste, Koch-Modus und die Rezeptauswahl in Editoren – was andere im Haushalt einplanen, bleibt sichtbar. Weil jede Basis vegetarisch ist, entscheidet bei Rezepten der Tag „Original mit Fleisch“ (`recipeFitsDiet`).
 
 ## Vorspeise im Planer (`src/lib/starters.ts`)
 

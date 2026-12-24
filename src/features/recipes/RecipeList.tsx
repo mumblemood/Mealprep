@@ -38,6 +38,9 @@ import { StockPercent } from '../pantry/StockPercent'
 import { SCROLL_ROW, useDragScroll } from '../../components/ui/useDragScroll'
 import { listedKinds, visibleRecipeKinds } from '../../lib/features'
 import { useFeatures } from '../settings/useFeatures'
+import { useMyDiet } from '../settings/useMyDiet'
+import { DietPrefilterChip } from '../../components/DietPrefilterChip'
+import { onlyDietLabel, recipesForDiet } from '../../lib/diet'
 
 const PAGE = 60
 
@@ -55,7 +58,7 @@ export function RecipeList() {
   const quickRow = useDragScroll<HTMLDivElement>()
   const recipes = useLiveQuery(() => listRecipes(), [])
   const prepItems = useLiveQuery(() => listPrepItems(), [])
-  const { query, active, kind: storedKind, sort, seed, setQuery, toggle, pick, clear, setKind, setSort, reshuffle } = useLibraryFilter()
+  const { query, active, kind: storedKind, sort, seed, setQuery, toggle, pick, clear, setKind, setSort, reshuffle, dietOff, toggleDiet } = useLibraryFilter()
   const { componentRecipes, platters } = useFeatures()
   const kindOptions = visibleRecipeKinds({ componentRecipes, platters })
   // Ausgeblendete Rezepttypen stehen bei den Gerichten
@@ -68,7 +71,10 @@ export function RecipeList() {
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  const all = useMemo(() => recipes ?? [], [recipes])
+  // Persönlicher Vorfilter: alles Weitere (Zähler, Küchen, Vorschläge) rechnet nur mit passenden Rezepten
+  const myDiet = useMyDiet()
+  const diet = myDiet === undefined || myDiet === dietOff ? 'all' : myDiet
+  const all = useMemo(() => recipesForDiet(recipes ?? [], diet), [recipes, diet])
   const pantry = usePantryIndex()
   const coverages = useMemo(() => new Map(all.map((r) => [r.id, recipeCoverage(r, pantry)])), [all, pantry])
   const ctx = useMemo<FilterContext>(
@@ -95,8 +101,11 @@ export function RecipeList() {
   const cuisines = useMemo(() => rankedCuisines(facets, totals).filter((f) => (totals.get(f.key) ?? 0) > 0 || active.includes(f.key)), [facets, totals, active])
   const previews = useMemo(() => cuisinePreviews(all), [all])
   const suggestions = useMemo(() => suggestFacets(query, facets, counts, active), [query, facets, counts, active])
-  const quick = QUICK_FACET_KEYS.map((k) => facets.find((f) => f.key === k)).filter((f): f is Facet => f !== undefined)
+  // Was der Vorfilter schon garantiert, braucht keinen eigenen Schnellfilter
+  const impliedByDiet: readonly string[] = diet === 'all' ? [] : diet === 'vegan' ? ['tag:Vegetarisch', 'diaet:vegan'] : ['tag:Vegetarisch']
+  const quick = QUICK_FACET_KEYS.filter((k) => !impliedByDiet.includes(k) || active.includes(k)).map((k) => facets.find((f) => f.key === k)).filter((f): f is Facet => f !== undefined)
   const panelActive = active.filter((k) => !k.startsWith('tag:') || tagDef(k.slice(4))?.group !== 'kueche').filter((k) => !(QUICK_FACET_KEYS as readonly string[]).includes(k)).length
+  const loading = recipes === undefined || myDiet === undefined
   const resetPaging = () => setShown(PAGE)
   const onToggle = (key: string) => {
     toggle(key)
@@ -254,6 +263,16 @@ export function RecipeList() {
 
       <div className="-mx-4 mb-3">
         <div ref={quickRow} className={`${SCROLL_ROW} flex gap-2 px-4 py-0.5`}>
+          {myDiet && (
+            <DietPrefilterChip
+              diet={myDiet}
+              active={diet !== 'all'}
+              onToggle={() => {
+                toggleDiet(myDiet)
+                resetPaging()
+              }}
+            />
+          )}
           {quick.map((f) => (
             <FacetChip key={f.key} facet={f} count={counts.get(f.key) ?? 0} active={active.includes(f.key)} onToggle={() => onToggle(f.key)} />
           ))}
@@ -280,7 +299,7 @@ export function RecipeList() {
         }}
       />
 
-      {recipes !== undefined && (
+      {!loading && (
         <div className="mb-2 flex items-center justify-between gap-2 text-sm">
           <p className="text-olive-700">
             {visible.length} {kinds.length > 1 ? (visible.length === 1 ? 'Rezept' : 'Rezepte') : KIND_NOUNS[kind][visible.length === 1 ? 0 : 1]}
@@ -318,7 +337,7 @@ export function RecipeList() {
         </div>
       )}
 
-      {recipes === undefined ? (
+      {loading ? (
         <p className="text-stone-500">Lade …</p>
       ) : visible.length === 0 ? (
         <div className="rounded-3xl bg-white p-6 text-center ring-1 ring-inset ring-chalk-300">
@@ -327,6 +346,7 @@ export function RecipeList() {
             {kindTotals[kind] === 0 && kind === 'platter'
               ? 'Eine Tafel ist ein gemeinsames Essen aus Bausteinen und einzelnen Zutaten, z. B. Raclette, Fondue oder Tapas. Leg ein Rezept an und wähle als Typ „Tafel“.'
               : 'Diese Kombination hat keine Treffer. Entferne einen Filter oder suche nach etwas anderem.'}
+            {diet !== 'all' && ` Tipp: „${onlyDietLabel(diet)}“ oben abwählen, um alle Rezepte zu sehen.`}
           </p>
           {(active.length > 0 || query) && (
             <Button variant="secondary" className="mt-3" onClick={() => { clear(); resetPaging() }}>

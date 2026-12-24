@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { db, setFeature } from '../../db'
+import { db, getMyDiet, setFeature } from '../../db'
 import { loadSyncConfig } from '../../db/syncEngine'
 import { getCourseShares, getDefaultServings, setDefaultServings } from '../../db/preferences'
 import { SettingsPage } from './SettingsPage'
@@ -105,6 +105,17 @@ describe('Mengen mit Vorspeise', () => {
   })
 })
 
+describe('Ernährung', () => {
+  it('speichert den persönlichen Vorfilter und zeigt ihn in der Übersicht', async () => {
+    const { unmount } = render(<SettingsPage params={['diet']} />)
+    fireEvent.click(await screen.findByRole('radio', { name: /Vegetarisch/ }))
+    await waitFor(async () => expect(await getMyDiet()).toBe('vegetarian'))
+    unmount()
+    render(<SettingsPage />)
+    expect(await screen.findByText('Nur vegetarisch anzeigen')).toBeTruthy()
+  })
+})
+
 describe('Übersicht', () => {
   it('verlinkt jeden Bereich und zeigt den aktuellen Stand statt der Einstellungen selbst', async () => {
     render(<SettingsPage />)
@@ -112,6 +123,7 @@ describe('Übersicht', () => {
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
       '#/settings/features',
       '#/settings/meals',
+      '#/settings/diet',
       '#/settings/household',
       '#/settings/sync',
       '#/settings/backup',
