@@ -11,7 +11,7 @@ import { PrepVault } from './features/vault/PrepVault'
 import { RecipesPage } from './features/recipes/RecipesPage'
 import { WeekPlanner } from './features/planner/WeekPlanner'
 import { ShoppingList } from './features/shopping/ShoppingList'
-import { navigate, useHashRoute } from './lib/useHashRoute'
+import { navigate, navigateReplace, useHashRoute } from './lib/useHashRoute'
 import { effectiveFeatures, routeAllowed, startRoute } from './lib/features'
 import { useStoredFeatures } from './features/settings/useFeatures'
 
@@ -26,7 +26,7 @@ export default function App() {
   // Ausgeschalteter Bereich (z. B. Bauküche aus) → zur Startseite statt ins Leere
   useEffect(() => {
     if (!blocked || !features) return
-    window.location.replace(`#/${startRoute(features)}`)
+    navigateReplace(startRoute(features))
   }, [blocked, features])
 
   useEffect(() => {

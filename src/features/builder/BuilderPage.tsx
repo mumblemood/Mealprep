@@ -6,7 +6,7 @@ import { decodeCombo } from '../../lib/comboShare'
 import { adaptPicksToDiet } from '../../lib/combo'
 import type { DietFilter } from '../../types'
 import { DietToggle } from './DietToggle'
-import { navigate } from '../../lib/useHashRoute'
+import { navigate, navigateReplace } from '../../lib/useHashRoute'
 import { BuilderView } from './BuilderView'
 import { ComboBook } from './ComboBook'
 import { ComboCookView } from './ComboCookView'
@@ -64,7 +64,7 @@ export function BuilderPage({ params }: { params: string[] }) {
 
   // Kühlschrank ist in den Vorrat umgezogen
   useEffect(() => {
-    if (view === 'radar') window.location.replace('#/vault/fridge')
+    if (view === 'radar') navigateReplace('vault', 'fridge')
   }, [view])
 
   // Teilen-Link / Rezeptbuch → in den Entwurf übernehmen
@@ -74,7 +74,8 @@ export function BuilderPage({ params }: { params: string[] }) {
     if (!state && !catalogReady) return
     if (state) setDraft({ ...state, spice: 1, savedId: undefined, savedName: undefined })
     if (state && savedId) void db.savedCombos.get(savedId).then((c) => c && !c.deletedAt && setDraft({ savedId: c.id, savedName: c.name }))
-    navigate('build')
+    // Der Link selbst soll nicht im Verlauf bleiben, sonst führt „Zurück“ gleich wieder hierher
+    navigateReplace('build')
   }, [view, code, savedId, setDraft, catalog, catalogReady])
 
   if (view === 'cook' && code) {

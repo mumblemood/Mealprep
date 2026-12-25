@@ -11,7 +11,7 @@ import { newId } from '../../lib/ids'
 import { nominalDuration, validateRecipe } from '../../lib/recipeValidation'
 import { parseSourceFromDescription } from '../../lib/recipeSource'
 import { hasMeatBase, MEAT_ORIGINAL_TAG, VEGETARIAN_TAG, withoutVeggieTags } from '../../lib/recipeTags'
-import { navigate, navigateBack } from '../../lib/useHashRoute'
+import { navigateBack, navigateBackTo } from '../../lib/useHashRoute'
 import { IngredientRows } from './IngredientRows'
 import { PlatterComponentsField } from './PlatterComponentsField'
 import { removeAt, updateAt } from './listUtils'
@@ -59,7 +59,7 @@ export function RecipeEditorPage({ recipeId }: { recipeId?: string }) {
   return <RecipeEditor key={recipeId ?? 'new'} initial={existing ?? emptyRecipe(defaultServings)} isNew={!recipeId} />
 }
 
-export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew: boolean; title?: string }) {
+export function RecipeEditor({ initial, isNew, title, onDraft }: { initial: Recipe; isNew: boolean; title?: string; onDraft?: (draft: Recipe) => void }) {
   const [recipe, setRecipe] = useState<Recipe>(() => structuredClone(initial))
   const [tagsText, setTagsText] = useState(initial.tags.join(', '))
   const [showErrors, setShowErrors] = useState(false)
@@ -72,6 +72,11 @@ export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew
     setRecipe((r) => ({ ...r, ...patch }))
     setDirty(true)
   }
+
+  // Zwischenstand melden, damit er einen Abstecher auf eine andere Seite übersteht
+  useEffect(() => {
+    if (dirty) onDraft?.({ ...recipe, tags: tagsText.split(',').map((t) => t.trim()).filter(Boolean) })
+  }, [dirty, recipe, tagsText]) // onDraft ist bei jedem Rendern neu
 
   /** Basis wechseln und den Ernährungs-Tag im Textfeld gleich mitführen. */
   const changeDiet = (baseDiet: BaseDiet) => {
@@ -114,13 +119,15 @@ export function RecipeEditor({ initial, isNew, title }: { initial: Recipe; isNew
     // Bausteine gibt es nur bei Tafeln
     await saveRecipe({ ...rest, ...cleanSource, ...(recipe.kind === 'platter' && components?.length ? { components } : {}), ...(course ? { course } : {}), name: recipe.name.trim(), tags })
     setDirty(false)
-    navigate('recipes', recipe.id)
+    // Zurück zur Ansicht dieses Rezepts; bei neuen ersetzt sie das Formular im Verlauf
+    navigateBackTo((p) => p.route === 'recipes' && p.params[0] === recipe.id, 'recipes', recipe.id)
   }
 
   const remove = async () => {
     if (!window.confirm(`„${recipe.name}“ wirklich löschen?`)) return
     await deleteRecipe(recipe.id)
-    navigate('recipes')
+    // Die Ansicht des gelöschten Rezepts überspringen
+    navigateBackTo((p) => !(p.route === 'recipes' && p.params[0] === recipe.id), 'recipes')
   }
 
   const parsedSource = parseSourceFromDescription(recipe.description).source

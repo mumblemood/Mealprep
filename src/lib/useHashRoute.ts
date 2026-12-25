@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { installScrollMemory, readEntryState } from './scrollMemory'
+import { installScrollMemory, newScrollKey, readEntryState } from './scrollMemory'
 
 export const ROUTES = ['build', 'vault', 'recipes', 'planner', 'shopping', 'settings'] as const
 export type Route = (typeof ROUTES)[number]
@@ -25,19 +25,34 @@ export function navigate(route: Route, ...params: string[]): void {
 }
 
 /**
- * „Zurück“-Knopf in der App: Kam der Nutzer genau von dieser Seite, geht es per
- * Verlauf zurück (inkl. alter Scrollposition), sonst normal dorthin navigieren.
+ * Aktuelle Seite im Verlauf ersetzen, statt eine neue anzuhängen – für Weiterleitungen
+ * und erledigte Formulare, auf denen „Zurück“ sonst wieder landen würde.
  */
-export function navigateBack(route: Route, ...params: string[]): void {
-  const target = routeHash(route, ...params)
-  const prev = readEntryState(history.state)?.prevHash
-  if (prev !== undefined && parseHashKey(prev) === parseHashKey(target)) history.back()
-  else navigate(route, ...params)
+export function navigateReplace(route: Route, ...params: string[]): void {
+  const oldURL = window.location.href
+  const trail = readEntryState(history.state)?.trail ?? []
+  history.replaceState({ scrollKey: newScrollKey(), trail }, '', routeHash(route, ...params))
+  // replaceState meldet sich nicht selbst beim Router
+  window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href }))
 }
 
-function parseHashKey(hash: string): string {
-  const { route, params } = parseHash(hash)
-  return [route, ...params].join('/')
+/**
+ * Zur letzten Seite im Verlauf zurück, die `matches` erfüllt (inkl. alter Scrollposition).
+ * Gibt es keine, ersetzt die angegebene Seite die aktuelle.
+ */
+export function navigateBackTo(matches: (page: Location) => boolean, route: Route, ...params: string[]): void {
+  const trail = readEntryState(history.state)?.trail ?? []
+  const index = trail.findLastIndex((hash) => matches(parseHash(hash)))
+  if (index >= 0) history.go(index - trail.length)
+  else navigateReplace(route, ...params)
+}
+
+/**
+ * „Zurück“-Knopf in der App: immer zur vorherigen Seite, egal welche das war. Die angegebene
+ * Seite gilt nur, wenn es keine gibt (z. B. direkt über einen Link eingestiegen).
+ */
+export function navigateBack(route: Route, ...params: string[]): void {
+  navigateBackTo(() => true, route, ...params)
 }
 
 /** Minimaler Hash-Router – funktioniert offline & auf statischem Hosting ohne Rewrites. */

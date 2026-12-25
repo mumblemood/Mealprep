@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { ArrowLeft, ChevronRight, HardDrive, Leaf, MessageSquarePlus, RefreshCw, SlidersHorizontal, Smartphone, Users, Utensils, type LucideIcon } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { IconButton } from '../../components/ui/Button'
-import { PageHeader } from '../../components/ui/PageHeader'
 import { getPersonName } from '../../db'
 import { navigateBack, routeHash } from '../../lib/useHashRoute'
 import { onlyDietLabel } from '../../lib/diet'
@@ -144,7 +143,7 @@ export function SettingsPage({ params = [] }: { params?: string[] }) {
     return (
       <section className="space-y-3">
         <div className="flex items-center gap-1">
-          <IconButton label="Zurück zu den Optionen" onClick={() => navigateBack('settings')} className="-ml-2">
+          <IconButton label="Zurück" onClick={() => navigateBack('settings')} className="-ml-2">
             <ArrowLeft className="size-5" />
           </IconButton>
           <h2 className="flex-1 font-display text-2xl font-bold tracking-tight text-olive">{open.title}</h2>
@@ -157,7 +156,6 @@ export function SettingsPage({ params = [] }: { params?: string[] }) {
 
   return (
     <section>
-      <PageHeader title="Optionen" />
       <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white">
         {sections.map(({ id, title, icon: Icon, summary, alert }) => (
           <li key={id}>

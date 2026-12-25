@@ -111,7 +111,6 @@ export function ShoppingList({ params }: { params: string[] }) {
   return (
     <section>
       <PageHeader
-        title="Einkaufsliste"
         subtitle={`${formatRange(from, to)} · ${list.mealCount} ${list.mealCount === 1 ? 'Mahlzeit' : 'Mahlzeiten'}`}
         actions={
           doneCount > 0 &&

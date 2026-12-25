@@ -12,6 +12,7 @@ import { newId } from '../../lib/ids'
 import { encodeCombo } from '../../lib/comboShare'
 import { allocatePrep, plannedMealName } from '../../lib/planning'
 import { minutesSavedWithPrepBases } from '../../lib/schedule'
+import { isRestoredEntry } from '../../lib/scrollMemory'
 import { navigate, routeHash } from '../../lib/useHashRoute'
 import { useSwipe } from '../../lib/useSwipe'
 import { formatDay, formatRange, formatWeekday, isoWeekNumber, startOfWeek, weekDates } from '../../lib/week'
@@ -51,6 +52,14 @@ export function WeekPlanner({ params }: { params: string[] }) {
   useEffect(() => {
     if (linkedLoaded) document.getElementById(`meal-${linkedLoaded}`)?.scrollIntoView?.({ block: 'center' })
   }, [linkedLoaded])
+
+  // Ohne Datum geöffnet: beim heutigen Tag starten. Montag steht ohnehin oben, und wer
+  // zurückkommt, landet wieder an seiner alten Stelle.
+  const startAtToday = !params[0] && recipes !== undefined && prepList !== undefined && allMeals !== undefined
+  useEffect(() => {
+    if (!startAtToday || isRestoredEntry() || today === from) return
+    document.getElementById(`day-${today}`)?.scrollIntoView?.({ block: 'start' })
+  }, [startAtToday]) // nur beim Öffnen, nicht bei jeder Änderung am Plan
 
   const open = editing ?? (linkedMeal && linkedMeal.id !== closedLink ? { draft: linkedMeal, isNew: false } : null)
   const closeEditor = () => {
@@ -229,7 +238,7 @@ export function WeekPlanner({ params }: { params: string[] }) {
         className={`space-y-3 ${enterFrom === 'right' ? 'motion-safe:animate-week-from-right' : enterFrom === 'left' ? 'motion-safe:animate-week-from-left' : ''}`}
       >
         {days.map((date) => (
-          <div key={date} className={`rounded-2xl border bg-white p-3 ${date === today ? 'border-green-700 ring-2 ring-green-700/15' : 'border-stone-200'}`}>
+          <div key={date} id={`day-${date}`} className={`scroll-mt-20 rounded-2xl border bg-white p-3 ${date === today ? 'border-green-700 ring-2 ring-green-700/15' : 'border-stone-200'}`}>
             <p className="mb-2 text-sm font-semibold">
               {formatWeekday(date)} <span className="font-normal text-stone-500">{formatDay(date)}</span>
               {date === today && <span className="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">heute</span>}

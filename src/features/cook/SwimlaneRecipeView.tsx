@@ -90,7 +90,7 @@ export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = 
   return (
     <article className="space-y-4">
       <div className="flex items-center gap-2">
-        <IconButton label="Zurück zum Rezept" onClick={() => navigateBack('recipes', recipe.id, ...(mealId ? ['meal', mealId] : []))} className="-ml-2">
+        <IconButton label="Zurück" onClick={() => navigateBack('recipes', recipe.id, ...(mealId ? ['meal', mealId] : []))} className="-ml-2">
           <ArrowLeft className="size-5" />
         </IconButton>
         <div className="min-w-0 flex-1">

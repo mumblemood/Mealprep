@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
-import { parseHash } from './useHashRoute'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readEntryState } from './scrollMemory'
+import { navigateBack, navigateBackTo, navigateReplace, parseHash } from './useHashRoute'
 
 describe('parseHash', () => {
   it('parst Route und Parameter', () => {
@@ -11,22 +12,41 @@ describe('parseHash', () => {
   })
 })
 
-describe('navigateBack', () => {
-  it('geht per Verlauf zurück, wenn die Zielseite die vorherige war', async () => {
-    const { navigateBack } = await import('./useHashRoute')
-    const back = vi.spyOn(history, 'back').mockImplementation(() => {})
-    history.replaceState({ scrollKey: 'x', prevHash: '#/recipes' }, '')
+describe('Zurück', () => {
+  afterEach(() => vi.restoreAllMocks())
+  const at = (trail: string[]) => {
+    history.replaceState({ scrollKey: 'x', trail }, '', '#/recipes/abc')
+    return vi.spyOn(history, 'go').mockImplementation(() => {})
+  }
+
+  it('geht immer zur vorherigen Seite, auch wenn sie nicht die erwartete ist', () => {
+    const go = at(['#/recipes', '#/planner'])
     navigateBack('recipes')
-    expect(back).toHaveBeenCalledOnce()
-    back.mockRestore()
+    expect(go).toHaveBeenCalledWith(-1)
   })
-  it('navigiert normal, wenn man von woanders kam', async () => {
-    const { navigateBack } = await import('./useHashRoute')
-    const back = vi.spyOn(history, 'back').mockImplementation(() => {})
-    history.replaceState({ scrollKey: 'y', prevHash: '#/planner' }, '')
-    navigateBack('recipes', 'abc')
-    expect(back).not.toHaveBeenCalled()
-    expect(window.location.hash).toBe('#/recipes/abc')
-    back.mockRestore()
+
+  it('ersetzt die Einstiegsseite, wenn es keine vorherige gibt', () => {
+    const go = at([])
+    const length = history.length
+    const changed = vi.fn()
+    window.addEventListener('hashchange', changed, { once: true })
+    navigateBack('recipes')
+    expect(go).not.toHaveBeenCalled()
+    expect(window.location.hash).toBe('#/recipes')
+    expect(history.length).toBe(length)
+    expect(changed).toHaveBeenCalledOnce()
+  })
+
+  it('überspringt Seiten, die nicht passen (gelöschtes Rezept)', () => {
+    const go = at(['#/planner', '#/recipes/abc'])
+    navigateBackTo((p) => p.params[0] !== 'abc', 'recipes')
+    expect(go).toHaveBeenCalledWith(-2)
+  })
+
+  it('behält beim Ersetzen die Seiten davor', () => {
+    at(['#/recipes'])
+    navigateReplace('build')
+    expect(window.location.hash).toBe('#/build')
+    expect(readEntryState(history.state)?.trail).toEqual(['#/recipes'])
   })
 })

@@ -7,6 +7,7 @@ import { listRecipes } from '../../db/repositories'
 import { fetchRecipePage } from '../../db/recipeLink'
 import { newId } from '../../lib/ids'
 import { isVideoLink, matchingRecipes, normalizeRecipeLink, recipeFromPage, recipeFromText, type LinkImportResult } from '../../lib/recipeLinkImport'
+import { useEntryState } from '../../lib/useEntryState'
 import { navigate, navigateBack } from '../../lib/useHashRoute'
 import { useDefaultServingsOr } from '../settings/useDefaultServings'
 import { RecipeEditor } from './RecipeEditor'
@@ -28,7 +29,7 @@ export function RecipeLinkImport({ mode, initialUrl }: { mode: 'link' | 'text'; 
     sessionStorage.removeItem(SHARED_TEXT_KEY)
     return shared
   })
-  const [state, setState] = useState<State>({ kind: 'idle' })
+  const [state, setState] = useEntryState<State>('import', { kind: 'idle' })
   const servings = useDefaultServingsOr()
   const recipes = useLiveQuery(() => listRecipes(), [])
   const autoStarted = useRef(false)
@@ -65,6 +66,7 @@ export function RecipeLinkImport({ mode, initialUrl }: { mode: 'link' | 'text'; 
   useEffect(() => {
     if (autoStarted.current) return
     autoStarted.current = true
+    if (state.kind === 'done') return // zurückgekehrt: Entwurf ist noch da
     if (mode === 'link' && initialUrl) void loadLink(initialUrl)
     if (mode === 'text' && text.trim()) readText(text)
   }, []) // nur beim Öffnen
@@ -120,7 +122,13 @@ export function RecipeLinkImport({ mode, initialUrl }: { mode: 'link' | 'text'; 
             {mode === 'link' ? 'Anderen Link laden' : 'Text ändern'}
           </Button>
         </div>
-        <RecipeEditor key={recipe.id} initial={recipe} isNew title={mode === 'link' ? 'Rezept aus Link' : 'Rezept aus Text'} />
+        <RecipeEditor
+          key={recipe.id}
+          initial={recipe}
+          isNew
+          title={mode === 'link' ? 'Rezept aus Link' : 'Rezept aus Text'}
+          onDraft={(draft) => setState({ kind: 'done', result: { ...state.result, recipe: draft } })}
+        />
       </div>
     )
   }
