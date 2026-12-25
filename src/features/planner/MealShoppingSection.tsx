@@ -9,10 +9,12 @@ import { parseISODate, toISODate } from '../../lib/dates'
 import { plannedMealName } from '../../lib/planning'
 import { applyShoppingEdits } from '../../lib/shoppingEdits'
 import { buildShoppingList } from '../../lib/shoppingList'
+import { splitAtHome } from '../../lib/shoppingStock'
 import { startOfWeek, weekDates } from '../../lib/week'
 import { useBlockCatalog } from '../builder/useBlockCatalog'
 import { useCourseShares } from '../settings/useCourseShares'
 import { RemovedItemRow, ShoppingItemRow } from '../shopping/ShoppingItemRow'
+import { useHomeStock } from '../shopping/useHomeStock'
 
 /**
  * Einkauf zu einer geplanten Mahlzeit: Zutaten auf die Einkaufsliste setzen oder
@@ -40,13 +42,14 @@ function MealShoppingItems({ meal }: { meal: Omit<PlannedMeal, 'updatedAt'> }) {
   const prepList = useLiveQuery(() => listPrepItems(), [])
   const allMeals = useLiveQuery(() => listAllMeals(), [])
   const checks = useLiveQuery(() => db.shoppingChecks.toArray(), [])
+  const homeStock = useHomeStock()
   const catalog = useBlockCatalog()
   const courseShares = useCourseShares()
 
   const recipeMap = useMemo(() => new Map((recipes ?? []).map((r) => [r.id, r])), [recipes])
   const checked = useMemo(() => new Set((checks ?? []).filter((c) => c.checked).map((c) => c.id)), [checks])
   const list = useMemo(() => {
-    if (!recipes || !prepList || !allMeals || !checks) return null
+    if (!recipes || !prepList || !allMeals || !checks || !homeStock) return null
     // Wie die Einkaufsliste der Woche, aber schon mit den aktuellen Eingaben dieser Mahlzeit
     const week = weekDates(startOfWeek(parseISODate(meal.date)))
     const result = buildShoppingList({
@@ -59,13 +62,16 @@ function MealShoppingItems({ meal }: { meal: Omit<PlannedMeal, 'updatedAt'> }) {
       catalog,
       courseShares,
     })
-    const { items, removed } = applyShoppingEdits(result.byCategory, checks)
+    const { items, byCategory, removed } = applyShoppingEdits(result.byCategory, checks)
+    const split = splitAtHome(byCategory, checks, homeStock)
     return {
       items: items.filter((i) => i.mealIds.includes(meal.id)),
       removed: removed.filter((i) => i.mealIds.includes(meal.id)),
+      atHome: new Map(split.atHome.map((a) => [a.item.key, a.have])),
+      boughtAnyway: split.boughtAnyway,
       covered: result.coveredByPrep.filter((c) => c.mealId === meal.id),
     }
-  }, [recipes, recipeMap, prepList, allMeals, checks, meal, catalog, courseShares])
+  }, [recipes, recipeMap, prepList, allMeals, checks, homeStock, meal, catalog, courseShares])
 
   if (!list || !allMeals) return <p className="px-1 text-sm text-stone-500">Lade …</p>
 
@@ -81,7 +87,13 @@ function MealShoppingItems({ meal }: { meal: Omit<PlannedMeal, 'updatedAt'> }) {
       {list.items.length > 0 ? (
         <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white" aria-label="Einträge auf der Einkaufsliste">
           {list.items.map((item) => (
-            <ShoppingItemRow key={item.key} item={item} checked={checked.has(item.key)} note={sharedNote(item.mealIds)} />
+            <ShoppingItemRow
+              key={item.key}
+              item={item}
+              checked={checked.has(item.key)}
+              boughtAnyway={list.boughtAnyway.has(item.key)}
+              note={[list.atHome.has(item.key) && `Schon da? Im Vorrat: ${list.atHome.get(item.key)}`, sharedNote(item.mealIds)].filter(Boolean).join(' · ')}
+            />
           ))}
         </ul>
       ) : (

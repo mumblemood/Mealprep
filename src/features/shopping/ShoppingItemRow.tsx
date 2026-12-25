@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
-import { Check, EyeOff, Pencil, Undo2 } from 'lucide-react'
+import { Check, EyeOff, Pencil, Refrigerator, ShoppingCart, Undo2 } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui/Button'
-import { editShoppingItem, resetShoppingItem, setShoppingChecked, setShoppingItemRemoved } from '../../db/repositories'
+import { editShoppingItem, resetShoppingItem, setShoppingBuyFor, setShoppingChecked, setShoppingItemRemoved } from '../../db/repositories'
 import { pushChanges } from '../../db/sync'
 import { displayQuantity } from '../../lib/shoppingList'
+import type { AtHomeItem } from '../../lib/shoppingStock'
 import type { ShoppingCheck, ShoppingListItem } from '../../types'
 import { formatQuantity } from '../recipes/listUtils'
 import { ShoppingItemEditor, type ShoppingItemDraft } from './ShoppingItemEditor'
@@ -16,6 +17,7 @@ export function ShoppingItemRow({
   checked,
   note,
   action,
+  boughtAnyway = false,
   children,
 }: {
   item: ShoppingListItem
@@ -24,6 +26,8 @@ export function ShoppingItemRow({
   note?: string
   /** Zusätzlicher Knopf neben „Bearbeiten“. */
   action?: ReactNode
+  /** Liegt im Vorrat, soll aber gekauft werden – im Bearbeiten-Feld zurücknehmbar. */
+  boughtAnyway?: boolean
   /** Aufgeklappter Bereich unter der Zeile. */
   children?: ReactNode
 }) {
@@ -51,6 +55,10 @@ export function ShoppingItemRow({
     setEditing(false)
     sync(await setShoppingItemRemoved(item.key, true))
   }
+  const backToAtHome = async () => {
+    setEditing(false)
+    sync(await setShoppingBuyFor(item.key, undefined))
+  }
 
   if (editing)
     return (
@@ -64,6 +72,11 @@ export function ShoppingItemRow({
               {item.original && (
                 <Button variant="ghost" onClick={() => void reset()}>
                   <Undo2 className="size-4" aria-hidden /> Berechnete Menge
+                </Button>
+              )}
+              {boughtAnyway && (
+                <Button variant="ghost" onClick={() => void backToAtHome()}>
+                  <Refrigerator className="size-4" aria-hidden /> Ist schon da
                 </Button>
               )}
               <Button variant="danger" onClick={() => void remove()}>
@@ -108,6 +121,29 @@ export function ShoppingItemRow({
         </IconButton>
       </div>
       {children}
+    </li>
+  )
+}
+
+/** Eintrag unter „Schon da?“: was gebraucht wird, was im Vorrat liegt und „Doch kaufen“. */
+export function AtHomeItemRow({ item, have }: AtHomeItem) {
+  const q = displayQuantity(item.amount, item.unit)
+  return (
+    <li className="flex min-h-14 items-center gap-2 py-1 pl-3 pr-1">
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium text-stone-700">
+          {item.name} <span className="font-normal tabular-nums text-stone-500">{formatQuantity(q.amount, q.unit)}</span>
+        </span>
+        <span className="block truncate text-xs text-stone-500">Im Vorrat: {have}</span>
+      </span>
+      <Button
+        variant="ghost"
+        aria-label={`${item.name} doch kaufen`}
+        className="shrink-0"
+        onClick={async () => sync(await setShoppingBuyFor(item.key, item.mealIds))}
+      >
+        <ShoppingCart className="size-4" aria-hidden /> Doch kaufen
+      </Button>
     </li>
   )
 }

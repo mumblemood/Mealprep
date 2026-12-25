@@ -12,6 +12,7 @@ import {
   listRecipes,
   resetShoppingItem,
   saveRecipe,
+  setShoppingBuyFor,
   setShoppingChecked,
   setShoppingItemRemoved,
 } from './repositories'
@@ -159,5 +160,13 @@ describe('Einkaufsliste – berechnete Einträge bearbeiten', () => {
     const reset = await resetShoppingItem('zwiebel|stk', db)
     expect(reset).not.toHaveProperty('amount')
     expect(reset).not.toHaveProperty('name')
+  })
+
+  it('merkt sich „Doch kaufen“ je Gericht, ohne Häkchen oder Bearbeitung zu verlieren', async () => {
+    await setShoppingChecked('lauch|g', true, db)
+    await setShoppingBuyFor('lauch|g', ['m1'], db)
+    expect(await db.shoppingChecks.get('lauch|g')).toMatchObject({ checked: true, buyFor: ['m1'] })
+    await setShoppingBuyFor('lauch|g', undefined, db)
+    expect(await db.shoppingChecks.get('lauch|g')).not.toHaveProperty('buyFor')
   })
 })

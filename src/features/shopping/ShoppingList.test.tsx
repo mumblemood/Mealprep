@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { db } from '../../db'
 import { addShoppingPhoto } from '../../db/shoppingExtras'
+import { setPantry } from '../../db/pantry'
+import { MealShoppingSection } from '../planner/MealShoppingSection'
 import { ShoppingList } from './ShoppingList'
 import { createInitialRecipes, SEED_RECIPE_IDS } from '../../seed/initialData'
 import { toISODate } from '../../lib/dates'
@@ -135,5 +137,62 @@ describe('Einkaufsliste – Sprung in den Plan', () => {
     const choices = screen.getByRole('list', { name: 'Gerichte mit Lauch' })
     fireEvent.click(within(choices).getByRole('button', { name: /Pfanne/ }))
     expect(window.location.hash).toBe(`#/planner/${date}/meal/b`)
+  })
+})
+
+describe('Einkaufsliste – Schon da?', () => {
+  const date = toISODate(new Date())
+  const ing = (name: string) => ({ id: name, name, amount: 100, unit: 'g', category: 'Gemüse' as const })
+  const plan = (names: string[]) =>
+    db.plannedMeals.put({ id: 'm', date, slot: 'dinner', recipeId: '', servings: 2, addonSelections: [], usePrepBase: false, onShoppingList: true, updatedAt: '', custom: { name: 'Pfanne', ingredients: names.map(ing) } })
+
+  it('legt Vorhandenes in einen eigenen Abschnitt und holt es mit „Doch kaufen“ zurück', async () => {
+    await plan(['Lauch', 'Tomate'])
+    await setPantry(['Tomaten'], true)
+    render(<ShoppingList params={[date, date]} />)
+    const section = await screen.findByRole('region', { name: /Schon da\?/ })
+    expect(section.textContent).toContain('Tomate')
+    expect(section.textContent).toContain('Im Vorrat: Tomaten')
+    expect(section.textContent).toContain('100 g')
+    expect(screen.getByRole('checkbox', { name: 'Lauch' })).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: 'Tomate' })).toBeNull()
+
+    fireEvent.click(within(section).getByRole('button', { name: 'Tomate doch kaufen' }))
+    expect(await screen.findByRole('checkbox', { name: 'Tomate' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /Schon da\?/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tomate bearbeiten' }))
+    fireEvent.click(screen.getByRole('button', { name: /Ist schon da/ }))
+    expect(await screen.findByRole('region', { name: /Schon da\?/ })).toBeTruthy()
+  })
+
+  it('sagt es, wenn alles schon da ist', async () => {
+    await plan(['Tomate'])
+    await setPantry(['Tomaten'], true)
+    render(<ShoppingList params={[date, date]} />)
+    expect(await screen.findByText(/Alles schon da/)).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
+  it('beachtet Produkte mit Bestand, aber nichts Aufgebrauchtes und keine vorgekochten Basen', async () => {
+    await plan(['Lauch', 'Spinat', 'Kohl'])
+    const prep = { category: 'Sonstiges' as const, portionsTotal: 1, portionsAvailable: 1, frozenDate: date, shelfLifeDays: 90, unit: 'Stück', updatedAt: '' }
+    await db.prepItems.bulkPut([
+      { ...prep, id: 'p1', name: 'Lauch', kind: 'product' },
+      { ...prep, id: 'p2', name: 'Spinat', kind: 'prep' },
+      { ...prep, id: 'p3', name: 'Kohl', kind: 'product', portionsAvailable: 0 },
+    ] as never[])
+    render(<ShoppingList params={[date, date]} />)
+    const section = await screen.findByRole('region', { name: /Schon da\?/ })
+    expect(within(section).getAllByRole('listitem')).toHaveLength(1)
+    expect(section.textContent).toContain('Lauch')
+  })
+
+  it('weist auch in der Detailansicht des Gerichts darauf hin', async () => {
+    await plan(['Lauch', 'Tomate'])
+    await setPantry(['Tomaten'], true)
+    render(<MealShoppingSection meal={(await db.plannedMeals.get('m'))!} isNew={false} onToggle={() => {}} />)
+    expect((await screen.findByRole('checkbox', { name: 'Tomate' })).textContent).toContain('Schon da? Im Vorrat: Tomaten')
+    expect(screen.getByRole('checkbox', { name: 'Lauch' }).textContent).not.toContain('Schon da?')
   })
 })

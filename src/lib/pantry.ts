@@ -71,6 +71,39 @@ function wordMatches(have: string, need: string): boolean {
   return false
 }
 
+/** Zusätze, die ein eigenes Produkt benennen: Saure Sahne ist keine Sahne. */
+const DISTINCT = /^(sauer|saure|eingelegt|gerostet|gerauchert|fermentiert|vegan)/
+
+const distinctPart = (all: readonly string[]) => all.filter((w) => DISTINCT.test(w)).map(stem).sort().join(' ')
+
+/**
+ * Ist das vorhandene Lebensmittel dasselbe wie das gebrauchte? Strenger als
+ * `inPantry`, weil ein Irrtum hier heißt, dass etwas nicht gekauft wird:
+ * „Milch“ deckt keine „Kokosmilch“ ab, „Zwiebeln“ aber eine „Rote Zwiebel“.
+ */
+export function isSameFood(have: string, need: string): boolean {
+  const h = words(have)
+  const n = words(need)
+  const hHead = h.at(-1)
+  const nHead = n.at(-1)
+  if (!hHead || !nHead || distinctPart(h) !== distinctPart(n)) return false
+  if (formPhrase(have) || formPhrase(need)) return h.map(stem).join(' ') === n.map(stem).join(' ')
+  if (stem(hHead) === stem(nHead)) return true
+  return hHead.length >= 4 && nHead.startsWith(hHead) && CUTS.has(nHead.slice(hHead.length))
+}
+
+/** Dasselbe Gewürz? Reihenfolge, „gemahlen“/„getrocknet“ und „-pulver“ sind egal („Pfeffer schwarz“ = „Schwarzer Pfeffer“). */
+export function isSameSpice(have: string, need: string): boolean {
+  const parts = (name: string) =>
+    words(name)
+      .filter((w) => !/^(gemahlen|getrocknet)/.test(w))
+      .map((w) => stem(w.replace(/(.{3,})pulver$/, '$1')))
+  const h = parts(have)
+  const n = parts(need)
+  if (h.length === 0 || n.length === 0 || distinctPart(words(have)) !== distinctPart(words(need))) return false
+  return h.every((w) => n.includes(w)) || n.every((w) => h.includes(w))
+}
+
 /** Was im Haushalt da ist: Kopfwörter der vorhandenen Lebensmittel. */
 export interface PantryIndex {
   /** Je vorhandenem Lebensmittel sein Kopfwort (letztes aussagekräftiges Wort). */
