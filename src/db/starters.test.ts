@@ -39,6 +39,18 @@ describe('Vorspeisen im Plan', () => {
     expect(await db.plannedMeals.get(starter.id)).toMatchObject({ date: '2026-12-24', slot: 'lunch' })
   })
 
+  it('zieht beim Verschieben auch alte Menü-Vorspeisen mit, aber keine schon einzeln verschobene', async () => {
+    const meal = { date: '2026-12-22', slot: 'dinner' as const, recipeId: '', servings: 2, addonSelections: [], usePrepBase: false }
+    const main = { ...meal, id: 'main', menuId: 'm1', menuCourse: 'main' as const }
+    await savePlannedMeal(main, db)
+    await savePlannedMeal({ ...meal, id: 'alt', menuId: 'm1', menuCourse: 'starter' }, db)
+    await savePlannedMeal({ ...meal, id: 'einzeln', slot: 'lunch', starterForMealId: 'main' }, db)
+
+    await savePlannedMeal({ ...main, date: '2026-12-23' }, db)
+    expect(await db.plannedMeals.get('alt')).toMatchObject({ date: '2026-12-23', slot: 'dinner' })
+    expect(await db.plannedMeals.get('einzeln')).toMatchObject({ date: '2026-12-22', slot: 'lunch' })
+  })
+
   it('ergänzt eine freie Vorspeise zu einem Eintrag ohne Rezept', async () => {
     await savePlannedMeal({ id: 'free', date: '2026-12-22', slot: 'lunch', recipeId: '', custom: { name: 'Raclette', ingredients: [] }, servings: 4, addonSelections: [], usePrepBase: false }, db)
     const starter = await addStarterToMeal('free', { custom: 'Feldsalat' }, db)

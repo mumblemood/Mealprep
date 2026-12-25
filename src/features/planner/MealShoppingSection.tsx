@@ -9,6 +9,7 @@ import { parseISODate, toISODate } from '../../lib/dates'
 import { plannedMealName } from '../../lib/planning'
 import { applyShoppingEdits } from '../../lib/shoppingEdits'
 import { buildShoppingList } from '../../lib/shoppingList'
+import { applyMealDraft } from '../../lib/starters'
 import { startOfWeek, weekDates } from '../../lib/week'
 import { useBlockCatalog } from '../builder/useBlockCatalog'
 import { useCourseShares } from '../settings/useCourseShares'
@@ -50,7 +51,7 @@ function MealShoppingItems({ meal }: { meal: Omit<PlannedMeal, 'updatedAt'> }) {
     // Wie die Einkaufsliste der Woche, aber schon mit den aktuellen Eingaben dieser Mahlzeit
     const week = weekDates(startOfWeek(parseISODate(meal.date)))
     const result = buildShoppingList({
-      meals: allMeals.map((m) => (m.id === meal.id ? { ...meal, updatedAt: m.updatedAt } : m)),
+      meals: applyMealDraft(allMeals, meal),
       recipes: recipeMap,
       prepItems: new Map(prepList.map((p) => [p.id, p])),
       from: week[0]!,

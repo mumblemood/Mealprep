@@ -19,12 +19,13 @@ interface Props {
 
 /** Tag- und Mahlzeit-Auswahl (nur die eingeschalteten Mahlzeiten) für Einplanen-Dialoge. */
 export function DaySlotPicker({ days, date, onDate, slots, slot, onSlot }: Props) {
+  const [today, tomorrow] = upcomingDays(2)
   return (
     <>
       <div>
         <p className="mb-1.5 text-sm font-medium text-olive-500">Tag</p>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Tag">
-          {days.map((d, i) => (
+          {days.map((d) => (
             <button
               key={d}
               type="button"
@@ -33,7 +34,7 @@ export function DaySlotPicker({ days, date, onDate, slots, slot, onSlot }: Props
               onClick={() => onDate(d)}
               className={`${chipClass(date === d)} flex-col !gap-0 py-1 leading-tight`}
             >
-              <span>{i === 0 ? 'Heute' : i === 1 ? 'Morgen' : formatWeekday(d)}</span>
+              <span>{d === today ? 'Heute' : d === tomorrow ? 'Morgen' : formatWeekday(d)}</span>
               <span className="text-xs font-normal opacity-75">{formatDay(d)}</span>
             </button>
           ))}

@@ -210,4 +210,44 @@ describe('WeekPlanner', () => {
     swipe([200, 100], [150, 400]) // vertikal scrollen → nichts
     expect(window.location.hash).toBe('#/planner/2026-12-07')
   })
+
+  it('verschiebt ein geplantes Gericht samt Vorspeise auf einen anderen Tag', async () => {
+    const base = { date: '2026-12-15', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false, updatedAt: '' }
+    await db.plannedMeals.bulkPut([
+      { ...base, id: 'haupt', recipeId: SEED_RECIPE_IDS.curry },
+      { ...base, id: 'vor', recipeId: '', custom: { name: 'Salat', ingredients: [] }, starterForMealId: 'haupt' },
+    ])
+    render(<WeekPlanner params={['2026-12-14']} />)
+    fireEvent.click(await screen.findByText(/Kokos-Gemüse-Curry/))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByLabelText('Anderer Tag')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Verschieben' }))
+    expect(within(dialog).getByText('Die Vorspeise wandert mit.')).toBeTruthy()
+    fireEvent.change(within(dialog).getByLabelText('Anderer Tag'), { target: { value: '2026-12-18' } })
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Mittag' }))
+    expect(within(dialog).getByText('Freitag, 18. Dezember · Mittag')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+    await waitFor(async () => {
+      for (const m of await db.plannedMeals.toArray()) expect(m).toMatchObject({ date: '2026-12-18', slot: 'lunch' })
+    })
+    await waitFor(() => expect(document.querySelector('#day-2026-12-18 #meal-haupt')).toBeTruthy())
+  })
+
+  it('verschiebt auch Gerichte ohne Rezept und Baukasten-Teller', async () => {
+    const base = { date: '2026-12-15', slot: 'dinner' as const, servings: 2, addonSelections: [], usePrepBase: false, recipeId: '', updatedAt: '' }
+    await db.plannedMeals.bulkPut([
+      { ...base, id: 'frei', custom: { name: 'Reste-Pfanne', ingredients: [] } },
+      { ...base, id: 'teller', combo: { name: 'Bunter Teller', picks: {}, spice: 0, focus: 'balanced' } },
+    ])
+    render(<WeekPlanner params={['2026-12-14']} />)
+    for (const [name, id] of [['Reste-Pfanne', 'frei'], ['Bunter Teller', 'teller']] as const) {
+      fireEvent.click(await screen.findByText(name))
+      const dialog = screen.getByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Verschieben' }))
+      fireEvent.change(within(dialog).getByLabelText('Anderer Tag'), { target: { value: '2026-12-17' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
+      await waitFor(async () => expect(await db.plannedMeals.get(id)).toMatchObject({ date: '2026-12-17', slot: 'dinner' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+  })
 })
