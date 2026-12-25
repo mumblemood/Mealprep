@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Camera, Check, ImagePlus, Loader2, Pencil, Plus, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { ShoppingExtra } from '../../types'
@@ -9,6 +9,7 @@ import { parseAmount, SHOPPING_UNITS } from '../../lib/shoppingEdits'
 import { displayQuantity } from '../../lib/shoppingList'
 import { formatAmount } from '../recipes/listUtils'
 import { ShoppingItemEditor } from './ShoppingItemEditor'
+import { useCloseRequest } from '../../lib/useCloseRequest'
 import { imageFileToDataUrl } from '../../lib/imageFile'
 import { usePhotoInput } from '../../components/ui/usePhotoInput'
 
@@ -211,11 +212,7 @@ function ExtraRow({ item, onOpen, onEdit }: { item: ShoppingExtra; onOpen: () =>
 /** Vollbild-Ansicht des Zettels; Lupe schaltet zwischen „ganz sehen“ und „lesen“ um, Zwei-Finger-Zoom geht zusätzlich. */
 function PhotoViewer({ item, onClose }: { item: ShoppingExtra; onClose: () => void }) {
   const [zoom, setZoom] = useState(false)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useCloseRequest(onClose)
   return (
     <div role="dialog" aria-modal="true" aria-label="Einkaufszettel" className="fixed inset-0 z-50 flex flex-col bg-black/90">
       <div className="flex items-center justify-between gap-2 p-2 text-white">

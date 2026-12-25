@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAddStarter, classifyCourse, groupStarters, isStarterCandidate, portionShares, starterMealFor } from './starters'
+import { applyMealDraft, canAddStarter, classifyCourse, groupStarters, isStarterCandidate, portionShares, starterMealFor } from './starters'
 
 describe('classifyCourse', () => {
   it('nimmt zuerst das ausdrückliche Feld course, dann die Tags', () => {
@@ -29,6 +29,18 @@ describe('Vorspeise im Planer', () => {
       ['orphan', []],
       ['oldMain', ['oldStarter']],
     ])
+  })
+
+  it('wendet einen Entwurf auf den Plan an: Vorspeise wandert mit, der Rest bleibt', () => {
+    const meal = (id: string, extra = {}) => ({
+      id, date: '2026-12-22', slot: 'dinner' as const, recipeId: '', servings: 2, addonSelections: [], usePrepBase: false, updatedAt: 'alt', ...extra,
+    })
+    const plan = [meal('main'), meal('st', { starterForMealId: 'main' }), meal('other')]
+    const day = (m: { id: string; date: string; slot: string }) => `${m.id} ${m.date} ${m.slot}`
+    const moved = applyMealDraft(plan, { ...plan[0]!, date: '2026-12-24', slot: 'lunch' })
+    expect(moved.map(day).sort()).toEqual(['main 2026-12-24 lunch', 'other 2026-12-22 dinner', 'st 2026-12-24 lunch'])
+    // Neue Mahlzeit: kommt einfach dazu
+    expect(applyMealDraft(plan, meal('neu')).map((m) => m.id)).toEqual(['main', 'st', 'other', 'neu'])
   })
 
   it('bietet die Vorspeise bei jedem offenen Eintrag an, auch ohne Rezept', () => {
