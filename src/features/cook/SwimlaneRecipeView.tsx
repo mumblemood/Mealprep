@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, BellOff, Clock, Pause, Play, RotateCcw, Snowflake, Zap } from 'lucide-react'
-import type { Recipe } from '../../types'
+import { ArrowLeft, BellOff, Clock, ListChecks, Pause, Play, RotateCcw, Snowflake, Zap } from 'lucide-react'
+import type { AddonSelection, Recipe } from '../../types'
 import { Button, IconButton } from '../../components/ui/Button'
+import { Sheet } from '../../components/ui/Sheet'
 import { Switch } from '../../components/ui/Switch'
 import { db } from '../../db'
 import { getMealWithShare } from '../../db/starters'
+import { cookIngredients } from '../../lib/cookIngredients'
 import { computeSchedule } from '../../lib/schedule'
 import { formatClock } from '../../lib/timers'
+import { formatShare } from '../../lib/starters'
 import { navigateBack } from '../../lib/useHashRoute'
 import { formatAmount } from '../recipes/listUtils'
+import { IngredientChecklist, IngredientSection } from './IngredientChecklist'
 import { StepCard } from './StepCard'
 import { SwimlaneTimeline } from './SwimlaneTimeline'
 import { useFeatures } from '../settings/useFeatures'
@@ -18,15 +22,19 @@ import { useCookSession } from './useCookSession'
 export interface CookPresets {
   usePrepBase?: boolean
   showAddons?: boolean
+  /** In der Rezeptansicht gewählte Portionen. */
+  servings?: number
 }
 
-/** `#/recipes/:id/cook/p1-a0` → Voreinstellungen aus dem Wochenplaner. */
+/** `#/recipes/:id/cook/p1-a0-s4` → Voreinstellungen: Basen, Add-ons, Portionen. */
 export function parseCookPresets(token: string | undefined): CookPresets {
   const presets: CookPresets = {}
   const p = token?.match(/p([01])/)
   const a = token?.match(/a([01])/)
   if (p) presets.usePrepBase = p[1] === '1'
   if (a) presets.showAddons = a[1] === '1'
+  const s = Number(token?.match(/s(\d+)/)?.[1])
+  if (s > 0) presets.servings = s
   return presets
 }
 
@@ -34,9 +42,24 @@ export function SwimlaneRecipePage({ recipeId, presets, mealId }: { recipeId: st
   const planned = useLiveQuery(async () => (mealId ? await getMealWithShare(mealId) : null), [mealId])
   const recipe = useLiveQuery(() => db.recipes.get(recipeId), [recipeId])
   const prepItems = useLiveQuery(() => db.prepItems.toArray(), [])
+  // Tafel: Namen der Bausteine für die Zutatenliste
+  const partIds = (recipe?.components ?? []).map((c) => c.recipeId)
+  const parts = useLiveQuery(() => db.recipes.bulkGet(partIds), [partIds.join()])
   if (recipe === undefined || prepItems === undefined || planned === undefined) return <p className="text-stone-500">Lade …</p>
   if (!recipe || recipe.deletedAt) return <p>Rezept nicht gefunden.</p>
-  return <SwimlaneRecipeView recipe={recipe} stock={new Map(prepItems.filter((p) => !p.deletedAt).map((p) => [p.id, p]))} presets={presets} mealId={mealId} servings={planned ? planned.meal.servings * planned.share : undefined} />
+  const share = planned?.share ?? 1
+  return (
+    <SwimlaneRecipeView
+      recipe={recipe}
+      stock={new Map(prepItems.filter((p) => !p.deletedAt).map((p) => [p.id, p]))}
+      presets={presets}
+      mealId={mealId}
+      servings={(presets.servings ?? planned?.meal.servings ?? recipe.servings) * share}
+      share={share}
+      addonSelections={planned?.meal.addonSelections}
+      partNames={new Map((parts ?? []).flatMap((p) => (p && !p.deletedAt ? [[p.id, p.name] as const] : [])))}
+    />
+  )
 }
 
 interface ViewProps {
@@ -46,9 +69,14 @@ interface ViewProps {
   /** Aus dem Planer: geplante Mahlzeit und ihre (ggf. verkleinerten) Portionen. */
   mealId?: string
   servings?: number
+  /** Mengen-Anteil bei Vor- und Hauptspeise; steckt in `servings` schon drin. */
+  share?: number
+  addonSelections?: AddonSelection[]
+  /** Namen der Bausteine einer Tafel. */
+  partNames?: ReadonlyMap<string, string>
 }
 
-export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = recipe.servings }: ViewProps) {
+export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = recipe.servings, share = 1, addonSelections, partNames }: ViewProps) {
   const bases = recipe.usablePrepBases.map((b) => {
     const item = stock.get(b.prepItemId)
     const need = b.unitsPerServing * servings
@@ -56,7 +84,8 @@ export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = 
   })
   const allAvailable = bases.length > 0 && bases.every((b) => b.enough)
   const [usePrep, setUsePrep] = useState(presets.usePrepBase ?? allAvailable)
-  const [showAddons, setShowAddons] = useState(presets.showAddons ?? false)
+  const [showAddons, setShowAddons] = useState(presets.showAddons ?? addonSelections?.some((a) => a.servings > 0) ?? false)
+  const [showIngredients, setShowIngredients] = useState(false)
   const session = useCookSession()
   const { cookTimeline } = useFeatures()
 
@@ -68,6 +97,21 @@ export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = 
       }),
     [recipe, usePrep, showAddons],
   )
+  const ingredients = cookIngredients(recipe, {
+    servings,
+    share,
+    showAddons,
+    activePrepBaseIds: new Set(usePrep ? bases.map((b) => b.prepItemId) : []),
+    prepItems: stock,
+    addonSelections,
+    partNames,
+  })
+  const ingredientItems = ingredients.flatMap((g) => g.items)
+  const gatheredCount = ingredientItems.filter((i) => session.gathered.has(i.key)).length
+  const fullServings = Math.round((servings / share) * 100) / 100
+  const portionText = `für ${formatAmount(fullServings)} ${recipe.kind === 'platter' ? (fullServings === 1 ? 'Person' : 'Personen') : fullServings === 1 ? 'Portion' : 'Portionen'}${share !== 1 ? ` · ${formatShare(share)} Menge` : ''}`
+  // Mengen in den Schritt-Texten sind fest geschrieben und werden nicht umgerechnet
+  const stepNote = Math.abs(servings - recipe.servings) > 0.001 ? `Mengen in den Schritten gelten für ${formatAmount(recipe.servings)} ${recipe.servings === 1 ? 'Portion' : 'Portionen'}.` : undefined
   const addonName = (id?: string) => recipe.optionalAddons.find((a) => a.id === id)?.name
   const active = schedule.steps.filter((s) => s.state === 'active')
   const skipped = schedule.steps.filter((s) => s.state === 'skipped')
@@ -157,6 +201,17 @@ export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = 
           </IconButton>
         )}
       </section>
+        {ingredientItems.length > 0 && (
+          <button
+            type="button"
+            aria-label={`Zutaten ansehen, ${gatheredCount} von ${ingredientItems.length} abgehakt`}
+            onClick={() => setShowIngredients(true)}
+            className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl bg-white px-3 text-sm font-medium ring-1 ring-inset ring-stone-300"
+          >
+            <ListChecks className="size-5 text-green-800" aria-hidden /> Zutaten
+            <span className="ml-auto tabular-nums text-stone-500">{gatheredCount}/{ingredientItems.length}</span>
+          </button>
+        )}
         {session.ringing.length > 0 && (
           <div className="mt-2 space-y-1 rounded-2xl bg-red-600 p-3 text-white shadow-lg" role="alert">
             {session.ringing.map((id) => (
@@ -171,6 +226,10 @@ export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = 
         )}
 
       </div>
+
+      {ingredientItems.length > 0 && (
+        <IngredientSection groups={ingredients} portionText={portionText} note={stepNote} gathered={session.gathered} onToggle={session.toggleGathered} />
+      )}
 
       {cookTimeline && <SwimlaneTimeline steps={schedule.steps} totalMinutes={schedule.totalMinutes} session={session} onSelect={scrollTo} />}
 
@@ -208,6 +267,14 @@ export function SwimlaneRecipeView({ recipe, stock, presets, mealId, servings = 
             ))}
           </ul>
         </section>
+      )}
+
+      {showIngredients && (
+        <Sheet title="Zutaten" onClose={() => setShowIngredients(false)}>
+          <p className="-mt-2 mb-2 text-sm text-stone-600">{portionText}</p>
+          {stepNote && <p className="mb-2 text-sm text-stone-500">{stepNote}</p>}
+          <IngredientChecklist groups={ingredients} gathered={session.gathered} onToggle={session.toggleGathered} />
+        </Sheet>
       )}
     </article>
   )

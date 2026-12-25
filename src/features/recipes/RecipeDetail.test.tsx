@@ -34,6 +34,15 @@ describe('RecipeDetail', () => {
     expect(await screen.findByRole('status')).toBeTruthy()
   })
 
+  it('nimmt die gewählten Portionen in den Koch-Modus mit', async () => {
+    render(<RecipeDetail recipeId={SEED_RECIPE_IDS.curry} />)
+    const more = await screen.findByRole('button', { name: 'Mehr Portionen' })
+    await waitFor(() => expect(screen.getByText('2 Portionen')).toBeTruthy())
+    fireEvent.click(more)
+    fireEvent.click(screen.getByRole('button', { name: /koch/i }))
+    expect(location.hash).toBe(`#/recipes/${SEED_RECIPE_IDS.curry}/cook/s3`)
+  })
+
   it('zeigt aus dem Planer geöffnet die Mengen der geplanten Mahlzeit mit Vorspeise', async () => {
     const base = { date: '2026-12-14', slot: 'dinner' as const, servings: 4, addonSelections: [], usePrepBase: false, updatedAt: '' }
     await db.plannedMeals.bulkPut([

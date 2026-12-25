@@ -81,7 +81,9 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 2. **Gesamtdauer** = kritischer Pfad (frühester Start ohne Puffer).
 3. **Layout:** Jeder Schritt startet so spät, wie es die vom Autor gesetzten Abstände zu seinen Nachfolgern verlangen (`Gesamtdauer − Rest bis Ende`), aber nie vor seinen Vorgängern. So landen z. B. die Spätzle weiterhin kurz vor dem Anrichten.
 
-`savedMinutes` = Dauer ohne Basen − Dauer mit Basen; das nutzt später auch der Wochenplaner („spart X Min.“). Route: `#/recipes/:id/cook[/p1-a0]` (Voreinstellungen Baukasten/Add-ons).
+`savedMinutes` = Dauer ohne Basen − Dauer mit Basen; das nutzt später auch der Wochenplaner („spart X Min.“). Route: `#/recipes/:id/cook[/p1-a0-s4[/:mealId]]` (Voreinstellungen Baukasten/Add-ons/Portionen).
+
+**Zutaten** (`src/lib/cookIngredients.ts`): auf die gekochten Portionen umgerechnet, oben im Kochmodus und jederzeit über die Leiste „Zutaten“ abhakbar. Aktive Basen ersetzen die Zutaten, die sie abdecken; Add-ons nehmen die im Plan gebuchten Portionen. Die Häkchen gelten wie die der Schritte nur für die Koch-Sitzung (`useCookSession`).
 
 ## Vorrat & Einlagerungen
 
