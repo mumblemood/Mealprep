@@ -160,7 +160,7 @@ Optionen → Ernährung: Alles, Vegetarisch oder Vegan, nur für die Person dies
 
 ## Vorspeise im Planer (`src/lib/starters.ts`)
 
-Unter jedem eingetragenen Gericht (mit oder ohne Rezept, auch Bauküche-Teller) ergänzt „Vorspeise hinzufügen“ (eingerückt) eine Vorspeise im selben Slot – als Rezept oder frei nur mit Namen. Die Vorspeise ist eine normale `PlannedMeal` mit `starterForMealId` = ID der Hauptspeise; Einkaufsliste, Vorrat, Kochen und „Gekocht“ wirken je Gericht. `groupStarters` zeigt sie eingerückt unter ihrer Hauptspeise; fehlt die Hauptspeise, steht sie für sich. Wandert die Hauptspeise an einen anderen Tag/Slot (`savePlannedMeal`), ziehen ihre Vorspeisen mit.
+Unter jedem eingetragenen Gericht (mit oder ohne Rezept, auch Bauküche-Teller) ergänzt „Vorspeise hinzufügen“ (eingerückt) eine Vorspeise im selben Slot – als Rezept oder frei nur mit Namen. Die Vorspeise ist eine normale `PlannedMeal` mit `starterForMealId` = ID der Hauptspeise; Einkaufsliste, Vorrat, Kochen und „Gekocht“ wirken je Gericht. `groupStarters` zeigt sie eingerückt unter ihrer Hauptspeise; fehlt die Hauptspeise, steht sie für sich. Wandert die Hauptspeise an einen anderen Tag/Slot (Detailansicht → „Verschieben“, `MealDayField`; gespeichert von `savePlannedMeal`), ziehen ihre Vorspeisen mit. Eine Vorspeise lässt sich auch einzeln verschieben und steht dann für sich. Vorschauen in der Detailansicht rechnen mit `applyMealDraft`, also schon mit dem neuen Tag.
 
 Die Auswahl filtert standardmäßig auf Vorspeisen (`classifyCourse`: zuerst `Recipe.course`, sonst Tags wie Salat, Suppe, Snack, Dip); der Filter ist abwählbar, um ein beliebiges Gericht als Vorspeise zu nehmen. `Recipe.course` lässt sich im Rezept-Editor setzen.
 

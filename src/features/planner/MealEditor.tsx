@@ -12,6 +12,7 @@ import { useBlockCatalog } from '../builder/useBlockCatalog'
 import { PlatePreview } from '../builder/PlatePreview'
 import { lastPlannedDates } from '../../lib/recipeSearch'
 import { minutesSavedWithPrepBases } from '../../lib/schedule'
+import { applyMealDraft } from '../../lib/starters'
 import { formatLongDay } from '../../lib/week'
 import { DietBadge } from '../recipes/DietBadge'
 import { formatAmount } from '../recipes/listUtils'
@@ -19,6 +20,7 @@ import { QuickRecipeForm } from './QuickRecipeForm'
 import { IngredientRows } from '../recipes/IngredientRows'
 import { Field, TextInput } from '../../components/ui/Field'
 import { RecipePicker } from './RecipePicker'
+import { MealDayField } from './MealDayField'
 import { MealShoppingSection } from './MealShoppingSection'
 import { useCourseShares } from '../settings/useCourseShares'
 import { useFeatures } from '../settings/useFeatures'
@@ -59,19 +61,21 @@ function OpenRecipeButton({ changed, onClick }: { changed: boolean; onClick: () 
 }
 
 export function MealEditor(props: Props) {
-  if (props.draft.custom) return <CustomMealEditor draft={props.draft} isNew={props.isNew} onDone={props.onDone} />
-  return props.draft.combo ? <ComboMealEditor draft={props.draft} onDone={props.onDone} onOpenRecipe={props.onOpenRecipe} /> : <RecipeMealEditor {...props} />
+  if (props.draft.custom) return <CustomMealEditor draft={props.draft} isNew={props.isNew} allMeals={props.allMeals} onDone={props.onDone} />
+  return props.draft.combo ? <ComboMealEditor draft={props.draft} allMeals={props.allMeals} onDone={props.onDone} onOpenRecipe={props.onOpenRecipe} /> : <RecipeMealEditor {...props} />
 }
 
 /** Freies Gericht ohne Rezept: Name, Portionen und Zutaten – jederzeit bearbeitbar. */
-function CustomMealEditor({ draft, isNew, onDone, onCancel }: Pick<Props, 'draft' | 'isNew' | 'onDone'> & { onCancel?: () => void }) {
+function CustomMealEditor({ draft, isNew, allMeals, onDone, onCancel }: Pick<Props, 'draft' | 'isNew' | 'allMeals' | 'onDone'> & { onCancel?: () => void }) {
   const [name, setName] = useState(draft.custom?.name ?? '')
+  const [day, setDay] = useState({ date: draft.date, slot: draft.slot })
   const [servings, setServings] = useState(draft.servings)
   const [ingredients, setIngredients] = useState<Ingredient[]>(draft.custom?.ingredients ?? [])
   const [toShopping, setToShopping] = useState(Boolean(draft.onShoppingList))
   const formId = useId()
   const meal = {
     ...draft,
+    ...day,
     recipeId: '',
     servings,
     custom: { name: name.trim(), ingredients: ingredients.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim() })) },
@@ -94,9 +98,13 @@ function CustomMealEditor({ draft, isNew, onDone, onCancel }: Pick<Props, 'draft
           void save()
         }}
       >
-        <p className="text-sm text-stone-500">
-          {formatLongDay(draft.date)} · {MEAL_SLOT_LABELS[draft.slot]} · ohne Rezept
-        </p>
+        {isNew ? (
+          <p className="text-sm text-stone-500">
+            {formatLongDay(draft.date)} · {MEAL_SLOT_LABELS[draft.slot]} · ohne Rezept
+          </p>
+        ) : (
+          <MealDayField {...day} saved={draft} allMeals={allMeals} onChange={setDay} />
+        )}
         <Field label="Gericht">
           <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Reste-Pfanne, Pizza bei Oma" autoFocus={isNew} />
         </Field>
@@ -134,13 +142,14 @@ function CustomMealEditor({ draft, isNew, onDone, onCancel }: Pick<Props, 'draft
 }
 
 /** Eingeplanter Baukasten-Teller: Portionen ändern, im Baukasten öffnen oder entfernen. */
-function ComboMealEditor({ draft, onDone, onOpenRecipe }: Pick<Props, 'draft' | 'onDone' | 'onOpenRecipe'>) {
+function ComboMealEditor({ draft, allMeals, onDone, onOpenRecipe }: Pick<Props, 'draft' | 'allMeals' | 'onDone' | 'onOpenRecipe'>) {
   const { builder } = useFeatures()
+  const [day, setDay] = useState({ date: draft.date, slot: draft.slot })
   const [servings, setServings] = useState(draft.servings)
   const [toShopping, setToShopping] = useState(Boolean(draft.onShoppingList))
   const combo = draft.combo!
-  const meal = { ...draft, servings, onShoppingList: toShopping }
-  const changed = servings !== draft.servings
+  const meal = { ...draft, ...day, servings, onShoppingList: toShopping }
+  const changed = servings !== draft.servings || day.date !== draft.date || day.slot !== draft.slot
   const openRecipe = async () => {
     if (changed) await savePlannedMeal(meal)
     onOpenRecipe(meal)
@@ -150,9 +159,7 @@ function ComboMealEditor({ draft, onDone, onOpenRecipe }: Pick<Props, 'draft' | 
   const format = blocks.find((b) => b.slot === 'base')?.format ?? 'bowl'
   return (
     <div className="space-y-4">
-      <p className="text-sm text-stone-500">
-        {formatLongDay(draft.date)} · {MEAL_SLOT_LABELS[draft.slot]}
-      </p>
+      <MealDayField {...day} saved={draft} allMeals={allMeals} onChange={setDay} />
       <div className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
         <PlatePreview blocks={blocks} format={format} className="size-16 shrink-0" />
         <div className="min-w-0 flex-1">
@@ -200,9 +207,7 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
   // Bestand prüfen, als ob diese Mahlzeit die Basis verwenden würde
   const allocation = useMemo(() => {
     if (!recipe || recipe.usablePrepBases.length === 0) return []
-    const probe = { ...meal, usePrepBase: true, updatedAt: '' }
-    const others = allMeals.filter((m) => m.id !== meal.id)
-    return allocatePrep([...others, probe], recipeMap, prepItems, today, courseShares).get(meal.id) ?? []
+    return allocatePrep(applyMealDraft(allMeals, { ...meal, usePrepBase: true }), recipeMap, prepItems, today, courseShares).get(meal.id) ?? []
   }, [recipe, meal, allMeals, recipeMap, prepItems, today, courseShares])
   const available = allocation.length > 0 && allocation.every((a) => a.covered)
   const saved = recipe ? minutesSavedWithPrepBases(recipe, recipe.usablePrepBases.map((b) => b.prepItemId)) : 0
@@ -232,6 +237,8 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
     onDone()
   }
   const changed =
+    meal.date !== draft.date ||
+    meal.slot !== draft.slot ||
     meal.recipeId !== draft.recipeId ||
     meal.servings !== draft.servings ||
     meal.usePrepBase !== draft.usePrepBase ||
@@ -243,7 +250,10 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
 
   return (
     <div className="space-y-4">
-      {mode !== 'free' && (
+      {mode === 'details' && !isNew && (
+        <MealDayField date={meal.date} slot={meal.slot} saved={draft} allMeals={allMeals} onChange={(to) => setMeal((m) => ({ ...m, ...to }))} />
+      )}
+      {mode !== 'free' && (mode !== 'details' || isNew) && (
         <p className="text-sm text-stone-500">
           {formatLongDay(meal.date)} · {MEAL_SLOT_LABELS[meal.slot]}
         </p>
@@ -252,6 +262,7 @@ function RecipeMealEditor({ draft, isNew, recipes, prepItems, allMeals, today, o
         <CustomMealEditor
           draft={{ ...meal, recipeId: '', addonSelections: [], usePrepBase: false, custom: { name: newName.trim(), ingredients: [] } }}
           isNew
+          allMeals={allMeals}
           onDone={onDone}
           onCancel={() => setMode('pick')}
         />
