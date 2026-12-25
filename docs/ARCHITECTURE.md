@@ -101,6 +101,7 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 - **Facetten:** `tag:<Tag>`, `diaet:vegan`, `zeit:20|45` (aus `nominalDuration`), `fav` (`Recipe.favorite`), `vorrat` (eine Baukasten-Basis hat genug Portionen). Innerhalb einer Gruppe ODER, zwischen Gruppen UND. `filterRecipes` zählt je Facette die Treffer im Kontext der übrigen Auswahl, leere Kombinationen werden ausgegraut.
 - Suchtext und aktive Filter liegen im `sessionStorage`, damit „Rezept öffnen → zurück“ die Auswahl behält. Aufgeklappte Dubletten und nachgeladene Rezepte merkt sich `useEntryState` je Verlaufseintrag.
 - **Zurück** (`src/lib/useHashRoute.ts`): `navigateBack` geht immer zur vorherigen Seite im Verlauf, die übergebene Seite ist nur der Ersatz ohne Vorgängerin. Weiterleitungen nutzen `navigateReplace`, gespeicherte oder gelöschte Formulare `navigateBackTo`.
+- **Zurück-Taste bei offenem Fenster** (`src/lib/useCloseRequest.ts`): Auf Android schließt sie nur das oberste Fenster, ohne den Verlauf zu berühren (`CloseWatcher` des Browsers). `Sheet` bringt das mit; ein eigener Vollbild-Dialog ruft `useCloseRequest(onClose)` selbst auf.
 
 ## Rezepttypen
 
