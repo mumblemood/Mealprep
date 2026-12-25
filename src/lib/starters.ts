@@ -73,6 +73,26 @@ export function groupStarters<M extends SlotMeal>(meals: readonly M[]): MealWith
   return top.map((meal) => ({ meal, starters: starters.get(meal.id) ?? [] }))
 }
 
+/** Vorspeisen, die im selben Slot zu dieser Mahlzeit gehören. */
+export function startersOf(meals: readonly PlannedMeal[], mealId: string): PlannedMeal[] {
+  const meal = meals.find((m) => m.id === mealId)
+  if (!meal) return []
+  const inSlot = meals.filter((m) => !m.deletedAt && m.date === meal.date && m.slot === meal.slot)
+  return groupStarters(inSlot).find((g) => g.meal.id === mealId)?.starters ?? []
+}
+
+/**
+ * Plan, wie er nach dem Speichern des Entwurfs aussieht: Der Entwurf ersetzt seine
+ * Mahlzeit (oder kommt dazu), und ihre Vorspeisen stehen am selben Tag und Slot.
+ */
+export function applyMealDraft(meals: readonly PlannedMeal[], draft: Omit<PlannedMeal, 'updatedAt'>): PlannedMeal[] {
+  const moving = new Set(startersOf(meals, draft.id).map((s) => s.id))
+  return [
+    ...meals.filter((m) => m.id !== draft.id).map((m) => (moving.has(m.id) ? { ...m, date: draft.date, slot: draft.slot } : m)),
+    { ...draft, updatedAt: meals.find((m) => m.id === draft.id)?.updatedAt ?? '' },
+  ]
+}
+
 // ---------- Mengen bei Vor- und Hauptspeise ----------
 
 /** Standard-Anteile der üblichen Menge, wenn eine Vorspeise zur Hauptspeise dazukommt (je Haushalt einstellbar). */

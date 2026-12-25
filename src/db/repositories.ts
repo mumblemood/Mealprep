@@ -16,6 +16,7 @@ import type {
 } from '../types'
 import { nowISO, toISODate } from '../lib/dates'
 import { newId } from '../lib/ids'
+import { startersOf } from '../lib/starters'
 import { computeExpiry, cookMovementId, normalizeItemName, planConsumption } from '../lib/stock'
 import { db as defaultDb, type MealMatrixDB } from './database'
 import { recomputeStock } from './stockAggregate'
@@ -353,9 +354,9 @@ export async function savePlannedMeal(meal: Omit<PlannedMeal, 'updatedAt'>, db: 
   await db.transaction('rw', db.plannedMeals, async () => {
     const now = nowISO()
     const before = await db.plannedMeals.get(meal.id)
+    const moved = before && (before.date !== meal.date || before.slot !== meal.slot)
+    const starters = moved ? startersOf(await db.plannedMeals.where('date').equals(before.date).toArray(), meal.id) : []
     await db.plannedMeals.put({ ...meal, updatedAt: now })
-    if (!before || (before.date === meal.date && before.slot === meal.slot)) return
-    const starters = await db.plannedMeals.where('date').equals(before.date).filter((m) => m.starterForMealId === meal.id && !m.deletedAt).toArray()
     for (const s of starters) await db.plannedMeals.update(s.id, { date: meal.date, slot: meal.slot, updatedAt: now })
   })
 }
