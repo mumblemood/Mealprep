@@ -128,7 +128,7 @@ export function RecipeDetail({ recipeId, mealId }: { recipeId: string; mealId?: 
         </div>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           {recipe.steps.length > 0 && (
-            <Button className="w-full sm:w-auto" onClick={() => (plannedMeal ? navigate('recipes', recipe.id, 'cook', '-', plannedMeal.id) : navigate('recipes', recipe.id, 'cook'))}>
+            <Button className="w-full sm:w-auto" onClick={() => (plannedMeal ? navigate('recipes', recipe.id, 'cook', servings === null ? '-' : `s${servings}`, plannedMeal.id) : navigate('recipes', recipe.id, 'cook', `s${current}`))}>
               <ChefHat className="size-5" /> Kochmodus starten
             </Button>
           )}

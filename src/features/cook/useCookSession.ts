@@ -9,15 +9,22 @@ interface SessionClock {
 
 type WakeLockSentinelLike = { release: () => Promise<void> }
 
+function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(set)
+  if (!next.delete(id)) next.add(id)
+  return next
+}
+
 /**
- * Zustand einer Koch-Sitzung: Gesamtuhr (wandernde Zeitlinie), erledigte Schritte
- * und beliebig viele parallele Schritt-Timer mit Ton/Vibration.
+ * Zustand einer Koch-Sitzung: Gesamtuhr (wandernde Zeitlinie), erledigte Schritte,
+ * abgehakte Zutaten und beliebig viele parallele Schritt-Timer mit Ton/Vibration.
  */
 export function useCookSession() {
   const [now, setNow] = useState(() => Date.now())
   const [clock, setClock] = useState<SessionClock>({ elapsedBeforeMs: 0 })
   const [timers, setTimers] = useState<T.TimerMap>({})
   const [done, setDone] = useState<ReadonlySet<string>>(new Set())
+  const [gathered, setGathered] = useState<ReadonlySet<string>>(new Set())
   const wakeLock = useRef<WakeLockSentinelLike | null>(null)
 
   const clockRunning = clock.startedAt !== undefined
@@ -73,6 +80,7 @@ export function useCookSession() {
     setClock({ elapsedBeforeMs: 0 })
     setTimers({})
     setDone(new Set())
+    setGathered(new Set())
   }, [])
 
   const updateTimer = useCallback((id: string, fn: (t: T.StepTimer | undefined, now: number) => T.StepTimer | undefined) => {
@@ -101,17 +109,14 @@ export function useCookSession() {
 
   const toggleDone = useCallback(
     (id: string) => {
-      setDone((d) => {
-        const next = new Set(d)
-        if (next.has(id)) next.delete(id)
-        else next.add(id)
-        return next
-      })
+      setDone((d) => toggled(d, id))
       // Erledigt → klingelnden/laufenden Timer beenden
       updateTimer(id, (t, n) => (t ? T.acknowledge(t, n) : t))
     },
     [updateTimer],
   )
+
+  const toggleGathered = useCallback((key: string) => setGathered((g) => toggled(g, key)), [])
 
   return {
     now,
@@ -121,6 +126,7 @@ export function useCookSession() {
     timers,
     ringing,
     done,
+    gathered,
     startClock,
     pauseClock,
     resetSession,
@@ -130,6 +136,7 @@ export function useCookSession() {
     acknowledgeTimer,
     extendTimer,
     toggleDone,
+    toggleGathered,
   }
 }
 
