@@ -460,7 +460,7 @@ async function patchShoppingCheck(key: string, patch: Partial<Omit<ShoppingCheck
     id: key,
     updatedAt: nowISO(),
   }
-  for (const k of ['name', 'amount', 'unit', 'removed'] as const) if (check[k] === undefined) delete check[k]
+  for (const k of ['name', 'amount', 'unit', 'removed', 'buyFor'] as const) if (check[k] === undefined) delete check[k]
   await db.shoppingChecks.put(check)
   return check
 }
@@ -482,4 +482,9 @@ export async function resetShoppingItem(key: string, db: MealMatrixDB = defaultD
 /** Nimmt einen berechneten Eintrag von der Liste bzw. holt ihn zurück. */
 export async function setShoppingItemRemoved(key: string, removed: boolean, db: MealMatrixDB = defaultDb): Promise<ShoppingCheck> {
   return patchShoppingCheck(key, { removed: removed || undefined }, db)
+}
+
+/** „Doch kaufen“ trotz Vorrat für diese Mahlzeiten; `undefined` legt den Eintrag wieder unter „Schon da?“. */
+export async function setShoppingBuyFor(key: string, mealIds: string[] | undefined, db: MealMatrixDB = defaultDb): Promise<ShoppingCheck> {
+  return patchShoppingCheck(key, { buyFor: mealIds }, db)
 }

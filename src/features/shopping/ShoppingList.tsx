@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, ChevronRight, RotateCcw, Snowflake, Undo2 } from 'lucide-react'
+import { CalendarDays, ChevronRight, Refrigerator, RotateCcw, Snowflake, Undo2 } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Field, TextInput } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -17,8 +17,10 @@ import { addDays, parseISODate, toISODate } from '../../lib/dates'
 import { plannedMealName } from '../../lib/planning'
 import { buildShoppingList } from '../../lib/shoppingList'
 import { applyShoppingEdits } from '../../lib/shoppingEdits'
+import { splitAtHome } from '../../lib/shoppingStock'
 import { MEAL_SLOT_LABELS, type PlannedMeal } from '../../types'
-import { RemovedItemRow, ShoppingItemRow } from './ShoppingItemRow'
+import { AtHomeItemRow, RemovedItemRow, ShoppingItemRow } from './ShoppingItemRow'
+import { useHomeStock } from './useHomeStock'
 import { useBlockCatalog } from '../builder/useBlockCatalog'
 import { navigate } from '../../lib/useHashRoute'
 import { chipClass } from '../../components/ui/Chip'
@@ -44,6 +46,8 @@ export function ShoppingList({ params }: { params: string[] }) {
   const prepList = useLiveQuery(() => listPrepItems(), [])
   const meals = useLiveQuery(() => listAllMeals(), [])
   const checks = useLiveQuery(() => db.shoppingChecks.toArray(), [])
+
+  const homeStock = useHomeStock()
 
   // Eintrag, für den gerade eines von mehreren Gerichten im Plan ausgewählt wird
   const [choosing, setChoosing] = useState<string | null>(null)
@@ -74,11 +78,14 @@ export function ShoppingList({ params }: { params: string[] }) {
     })
   }, [recipes, recipeMap, prepList, meals, from, to, today, catalog, courseShares])
 
-  // Bearbeitungen von Hand (Name, Menge, entfernt) auf die berechnete Liste anwenden
+  // Bearbeitungen von Hand (Name, Menge, entfernt) auf die berechnete Liste anwenden,
+  // dann abtrennen, was schon da ist
   const list = useMemo(() => {
-    if (!computed || !checks) return null
-    return { ...computed, ...applyShoppingEdits(computed.byCategory, checks) }
-  }, [computed, checks])
+    if (!computed || !checks || !homeStock) return null
+    const edited = applyShoppingEdits(computed.byCategory, checks)
+    const split = splitAtHome(edited.byCategory, checks, homeStock)
+    return { ...computed, removed: edited.removed, ...split, items: split.byCategory.flatMap((g) => g.items) }
+  }, [computed, checks, homeStock])
 
   const checked = useMemo(() => new Set((checks ?? []).filter((c) => c.checked).map((c) => c.id)), [checks])
 
@@ -179,7 +186,9 @@ export function ShoppingList({ params }: { params: string[] }) {
 
       <ShoppingExtras />
 
-      {list.items.length === 0 ? (
+      {list.items.length === 0 && list.atHome.length > 0 ? (
+        <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-500">Alles schon da – aus dem Wochenplan fehlt nichts.</p>
+      ) : list.items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-500">
           <p>Für diesen Zeitraum ist noch nichts aus dem Wochenplan übernommen.</p>
           <p className="mt-1 text-sm">Öffne im Planer ein Gericht und schalte „Zutaten auf die Einkaufsliste“ ein, oder tippe auf „Woche auf die Einkaufsliste“.</p>
@@ -208,6 +217,7 @@ export function ShoppingList({ params }: { params: string[] }) {
                           key={item.key}
                           item={item}
                           checked={checked.has(item.key)}
+                          boughtAnyway={list.boughtAnyway.has(item.key)}
                           note={item.sources.join(' · ')}
                           action={
                             itemMeals.length > 0 && (
@@ -246,6 +256,20 @@ export function ShoppingList({ params }: { params: string[] }) {
             })}
           </div>
         </>
+      )}
+
+      {list.atHome.length > 0 && (
+        <section aria-labelledby="at-home-title" className="mt-5">
+          <h3 id="at-home-title" className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-stone-500">
+            <Refrigerator className="size-4" aria-hidden /> Schon da? <span className="font-normal">({list.atHome.length})</span>
+          </h3>
+          <p className="mb-1.5 text-sm text-stone-500">Steht in deinem Vorrat. Schau kurz nach, ob es reicht.</p>
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-dashed border-stone-300 bg-white">
+            {list.atHome.map((a) => (
+              <AtHomeItemRow key={a.item.key} {...a} />
+            ))}
+          </ul>
+        </section>
       )}
 
       {list.removed.length > 0 && (

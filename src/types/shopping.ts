@@ -31,6 +31,8 @@ export interface ShoppingCheck extends SyncMeta {
   unit?: string
   /** Von Hand von der Liste genommen (z. B. schon zu Hause). */
   removed?: boolean
+  /** „Doch kaufen“ trotz Vorrat: gilt für diese geplanten Mahlzeiten. */
+  buyFor?: ID[]
 }
 
 /**
