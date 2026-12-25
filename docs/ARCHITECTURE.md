@@ -99,7 +99,8 @@ Ohne Abkürzungen entspricht der Ablauf exakt den `startMinute`-Werten des Rezep
 - **Tags bleiben Strings** am Rezept. `TAG_GROUPS` ordnet sie in Küche, Gerichtart, Zubereitung, Eigenschaften und Quelle, mit Symbol (Emoji) und Aliasen. `normalizeTags` führt Schreibweisen zusammen („Tacos“ → „Taco“, „Proteinreich“ → „High-Protein“) und lässt „Asiatisch“ neben einer konkreten asiatischen Küche weg. Unbekannte Tags landen unter „Weitere Tags“.
 - **Küchen:** `CUISINES` (Deutsch … Afrikanisch) mit Kachelfarbe. `detectCuisines` erkennt eine Küche per Stichwort (Name → Beschreibung → Zutaten). Das läuft einmalig für alle Rezepte (`tidyRecipeTagsIfNeeded`, Marker `tidiedTags-v1`); der Import räumt nur Tags auf und übernimmt die Küche aus der Datei.
 - **Facetten:** `tag:<Tag>`, `diaet:vegan`, `zeit:20|45` (aus `nominalDuration`), `fav` (`Recipe.favorite`), `vorrat` (eine Baukasten-Basis hat genug Portionen). Innerhalb einer Gruppe ODER, zwischen Gruppen UND. `filterRecipes` zählt je Facette die Treffer im Kontext der übrigen Auswahl, leere Kombinationen werden ausgegraut.
-- Suchtext und aktive Filter liegen im `sessionStorage`, damit „Rezept öffnen → zurück“ die Auswahl behält.
+- Suchtext und aktive Filter liegen im `sessionStorage`, damit „Rezept öffnen → zurück“ die Auswahl behält. Aufgeklappte Dubletten und nachgeladene Rezepte merkt sich `useEntryState` je Verlaufseintrag.
+- **Zurück** (`src/lib/useHashRoute.ts`): `navigateBack` geht immer zur vorherigen Seite im Verlauf, die übergebene Seite ist nur der Ersatz ohne Vorgängerin. Weiterleitungen nutzen `navigateReplace`, gespeicherte oder gelöschte Formulare `navigateBackTo`.
 
 ## Rezepttypen
 

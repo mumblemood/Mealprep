@@ -120,7 +120,6 @@ export function PrepVault({ params = [] }: { params?: string[] }) {
   return (
     <section>
       <PageHeader
-        title="Vorrat"
         subtitle={`${formatQty(prepPortions)} ${componentRecipes ? 'Baukasten-Portionen' : 'vorgekochte Portionen'} · ${locations ? `${frozenCount} Einlagerungen im Gefrierschrank` : `${active.length} Einlagerungen`}`}
         actions={
           <>

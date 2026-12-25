@@ -42,6 +42,10 @@ describe('readEntryState', () => {
   it('liest nur gültige Einträge', () => {
     expect(readEntryState(null)).toBeUndefined()
     expect(readEntryState({ foo: 1 })).toBeUndefined()
-    expect(readEntryState({ scrollKey: 'k', prevHash: '#/recipes' })).toEqual({ scrollKey: 'k', prevHash: '#/recipes' })
+    expect(readEntryState({ scrollKey: 'k', trail: ['#/recipes'] })).toEqual({ scrollKey: 'k', trail: ['#/recipes'] })
+    expect(readEntryState({ scrollKey: 'k' })).toEqual({ scrollKey: 'k', trail: [] })
+  })
+  it('versteht Einträge älterer App-Versionen', () => {
+    expect(readEntryState({ scrollKey: 'k', prevHash: '#/recipes' })).toEqual({ scrollKey: 'k', trail: ['#/recipes'] })
   })
 })

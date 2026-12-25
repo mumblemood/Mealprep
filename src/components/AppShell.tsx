@@ -7,12 +7,13 @@ import type { Route } from '../lib/useHashRoute'
 import { startRoute } from '../lib/features'
 import type { FeatureFlags } from '../types'
 
-const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
+/** `title` steht oben neben dem Logo, wenn er vom kurzen Namen in der Leiste abweicht. */
+const NAV: { route: Route; label: string; title?: string; icon: LucideIcon }[] = [
   { route: 'build', label: 'Bauküche', icon: Blocks },
   { route: 'vault', label: 'Vorrat', icon: Archive },
   { route: 'recipes', label: 'Rezepte', icon: BookOpen },
   { route: 'planner', label: 'Planer', icon: CalendarDays },
-  { route: 'shopping', label: 'Einkauf', icon: ShoppingCart },
+  { route: 'shopping', label: 'Einkauf', title: 'Einkaufsliste', icon: ShoppingCart },
   { route: 'settings', label: 'Optionen', icon: Settings },
 ]
 
@@ -43,14 +44,17 @@ function StatusBadge({ onClick }: { onClick: () => void }) {
 export function AppShell({ route, features, onNavigate, children }: Props) {
   const nav = NAV.filter(({ route: r }) => (r === 'build' ? features.builder : r === 'vault' ? features.vault : true))
   const home = startRoute(features)
+  const current = NAV.find((n) => n.route === route)
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col">
       <header className="sticky top-0 z-10 border-b border-chalk-300 bg-chalk/90 px-4 py-3 text-olive backdrop-blur">
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => onNavigate(home)} className="flex min-h-11 items-center gap-2.5" aria-label="Bauküche – zur Startseite">
-            <BrandMark className="size-9 shrink-0 drop-shadow-sm" title="" />
-            <h1 className="font-display text-xl font-black uppercase tracking-[0.06em]">Bauküche</h1>
-          </button>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button type="button" onClick={() => onNavigate(home)} className="-ml-1 flex size-11 shrink-0 items-center justify-center" aria-label="Bauküche – zur Startseite">
+              <BrandMark className="size-9 drop-shadow-sm" title="" />
+            </button>
+            <h1 className="truncate font-display text-2xl font-bold tracking-tight">{current?.title ?? current?.label}</h1>
+          </div>
           <StatusBadge onClick={() => onNavigate('settings', 'sync')} />
         </div>
       </header>

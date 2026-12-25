@@ -1,10 +1,10 @@
 import { ArrowLeft, BookOpen, Check, Pause, Play, RotateCcw } from 'lucide-react'
-import { Button } from '../../components/ui/Button'
+import { Button, IconButton } from '../../components/ui/Button'
 import { pickedBlocks } from '../../lib/combo'
 import { comboCookPlan, type ComboCookStep } from '../../lib/comboCook'
 import { formatShare } from '../../lib/starters'
 import { encodeCombo, type ComboState } from '../../lib/comboShare'
-import { navigate } from '../../lib/useHashRoute'
+import { navigate, navigateBack } from '../../lib/useHashRoute'
 import { StepTimerControl } from '../cook/StepTimerControl'
 import { useCookSession, type CookSession } from '../cook/useCookSession'
 import { useBlockRecipes } from './useBlockRecipes'
@@ -31,9 +31,9 @@ export function ComboCookView({ state, share = 1 }: { state: ComboState; share?:
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" className="-ml-2 px-2" onClick={() => navigate('build', 'c', encodeCombo(state))}>
-          <ArrowLeft className="size-4" aria-hidden /> Baukasten
-        </Button>
+        <IconButton label="Zurück" onClick={() => navigateBack('build', 'c', encodeCombo(state))} className="-ml-2">
+          <ArrowLeft className="size-5" />
+        </IconButton>
         <span className="text-sm tabular-nums text-olive-500">
           {state.servings} {state.servings === 1 ? 'Portion' : 'Portionen'}{share !== 1 && ` · ${formatShare(share)} Menge`} · {plan.totalMinutes} Min.
         </span>

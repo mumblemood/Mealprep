@@ -10,17 +10,30 @@
 export interface HistoryEntryState {
   /** Eindeutiger Schlüssel des Verlaufseintrags. */
   scrollKey: string
-  /** Hash des Eintrags, von dem aus diese Seite geöffnet wurde. */
-  prevHash?: string
+  /** Hashes der Seiten davor im Verlauf, die direkte Vorgängerin zuletzt. Leer = Einstiegsseite. */
+  trail: string[]
 }
 
 const STORAGE_KEY = 'mm-scroll-positions'
 const MAX_ENTRIES = 100
+const MAX_TRAIL = 30
 
 export function readEntryState(state: unknown): HistoryEntryState | undefined {
   if (!state || typeof state !== 'object') return undefined
-  const s = state as Partial<HistoryEntryState>
-  return typeof s.scrollKey === 'string' ? { scrollKey: s.scrollKey, prevHash: typeof s.prevHash === 'string' ? s.prevHash : undefined } : undefined
+  const s = state as { scrollKey?: unknown; trail?: unknown; prevHash?: unknown }
+  if (typeof s.scrollKey !== 'string') return undefined
+  // Einträge aus älteren App-Versionen kennen nur die direkte Vorgängerin (`prevHash`)
+  const trail = Array.isArray(s.trail) ? s.trail.filter((h) => typeof h === 'string') : typeof s.prevHash === 'string' ? [s.prevHash] : []
+  return { scrollKey: s.scrollKey, trail }
+}
+
+let restored = false
+/**
+ * Zeigt der aktuelle Verlaufseintrag eine Seite, zu der der Nutzer zurückgekehrt ist
+ * (Zurück, Vorwärts, Neuladen)? Dann gilt die gemerkte Scrollposition.
+ */
+export function isRestoredEntry(): boolean {
+  return restored
 }
 
 /** Begrenzte Ablage (älteste Einträge fliegen raus), optional in sessionStorage gespiegelt. */
@@ -108,10 +121,10 @@ export function installScrollMemory(): { onHashChange: (e: HashChangeEvent) => v
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
   const store = new ScrollStore(sessionStorageOrUndefined())
 
-  const ensureKey = (prevHash?: string): HistoryEntryState => {
+  const ensureKey = (trail: string[] = []): HistoryEntryState => {
     const existing = readEntryState(history.state)
     if (existing) return existing
-    const fresh: HistoryEntryState = { scrollKey: newScrollKey(), prevHash }
+    const fresh: HistoryEntryState = { scrollKey: newScrollKey(), trail: trail.slice(-MAX_TRAIL) }
     history.replaceState(fresh, '')
     return fresh
   }
@@ -121,6 +134,7 @@ export function installScrollMemory(): { onHashChange: (e: HashChangeEvent) => v
 
   // Nach einem Neuladen: Position dieses Eintrags wiederherstellen
   const initial = store.get(current.scrollKey)
+  restored = initial !== undefined
   if (initial) cancelRestore = restoreScroll(initial)
 
   let frame = 0
@@ -138,16 +152,12 @@ export function installScrollMemory(): { onHashChange: (e: HashChangeEvent) => v
     if (frame) cancelAnimationFrame(frame)
     frame = 0
     const known = readEntryState(history.state)
-    if (known) {
-      // Zurück/Vorwärts auf einen bekannten Eintrag → alte Position
-      current = known
-      const y = store.get(known.scrollKey) ?? 0
-      cancelRestore = restoreScroll(y)
-    } else {
-      // Neue Seite → oben anfangen
-      current = ensureKey(new URL(e.oldURL).hash)
-      window.scrollTo(0, 0)
-    }
+    const y = known && store.get(known.scrollKey)
+    current = known ?? ensureKey([...current.trail, new URL(e.oldURL).hash])
+    restored = y !== undefined
+    // Zurück/Vorwärts auf einen bekannten Eintrag → alte Position; neue Seite → oben anfangen
+    if (y !== undefined) cancelRestore = restoreScroll(y)
+    else window.scrollTo(0, 0)
     store.persist()
   }
 

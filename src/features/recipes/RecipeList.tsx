@@ -23,6 +23,7 @@ import {
 import { cuisinesOf, tagDef } from '../../lib/recipeTags'
 import { SORT_LABELS, matchesKinds, type SortMode } from '../../lib/recipeKind'
 import type { RecipeKind } from '../../types'
+import { useEntryState } from '../../lib/useEntryState'
 import { AddRecipeSheet } from './AddRecipeSheet'
 import { DietBadge } from './DietBadge'
 import { SHARED_TEXT_KEY } from './RecipeLinkImport'
@@ -67,9 +68,10 @@ export function RecipeList() {
   const kind = kindOptions.includes(storedKind) ? storedKind : 'dish'
   const kinds = useMemo(() => listedKinds(kind, { componentRecipes, platters }), [kind, componentRecipes, platters])
   const [panelOpen, setPanelOpen] = useState(false)
-  const [dupOpen, setDupOpen] = useState(false)
+  // Beim Zurück aus einem Rezept wieder so wie verlassen
+  const [dupOpen, setDupOpen] = useEntryState('dup', false)
   const [addOpen, setAddOpen] = useState(false)
-  const [shown, setShown] = useState(PAGE)
+  const [shown, setShown] = useEntryState('shown', PAGE)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -143,14 +145,13 @@ export function RecipeList() {
   return (
     <section>
       <PageHeader
-        title="Rezepte"
         subtitle={`${all.length} Rezepte`}
         actions={
           <>
             {duplicates.length > 0 && (
               <button
                 type="button"
-                onClick={() => setDupOpen((o) => !o)}
+                onClick={() => setDupOpen(!dupOpen)}
                 aria-expanded={dupOpen}
                 aria-label={`${duplicates.length} mögliche Dubletten anzeigen`}
                 title="Mögliche Dubletten"
@@ -405,7 +406,7 @@ export function RecipeList() {
           </ul>
           {visible.length > shown && (
             <div className="mt-4 text-center">
-              <Button variant="secondary" onClick={() => setShown((n) => n + PAGE)}>
+              <Button variant="secondary" onClick={() => setShown(shown + PAGE)}>
                 Weitere {Math.min(PAGE, visible.length - shown)} von {visible.length - shown} anzeigen
               </Button>
             </div>
